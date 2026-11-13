@@ -40,6 +40,12 @@ ApplicationWindow {
             // Development capture only: the room stage pane, or a demo dialog.
             if (screen.item && screen.item.captureDemo)
                 screen.item.captureDemo(name, id)
+        } else if (name === "tune") {
+            // Development capture only: a silent SoundCloud track from Popular.
+            Tune.volume = 0
+            Music.shelf = "popular"
+            if (id === "full") nowPlaying.open()
+            else Tune.playList(Music.tracks, 0, false)
         } else if (name === "create") {
             create.open()
         } else {
@@ -90,7 +96,7 @@ ApplicationWindow {
         anchors.bottom: parent.bottom
         anchors.topMargin: titleBar.height - 6
         anchors.leftMargin: rail.visible ? 6 : 0
-        anchors.bottomMargin: (nowBar.shown ? nowBar.height + 24 : 0) + (window.compact ? 64 : 0)
+        anchors.bottomMargin: (nowBar.shown ? nowBar.height + 24 : 0) + (musicBar.shown ? musicBar.height + 24 : 0) + (window.compact ? 64 : 0)
         Behavior on anchors.bottomMargin { NumberAnimation { duration: K.base; easing.type: K.easing } }
         sourceComponent: {
             switch (window.route.name) {
@@ -180,9 +186,22 @@ ApplicationWindow {
         anchors.bottom: parent.bottom
         anchors.leftMargin: 14
         anchors.rightMargin: 14
-        anchors.bottomMargin: 14 + (window.compact ? 64 : 0)
+        anchors.bottomMargin: 14 + (musicBar.shown ? musicBar.height + 10 : 0) + (window.compact ? 64 : 0)
         onReturnRequested: window.navigate("room", Room.roomId)
     }
+    // The app's own music player: a bar at the bottom, the full view on demand.
+    MusicBar {
+        id: musicBar
+        anchors.left: screen.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 14
+        anchors.rightMargin: 14
+        anchors.bottomMargin: 14 + (window.compact ? 64 : 0)
+        onExpandRequested: nowPlaying.open()
+    }
+    NowPlaying { id: nowPlaying }
+    Component.onCompleted: Tune.attach(window)
 
     // Compact navigation for narrow windows.
     Glass {
@@ -223,7 +242,7 @@ ApplicationWindow {
 
     // The provider player is a separate native window: it hides while a
     // popup covers the stage, since nothing can be drawn over it.
-    Binding { target: Player; property: "obscured"; value: search.visible || create.visible }
+    Binding { target: Player; property: "obscured"; value: search.visible || create.visible || nowPlaying.visible }
     Binding { target: Browser; property: "obscured"; value: search.visible || create.visible }
     Binding { target: Demo; property: "remoteAudioMuted"; value: true; when: Voice.deafened }
     Connections {

@@ -73,6 +73,7 @@ qt_add_library(katsodi_core STATIC
   src/presentation/BrowserController.h src/presentation/BrowserController.cpp
   src/presentation/PeopleController.h src/presentation/PeopleController.cpp
   src/presentation/MusicController.h src/presentation/MusicController.cpp
+  src/presentation/MusicPlayerController.h src/presentation/MusicPlayerController.cpp
   src/platform/ShareSources.h src/platform/ShareSources.cpp
   src/platform/ProcessAudio.h src/platform/ProcessAudio.cpp
   src/media/ShareAudioPlayer.h src/media/ShareAudioPlayer.cpp
@@ -147,6 +148,7 @@ qt_add_qml_module(katsodi
     qml/controls/KButton.qml
     qml/controls/KTextField.qml
     qml/controls/Segmented.qml
+    qml/controls/Scrub.qml
     qml/controls/PageHero.qml
     qml/controls/SectionTitle.qml
     qml/controls/Poster.qml
@@ -158,6 +160,8 @@ qt_add_qml_module(katsodi
     qml/shell/Backdrop.qml
     qml/shell/Rail.qml
     qml/shell/NowBar.qml
+    qml/shell/MusicBar.qml
+    qml/shell/NowPlaying.qml
     qml/shell/SearchOverlay.qml
     qml/shell/TitleBar.qml
     qml/shell/ResizeFrame.qml

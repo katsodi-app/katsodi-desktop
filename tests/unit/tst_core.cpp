@@ -18,6 +18,7 @@
 #include "presentation/ScreenController.h"
 #include "presentation/PeopleController.h"
 #include "presentation/MusicController.h"
+#include "presentation/MusicPlayerController.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -570,6 +571,53 @@ private slots:
         music.setQuery(QStringLiteral("nothing like this"));
         QCOMPARE(music.tracks().size(), 0);
         QVERIFY(!music.roomTakesTracks());
+    }
+
+    void musicPlayerQueueRules()
+    {
+        // Which links the app can play.
+        QCOMPARE(MusicPlayerController::playableKind(QStringLiteral("https://www.youtube.com/watch?v=dQw4w9WgXcQ")),
+                 QStringLiteral("youtube"));
+        QCOMPARE(MusicPlayerController::playableKind(QStringLiteral("https://soundcloud.com/artist/track")),
+                 QStringLiteral("soundcloud"));
+        QCOMPARE(MusicPlayerController::playableKind(QStringLiteral("https://open.spotify.com/track/") + QString(22, QLatin1Char('a'))),
+                 QStringLiteral("spotify"));
+        QVERIFY(MusicPlayerController::playableKind(QStringLiteral("https://open.spotify.com/album/") + QString(22, QLatin1Char('a'))).isEmpty());
+        QVERIFY(MusicPlayerController::playableKind(QStringLiteral("https://music.apple.com/us/song/x/1")).isEmpty());
+        QVERIFY(MusicPlayerController::playableKind(QStringLiteral("http://open.spotify.com/track/") + QString(22, QLatin1Char('a'))).isEmpty());
+
+        // Next and previous with each repeat mode.
+        QCOMPARE(MusicPlayerController::following(0, 3, QStringLiteral("off"), true), 1);
+        QCOMPARE(MusicPlayerController::following(2, 3, QStringLiteral("off"), true), -1);
+        QCOMPARE(MusicPlayerController::following(2, 3, QStringLiteral("all"), true), 0);
+        QCOMPARE(MusicPlayerController::following(0, 3, QStringLiteral("all"), false), 2);
+        QCOMPARE(MusicPlayerController::following(0, 3, QStringLiteral("off"), false), 0);
+        QCOMPARE(MusicPlayerController::following(1, 3, QStringLiteral("one"), true), 1);
+        QCOMPARE(MusicPlayerController::following(0, 0, QStringLiteral("all"), true), -1);
+
+        // Shuffle keeps every track once and the chosen one first.
+        const QList<int> order = MusicPlayerController::shuffledOrder(10, 4, 1234);
+        QCOMPARE(order.size(), 10);
+        QCOMPARE(order.first(), 4);
+        QList<int> sorted = order;
+        std::sort(sorted.begin(), sorted.end());
+        for (int i = 0; i < 10; ++i)
+            QCOMPARE(sorted.at(i), i);
+
+        // A queue keeps only playable tracks; nothing starts without a window.
+        Preferences preferences(QStringLiteral("Katsodi Test"));
+        MusicPlayerController player(&preferences, QUrl(QStringLiteral("http://127.0.0.1:9")), QString());
+        player.playList({QVariantMap{{"title", "A"}, {"url", "https://music.apple.com/us/song/a/1"}},
+                         QVariantMap{{"title", "B"}, {"url", "https://soundcloud.com/x/b"}},
+                         QVariantMap{{"title", "C"}, {"url", "https://youtu.be/dQw4w9WgXcQ"}}},
+                        2);
+        QCOMPARE(player.queue().size(), 2);
+        QCOMPARE(player.current().value(QStringLiteral("title")).toString(), QStringLiteral("C"));
+        QCOMPARE(player.state(), QStringLiteral("off"));
+        player.playNext(QVariantMap{{"title", "D"}, {"url", "https://soundcloud.com/x/d"}});
+        QCOMPARE(player.queue().at(2).toMap().value(QStringLiteral("title")).toString(), QStringLiteral("D"));
+        player.stop();
+        QCOMPARE(player.index(), -1);
     }
 
     void invitationTokensComeOnlyFromInvitations()

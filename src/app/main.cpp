@@ -16,6 +16,7 @@
 #include "presentation/BrowserController.h"
 #include "presentation/PeopleController.h"
 #include "presentation/MusicController.h"
+#include "presentation/MusicPlayerController.h"
 #include "presentation/ScreenController.h"
 #include "app/PosterImageProvider.h"
 #include "presentation/SearchModel.h"
@@ -167,6 +168,9 @@ int main(int argc, char *argv[])
     Links links;
     PlayerController player(&room, &preferences, apiOrigin(),
                             QFileInfo::exists(playerHelper) ? playerHelper : QString());
+    // The personal music player: the same helper in music mode, sound only.
+    MusicPlayerController musicPlayer(&preferences, apiOrigin(),
+                                      QFileInfo::exists(playerHelper) ? playerHelper : QString());
 
     QGuiApplication::setFont(QFont(theme.fontFamily(), 10));
 
@@ -186,6 +190,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Browser", &browser);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "People", &people);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Music", &music);
+    qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Tune", &musicPlayer);
     qmlRegisterUncreatableType<ChatModel>("Katsodi.App", 1, 0, "ChatModel", QStringLiteral("owned by Room"));
 
     QQmlApplicationEngine engine;
@@ -216,6 +221,7 @@ int main(int argc, char *argv[])
         // Quitting ends the call first: microphone and speakers are released.
         voice.leave();
         player.shutdown();
+        musicPlayer.shutdown();
         screen.shutdown();
         room.close();
         const bool maximized = window->windowStates() & Qt::WindowMaximized;

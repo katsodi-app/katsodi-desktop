@@ -187,6 +187,7 @@ struct Player {
     RECT bounds{0, 0, 1, 1};
     // Browser mode.
     bool browser = false;
+    bool background = false; // --mode music: plays audio while kept off screen
     double cssWidth = 0, cssHeight = 0;
     int frameInterval = 66; // ms between screencast frames (15 fps)
     int maxWidth = 1920, maxHeight = 1080;
@@ -323,7 +324,8 @@ struct Player {
     {
         const QString kind = command.value(QLatin1StringView("kind")).toString();
         const QString source = command.value(QLatin1StringView("source")).toString();
-        static const QStringList kinds{QStringLiteral("youtube"), QStringLiteral("vimeo"), QStringLiteral("soundcloud")};
+        static const QStringList kinds{QStringLiteral("youtube"), QStringLiteral("vimeo"), QStringLiteral("soundcloud"),
+                                        QStringLiteral("spotify")};
         if (!kinds.contains(kind) || source.size() > 2048)
             return;
         run(QStringLiteral("katsodi.load(%1, %2, %3, %4)")
@@ -603,7 +605,10 @@ int main(int argc, char *argv[])
         else if (args[i] == QLatin1StringView("--parent"))
             player.parent = HWND(quintptr(args[i + 1].toULongLong()));
         else if (args[i] == QLatin1StringView("--mode"))
+        {
             player.browser = args[i + 1] == QLatin1StringView("browser");
+            player.background = args[i + 1] == QLatin1StringView("music");
+        }
     }
     if (!acceptableOrigin(origin) || !player.parent || !IsWindow(player.parent)) {
         std::fputs("katsodi-player: --origin <https or loopback origin> --parent <window> required\n", stderr);
@@ -653,7 +658,7 @@ int main(int argc, char *argv[])
         flags += QStringLiteral(" --renderer-process-limit=1");
     // The shared browser keeps painting for the others while its window is
     // off screen (the host is on another screen of the app).
-    if (player.browser)
+    if (player.browser || player.background)
         flags += QStringLiteral(" --disable-features=CalculateNativeWinOcclusion --disable-renderer-backgrounding"
                                 " --disable-background-timer-throttling");
     options->put_AdditionalBrowserArguments(reinterpret_cast<LPCWSTR>(flags.utf16()));
