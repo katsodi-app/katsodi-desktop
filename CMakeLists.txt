@@ -173,6 +173,7 @@ qt_add_qml_module(katsodi
     qml/screens/RoomScreen.qml
     qml/screens/ConfirmDialog.qml
     qml/screens/InvitePanel.qml
+    qml/screens/VoiceStrip.qml
     qml/screens/PlayerStage.qml
     qml/screens/DemoPanel.qml
     qml/screens/SharePicker.qml

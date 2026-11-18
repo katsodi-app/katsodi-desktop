@@ -16,6 +16,10 @@ Item {
     signal navigate(string name, string id)
     /** The stage fills the whole window (Main hides its own chrome). */
     property bool stageFull: false
+    /** Full screen: the side column with chat and voice (at most 20% wide). */
+    property bool fullChat: true
+    /** Chat text size, adjustable in full screen (0.8 to 1.6). */
+    property real chatScale: 1.0
     signal immersive(bool on)
     onStageFullChanged: immersive(stageFull)
     Component.onDestruction: if (stageFull) immersive(false)
@@ -171,7 +175,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: !screen.narrow
             visible: Room.name !== ""
-            columns: screen.narrow ? 1 : 2
+            columns: screen.narrow && !screen.stageFull ? 1 : 2
             columnSpacing: 18
             rowSpacing: 18
 
@@ -179,10 +183,23 @@ Item {
             Glass {
                 id: stage
                 Layout.fillWidth: true
-                Layout.fillHeight: !screen.narrow
-                Layout.preferredHeight: screen.narrow ? 420 : -1
+                Layout.fillHeight: !screen.narrow || screen.stageFull
+                Layout.preferredHeight: screen.narrow && !screen.stageFull ? 420 : -1
                 Layout.minimumHeight: 260
                 radius: K.rPanel
+                KButton {
+                    visible: screen.stageFull && !screen.fullChat
+                    z: 5
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 12
+                    small: true
+                    corner: 10
+                    kind: "ghost"
+                    iconName: "back"
+                    text: I18n.s.roomChat
+                    onClicked: screen.fullChat = true
+                }
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: screen.stageFull ? 10 : 22
@@ -426,13 +443,54 @@ Item {
 
             // Side column: voice lounge and conversation.
             ColumnLayout {
-                visible: !screen.stageFull
-                Layout.fillHeight: !screen.narrow
-                Layout.fillWidth: screen.narrow
-                Layout.preferredWidth: screen.narrow ? -1 : 380
-                spacing: 18
+                visible: !screen.stageFull || screen.fullChat
+                Layout.fillHeight: !screen.narrow || screen.stageFull
+                Layout.fillWidth: screen.narrow && !screen.stageFull
+                Layout.preferredWidth: screen.stageFull ? Math.round(screen.width * 0.2) : screen.narrow ? -1 : 380
+                Layout.maximumWidth: screen.stageFull ? Math.round(screen.width * 0.2) : 100000
+                spacing: screen.stageFull ? 10 : 18
 
-                VoicePanel { Layout.fillWidth: true }
+                VoicePanel { Layout.fillWidth: true; visible: !screen.stageFull }
+                // Full screen: chat size and hide, then voice in one line.
+                RowLayout {
+                    visible: screen.stageFull
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Text {
+                        Layout.fillWidth: true
+                        text: I18n.s.roomChat
+                        color: K.text
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 15
+                        font.weight: Font.Bold
+                        elide: Text.ElideRight
+                    }
+                    IconButton {
+                        flat: true; diameter: 30; iconScale: 0.5
+                        iconName: "minimize"
+                        tip: I18n.s.chatSmaller
+                        enabled: screen.chatScale > 0.8
+                        onClicked: screen.chatScale = Math.max(0.8, Math.round((screen.chatScale - 0.1) * 10) / 10)
+                    }
+                    IconButton {
+                        flat: true; diameter: 30; iconScale: 0.5
+                        iconName: "plus"
+                        tip: I18n.s.chatLarger
+                        enabled: screen.chatScale < 1.6
+                        onClicked: screen.chatScale = Math.min(1.6, Math.round((screen.chatScale + 0.1) * 10) / 10)
+                    }
+                    IconButton {
+                        flat: true; diameter: 30; iconScale: 0.5
+                        iconName: "chevron"
+                        tip: I18n.s.chatHide
+                        onClicked: screen.fullChat = false
+                    }
+                }
+                VoiceStrip {
+                    visible: screen.stageFull
+                    Layout.fillWidth: true
+                    onSignInRequested: screen.navigate("signin", "")
+                }
 
                 Glass {
                     Layout.fillWidth: true
@@ -500,14 +558,14 @@ Item {
                                                     text: message.author
                                                     color: message.own ? Theme.c.accent : K.text
                                                     font.family: Theme.fontFamily
-                                                    font.pixelSize: 12
+                                                    font.pixelSize: Math.round(12 * screen.chatScale)
                                                     font.weight: Font.Bold
                                                 }
                                                 Text {
                                                     text: Qt.formatTime(message.time, "HH:mm")
                                                     color: K.muted
                                                     font.family: Theme.fontFamily
-                                                    font.pixelSize: 11
+                                                    font.pixelSize: Math.round(11 * screen.chatScale)
                                                 }
                                             }
                                             Text {
@@ -519,7 +577,7 @@ Item {
                                                       : message.body
                                                 color: message.kind === "text" ? K.text : K.muted
                                                 font.family: Theme.fontFamily
-                                                font.pixelSize: 14
+                                                font.pixelSize: Math.round(14 * screen.chatScale)
                                                 wrapMode: Text.Wrap
                                             }
                                         }
