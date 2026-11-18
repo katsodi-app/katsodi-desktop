@@ -223,7 +223,10 @@ void ScreenController::roomChanged()
         disconnectDemo(); // another room, or none
     }
     if (!active) {
-        m_pendingBrowser.clear();
+        // A browser asked for a moment ago waits for its demo to start: a
+        // room update from before the request must not cancel it.
+        if (!m_pendingBrowser.isEmpty() && m_pendingSince.isValid() && m_pendingSince.elapsed() > 20000)
+            m_pendingBrowser.clear();
         m_canControl = false;
         m_remoteBrowser = false;
         if (!m_roomId.isEmpty())
@@ -503,8 +506,10 @@ void ScreenController::post(const QString &suffix, const QJsonObject &body, bool
     emit changed();
     auto done = [this](const QJsonObject &, const ApiError *error) {
         m_busy = false;
-        if (error)
+        if (error) {
             m_errorKey = error->code == QLatin1StringView("demo_busy") ? QStringLiteral("demoBusy") : error->messageKey;
+            m_pendingBrowser.clear(); // no demo: no browser to start
+        }
         emit changed();
         m_room->retry(); // show the new demo state at once
     };
@@ -548,6 +553,8 @@ bool ScreenController::startBrowser(const QString &url)
         || !isAcceptableSource(url))
         return false;
     m_pendingBrowser = url.trimmed();
+    m_pendingSince.start();
+    emit changed(); // the stage shows the browser tab while it starts
     request(m_pendingBrowser);
     return true;
 }

@@ -100,7 +100,7 @@ public:
     int framesPerSecond() const { return m_framesPerSecond; }
     void setFramesPerSecond(int value);
     bool browserSession() const { return m_browserSession; }
-    bool browserDemo() const { return m_browserSession || m_remoteBrowser; }
+    bool browserDemo() const { return m_browserSession || m_remoteBrowser || !m_pendingBrowser.isEmpty(); }
     QStringList controllers() const { return m_controllers; }
     bool controlAll() const { return m_controlAll; }
     bool canControl() const { return m_canControl; }
@@ -193,7 +193,7 @@ private:
     QScreenCapture m_screenCapture;
     QWindowCapture m_windowCapture;
     QVideoSink m_captureSink;
-    QElapsedTimer m_sincePreview, m_sinceFrame, m_sinceBrowserFrame;
+    QElapsedTimer m_sincePreview, m_sinceFrame, m_sinceBrowserFrame, m_pendingSince;
     QVariantList m_sourceList;
     QList<ShareSource> m_sources;
     quint64 m_sourcesGeneration = 0;
