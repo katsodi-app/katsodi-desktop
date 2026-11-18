@@ -199,6 +199,7 @@ void ScreenController::roomChanged()
     if (!active) {
         m_pendingBrowser.clear();
         m_canControl = false;
+        m_remoteBrowser = false;
         if (!m_roomId.isEmpty())
             disconnectDemo();
         m_beat.stop();
@@ -630,9 +631,11 @@ void ScreenController::onData(const QString &identity, const QByteArray &payload
         bool allowed = message.value(QLatin1StringView("all")).toBool();
         for (const QJsonValue &id : message.value(QLatin1StringView("ids")).toArray())
             allowed = allowed || id.toString() == me;
-        if (allowed != m_canControl) {
+        if (allowed != m_canControl || !m_remoteBrowser) {
             m_canControl = allowed;
+            m_remoteBrowser = true;
             emit controlChanged();
+            emit changed();
         }
         return;
     }

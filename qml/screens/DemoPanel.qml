@@ -5,15 +5,26 @@ import QtMultimedia
 import Katsodi.App
 import Katsodi.Ui
 
-// The room's Demo pane (screen sharing), by the website's rules: ask to
-// show a link; hosts accept, pause or end; the presenter picks a window or
-// a screen (Discord-style picker below) and sees their own picture; everyone
-// else in the room watches it here.
+// The room's demo stage, shown by two tabs: "demo" (screen sharing, by the
+// website's rules: ask to show a link; hosts accept, pause or end; the
+// presenter picks a window or a screen and sees their own picture) and
+// "browser" (the shared browser a host runs on their computer; the people
+// they give access click and type in it). A room has one demo at a time,
+// so each tab shows the running one only when it is its kind.
 ColumnLayout {
     id: panel
     spacing: 12
+    /** "demo" or "browser": which tab this panel is. */
+    property string mode: "demo"
+    /** The stage fills the window. */
+    property bool full: false
+    signal switchTo(string mode)
+    signal fullToggled()
     readonly property bool running: Room.demoStatus === "live" || Room.demoStatus === "paused"
     readonly property bool pending: Room.demoStatus === "pending"
+    /** The running (or pending) demo belongs to this tab. */
+    readonly property bool ours: (panel.mode === "browser") === (Demo.browserDemo || Demo.browserSession)
+    readonly property bool shown: (panel.running || panel.pending) && panel.ours
 
     // Watching costs decoding: only while this pane is on screen.
     onVisibleChanged: Demo.setWanted(visible)
@@ -32,7 +43,7 @@ ColumnLayout {
     ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        visible: Room.demoStatus === ""
+        visible: Room.demoStatus === "" && panel.mode === "demo"
         spacing: 14
         Item { Layout.fillHeight: true }
         Rectangle {
@@ -72,23 +83,14 @@ ColumnLayout {
                 enabled: !Demo.busy && demoField.text.trim().length > 0
                 onClicked: if (Demo.request(demoField.text)) demoField.clear()
             }
-            KButton {
-                visible: Room.canControl && Browser.available
-                kind: "ghost"
-                iconName: "globe"
-                text: I18n.s.browserStart
-                enabled: !Demo.busy && demoField.text.trim().length > 0
-                onClicked: { disclaimer.url = demoField.text.trim(); disclaimer.open() }
-            }
         }
         Text {
             Layout.fillWidth: true
             Layout.maximumWidth: 620
             Layout.alignment: Qt.AlignHCenter
-            visible: Room.canControl && Browser.available
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: I18n.s.browserStartHint
+            text: I18n.s.demoViewOnlyNote
             color: K.muted
             font.family: Theme.fontFamily
             font.pixelSize: 12
@@ -104,10 +106,117 @@ ColumnLayout {
         Item { Layout.fillHeight: true }
     }
 
+    // --- Nothing running, browser tab: the shared browser -------------------
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        visible: Room.demoStatus === "" && panel.mode === "browser"
+        spacing: 14
+        Item { Layout.fillHeight: true }
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            implicitWidth: 72; implicitHeight: 72; radius: 22
+            color: Theme.c.selected
+            Icon { anchors.centerIn: parent; name: "globe"; size: 32; color: Theme.c.accent }
+        }
+        Text {
+            Layout.alignment: Qt.AlignHCenter
+            text: I18n.s.browserStart
+            color: K.text
+            font.family: Theme.fontFamily
+            font.pixelSize: 22
+            font.weight: Font.Bold
+        }
+        Text {
+            Layout.fillWidth: true
+            Layout.maximumWidth: 560
+            Layout.alignment: Qt.AlignHCenter
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            text: Room.canControl ? I18n.s.browserStartHint : I18n.s.browserHostOnly
+            color: K.muted
+            font.family: Theme.fontFamily
+            font.pixelSize: 14
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.maximumWidth: 620
+            Layout.alignment: Qt.AlignHCenter
+            visible: Room.canControl && Browser.available
+            spacing: 8
+            KTextField {
+                id: browserField
+                Layout.fillWidth: true
+                iconName: "globe"
+                placeholderText: I18n.s.browserUrlPlaceholder
+                maximumLength: 2048
+                text: "https://www.google.com/"
+                onAccepted: if (text.trim().length > 0) { disclaimer.url = text.trim(); disclaimer.open() }
+            }
+            KButton {
+                kind: "primary"
+                iconName: "globe"
+                text: I18n.s.browserOpenButton
+                enabled: !Demo.busy && browserField.text.trim().length > 0
+                onClicked: { disclaimer.url = browserField.text.trim(); disclaimer.open() }
+            }
+        }
+        Text {
+            Layout.alignment: Qt.AlignHCenter
+            visible: Room.canControl && !Browser.available
+            text: I18n.s.browserUnavailable
+            color: Theme.c.warning
+            font.family: Theme.fontFamily
+            font.pixelSize: 12
+        }
+        Text {
+            Layout.alignment: Qt.AlignHCenter
+            visible: Demo.errorKey !== ""
+            text: I18n.s[Demo.errorKey] || I18n.s.errorServer
+            color: Theme.c.danger
+            font.family: Theme.fontFamily
+            font.pixelSize: 12
+        }
+        Item { Layout.fillHeight: true }
+    }
+
+    // --- The other tab's demo is running: say so, offer to go there ----------
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        visible: (panel.running || panel.pending) && !panel.ours
+        spacing: 12
+        Item { Layout.fillHeight: true }
+        Icon {
+            Layout.alignment: Qt.AlignHCenter
+            name: panel.mode === "browser" ? "monitor" : "globe"
+            size: 30
+            color: K.muted
+        }
+        Text {
+            Layout.fillWidth: true
+            Layout.maximumWidth: 520
+            Layout.alignment: Qt.AlignHCenter
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            text: panel.mode === "browser" ? I18n.s.stageOtherDemo : I18n.s.stageOtherBrowser
+            color: K.muted
+            font.family: Theme.fontFamily
+            font.pixelSize: 14
+        }
+        KButton {
+            Layout.alignment: Qt.AlignHCenter
+            kind: "ghost"
+            text: panel.mode === "browser" ? I18n.s.stageGoDemo : I18n.s.stageGoBrowser
+            onClicked: panel.switchTo(panel.mode === "browser" ? "demo" : "browser")
+        }
+        Item { Layout.fillHeight: true }
+    }
+
     // --- A request waiting for a host -------------------------------------
     Glass {
         Layout.fillWidth: true
-        visible: panel.pending
+        visible: panel.pending && panel.ours
         implicitHeight: pendingRow.implicitHeight + 28
         radius: 16
         RowLayout {
@@ -160,12 +269,12 @@ ColumnLayout {
             }
         }
     }
-    Item { Layout.fillHeight: true; visible: panel.pending }
+    Item { Layout.fillHeight: true; visible: panel.pending && panel.ours }
 
     // --- A running demo ---------------------------------------------------
     RowLayout {
         Layout.fillWidth: true
-        visible: panel.running
+        visible: panel.running && panel.ours
         spacing: 8
         Rectangle {
             width: 8; height: 8; radius: 4
@@ -224,11 +333,17 @@ ColumnLayout {
             enabled: !Demo.busy
             onClicked: Demo.stop()
         }
+        IconButton {
+            iconName: panel.full ? "restore" : "expand"
+            diameter: 34
+            tip: panel.full ? I18n.s.stageExitFull : I18n.s.stageFull
+            onClicked: panel.fullToggled()
+        }
     }
 
     RowLayout {
         Layout.fillWidth: true
-        visible: panel.running && Demo.browserSession
+        visible: panel.running && panel.ours && Demo.browserSession
         spacing: 6
         IconButton { iconName: "back"; diameter: 34; tip: I18n.s.browserBack; enabled: Browser.canBack; onClicked: Browser.back() }
         IconButton { iconName: "chevron"; diameter: 34; tip: I18n.s.browserForward; enabled: Browser.canForward; onClicked: Browser.forward() }
@@ -248,8 +363,8 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 220
-        visible: panel.running
-        radius: 16
+        visible: panel.running && panel.ours
+        radius: panel.full ? 0 : 16
         color: "#000000"
         border.width: 1
         border.color: K.stroke
@@ -269,13 +384,19 @@ ColumnLayout {
                 const x = Math.max(0, p.x), y = Math.max(0, p.y)
                 const w = Math.min(p.x + width, window.width) - x
                 const h = Math.min(p.y + height, window.height) - y
-                Browser.setSurface(window, x, y, Math.max(0, w), Math.max(0, h), browserSurface.visible && panel.visible && w > 40 && h > 40)
+                Browser.setSurface(window, x, y, Math.max(0, w), Math.max(0, h),
+                                   browserSurface.visible && panel.visible && panel.ours && w > 40 && h > 40)
             }
             Connections {
                 target: browserSurface.Window.window
                 function onAfterAnimating() { if (Demo.browserSession) browserSurface.report() }
             }
             onVisibleChanged: report()
+            Connections {
+                target: panel
+                function onVisibleChanged() { browserSurface.report() }
+                function onOursChanged() { browserSurface.report() }
+            }
             onWidthChanged: report()
             onHeightChanged: report()
             Component.onDestruction: {
@@ -446,7 +567,7 @@ ColumnLayout {
     }
     Text {
         Layout.fillWidth: true
-        visible: panel.running && (Demo.sharing || (Demo.errorKey !== "" && Demo.state !== "error"))
+        visible: panel.running && panel.ours && (Demo.sharing || (Demo.errorKey !== "" && Demo.state !== "error"))
         text: Demo.errorKey !== "" ? (I18n.s[Demo.errorKey] || I18n.s.errorServer)
               : (({ window: I18n.s.demoAudioWindow, system: I18n.s.demoAudioSystem, unavailable: I18n.s.demoAudioUnavailable })[Demo.audioState]
                     || I18n.s.demoAudioOff)
@@ -459,8 +580,9 @@ ColumnLayout {
 
     Text {
         Layout.fillWidth: true
-        visible: panel.running && !Demo.sharing && Demo.remote
-        text: Demo.canControl ? I18n.s.browserYouControl : I18n.s.browserViewOnly
+        visible: panel.running && panel.ours && !Demo.sharing && Demo.remote
+        text: Demo.browserDemo ? (Demo.canControl ? I18n.s.browserYouControl : I18n.s.browserViewOnly)
+              : I18n.s.demoViewOnlyNote
         color: Demo.canControl ? Theme.c.success : K.muted
         font.family: Theme.fontFamily
         font.pixelSize: 12

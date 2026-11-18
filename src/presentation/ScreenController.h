@@ -68,6 +68,9 @@ class ScreenController : public QObject {
     Q_PROPERTY(bool controlAll READ controlAll NOTIFY controlChanged)
     /** Viewer: the presenter lets this viewer control the shared browser. */
     Q_PROPERTY(bool canControl READ canControl NOTIFY controlChanged)
+    /** The running demo is a shared browser: this app runs it, or its
+     *  presenter announces who may control it. */
+    Q_PROPERTY(bool browserDemo READ browserDemo NOTIFY changed)
     /** Presenter: share the sound too (on by default). */
     Q_PROPERTY(bool shareAudio READ shareAudio WRITE setShareAudio NOTIFY audioChanged)
     /** Presenter: "off", "window" (one app), "system" (all but Katsodi) or "unavailable". */
@@ -95,6 +98,7 @@ public:
     int framesPerSecond() const { return m_framesPerSecond; }
     void setFramesPerSecond(int value);
     bool browserSession() const { return m_browserSession; }
+    bool browserDemo() const { return m_browserSession || m_remoteBrowser; }
     QStringList controllers() const { return m_controllers; }
     bool controlAll() const { return m_controlAll; }
     bool canControl() const { return m_canControl; }
@@ -199,6 +203,7 @@ private:
     QString m_pendingBrowser; // site asked for, waiting for the demo to start
     bool m_browserSession = false;
     QStringList m_controllers;
+    bool m_remoteBrowser = false;
     bool m_controlAll = false, m_canControl = false, m_lastChannelOpen = false;
     QTimer m_announce;
     QHash<QString, QPair<qint64, int>> m_rate; // identity -> (second, messages)

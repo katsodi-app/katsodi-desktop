@@ -18,6 +18,22 @@ ApplicationWindow {
     // Typed in-app destinations; no web router or URL is involved.
     property var route: ({ name: "home", id: "" })
     property var history: []
+    // A room's stage in full screen: no rail, title bar or bottom bars.
+    property bool immersive: false
+    property int visibilityBefore: Window.Windowed
+    function setImmersive(on) {
+        if (on === immersive)
+            return
+        if (on) {
+            visibilityBefore = window.visibility === Window.FullScreen ? Window.Windowed : window.visibility
+            immersive = true
+            window.showFullScreen()
+        } else {
+            immersive = false
+            if (visibilityBefore === Window.Maximized) window.showMaximized()
+            else window.showNormal()
+        }
+    }
     readonly property bool compact: width < 720
 
     function navigate(name, id) {
@@ -79,7 +95,7 @@ ApplicationWindow {
 
     Rail {
         id: rail
-        visible: !window.compact
+        visible: !window.compact && !window.immersive
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
@@ -96,9 +112,9 @@ ApplicationWindow {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.topMargin: titleBar.height - 6
+        anchors.topMargin: window.immersive ? 0 : titleBar.height - 6
         anchors.leftMargin: rail.visible ? 6 : 0
-        anchors.bottomMargin: (nowBar.shown ? nowBar.height + 24 : 0) + (musicBar.shown ? musicBar.height + 24 : 0) + (window.compact ? 64 : 0)
+        anchors.bottomMargin: (nowBar.shown ? nowBar.height + 24 : 0) + (musicBar.shown ? musicBar.height + 24 : 0) + (window.compact && !window.immersive ? 64 : 0)
         Behavior on anchors.bottomMargin { NumberAnimation { duration: K.base; easing.type: K.easing } }
         sourceComponent: {
             switch (window.route.name) {
@@ -159,11 +175,13 @@ ApplicationWindow {
             roomId: window.route.id
             onBack: window.back()
             onNavigate: (name, id) => window.navigate(name, id)
+            onImmersive: (on) => window.setImmersive(on)
         }
     }
 
     TitleBar {
         id: titleBar
+        visible: !window.immersive
         window: window
         anchors.left: rail.visible ? rail.right : parent.left
         anchors.right: parent.right
@@ -182,7 +200,7 @@ ApplicationWindow {
 
     NowBar {
         id: nowBar
-        shown: Room.roomId !== "" && window.route.name !== "room"
+        shown: Room.roomId !== "" && window.route.name !== "room" && !window.immersive
         anchors.left: screen.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -194,6 +212,7 @@ ApplicationWindow {
     // The app's own music player: a bar at the bottom, the full view on demand.
     MusicBar {
         id: musicBar
+        shown: Tune.index >= 0 && !window.immersive
         anchors.left: screen.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -207,7 +226,7 @@ ApplicationWindow {
 
     // Compact navigation for narrow windows.
     Glass {
-        visible: window.compact
+        visible: window.compact && !window.immersive
         strong: true
         radius: 24
         height: 58

@@ -14,18 +14,36 @@ Item {
     property string roomId
     signal back()
     signal navigate(string name, string id)
+    /** The stage fills the whole window (Main hides its own chrome). */
+    property bool stageFull: false
+    signal immersive(bool on)
+    onStageFullChanged: immersive(stageFull)
+    Component.onDestruction: if (stageFull) immersive(false)
+    Shortcut { sequence: "Esc"; enabled: screen.stageFull; onActivated: screen.stageFull = false }
     readonly property bool narrow: width < 980
     readonly property int side: width < 760 ? 20 : 40
-    property string stageMode: Room.demoStatus === "live" || Room.demoStatus === "paused" ? "demo" : "player"
+    // "player", "demo" (screen sharing) or "browser" (the shared browser).
+    property string stageMode: Room.demoStatus === "live" || Room.demoStatus === "paused"
+                               ? (Demo.browserDemo ? "browser" : "demo") : "player"
     Connections {
         target: Room
         function onStateChanged() {
             const running = Room.demoStatus === "live" || Room.demoStatus === "paused"
             if (running && screen.lastDemo === "")
-                screen.stageMode = "demo"
-            else if (Room.demoStatus === "" && screen.lastDemo !== "")
+                screen.stageMode = Demo.browserDemo ? "browser" : "demo"
+            else if (Room.demoStatus === "" && screen.lastDemo !== "") {
                 screen.stageMode = "player"
+                screen.stageFull = false
+            }
             screen.lastDemo = Room.demoStatus
+        }
+    }
+    // A viewer learns a demo is a shared browser a moment after it starts.
+    Connections {
+        target: Demo
+        function onChanged() {
+            if (Demo.browserDemo && screen.stageMode === "demo")
+                screen.stageMode = "browser"
         }
     }
     property string lastDemo: Room.demoStatus
@@ -35,7 +53,9 @@ Item {
 
     // Development capture mode (Main.captureStep): show a stage pane or a demo dialog.
     function captureDemo(name, id) {
-        if (name === "stage")
+        if (name === "stage" && id === "full")
+            stageFull = true
+        else if (name === "stage")
             stageMode = id
         else if (name === "panel")
             tabs.current = id
@@ -61,14 +81,16 @@ Item {
 
     ColumnLayout {
         id: column
-        x: screen.side
-        y: 26
-        width: page.width - 2 * screen.side
-        height: screen.narrow ? implicitHeight : page.height - 46
+        readonly property int gutter: screen.stageFull ? 8 : screen.side
+        x: gutter
+        y: screen.stageFull ? 8 : 26
+        width: page.width - 2 * gutter
+        height: screen.narrow && !screen.stageFull ? implicitHeight : page.height - (screen.stageFull ? 16 : 46)
         spacing: 18
 
         RowLayout {
             Layout.fillWidth: true
+            visible: !screen.stageFull
             spacing: 14
             IconButton { iconName: "back"; tip: I18n.s.back; onClicked: screen.back() }
             ColumnLayout {
@@ -163,14 +185,16 @@ Item {
                 radius: K.rPanel
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 22
+                    anchors.margins: screen.stageFull ? 10 : 22
                     spacing: 16
 
                     // Player or demo, one at a time, as on the website.
                     Segmented {
-                        visible: Demo.available && Room.joined && !Room.closed
+                        visible: Demo.available && Room.joined && !Room.closed && !screen.stageFull
+                        readonly property bool live: Room.demoStatus !== ""
                         model: [{ value: "player", label: I18n.s.stagePlayer },
-                                { value: "demo", label: I18n.s.stageDemo + (Room.demoStatus !== "" ? "  •" : "") }]
+                                { value: "demo", label: I18n.s.stageScreen + (live && !Demo.browserDemo ? "  •" : "") },
+                                { value: "browser", label: I18n.s.browserStart + (live && Demo.browserDemo ? "  •" : "") }]
                         current: screen.stageMode
                         onSelected: (value) => screen.stageMode = value
                         Accessible.name: I18n.s.stageSwitch
@@ -390,13 +414,19 @@ Item {
                         id: demoPanel
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        visible: screen.stageMode === "demo" && Room.joined && !Room.closed && Demo.available
+                        mode: screen.stageMode === "browser" ? "browser" : "demo"
+                        full: screen.stageFull
+                        visible: (screen.stageMode === "demo" || screen.stageMode === "browser")
+                                 && Room.joined && !Room.closed && Demo.available
+                        onSwitchTo: (mode) => screen.stageMode = mode
+                        onFullToggled: screen.stageFull = !screen.stageFull
                     }
                 }
             }
 
             // Side column: voice lounge and conversation.
             ColumnLayout {
+                visible: !screen.stageFull
                 Layout.fillHeight: !screen.narrow
                 Layout.fillWidth: screen.narrow
                 Layout.preferredWidth: screen.narrow ? -1 : 380
