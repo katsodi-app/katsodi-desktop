@@ -171,6 +171,16 @@ int ScreenController::effectiveFramesPerSecond() const
     return m_framesPerSecond;
 }
 
+int ScreenController::effectiveQuality() const
+{
+    // The shared browser renders and sends 720p: at 1080p the page, its
+    // screencast and the encoder took about half of a laptop (measured 55%
+    // of 8 cores against 35% at 720p) for a picture viewers barely tell apart.
+    if (m_browserSession)
+        return 720;
+    return m_quality;
+}
+
 void ScreenController::setQuality(int value)
 {
     value = value >= 1080 ? 1080 : 720;
@@ -453,7 +463,8 @@ void ScreenController::pushImage(const QImage &image)
     if (!m_publishStarted) {
         m_publishStarted = true;
         const int fps = effectiveFramesPerSecond();
-        m_engine->startPublishing(publishedSize(image.size(), m_quality), fps, bitrateFor(m_quality, fps),
+        const int height = effectiveQuality();
+        m_engine->startPublishing(publishedSize(image.size(), height), fps, bitrateFor(height, fps),
                                   m_browserSession || fps >= 30);
         startSound();
     }
@@ -545,8 +556,9 @@ void ScreenController::stop()
         post({}, {}, true);
 }
 
-bool ScreenController::startBrowser(const QString &url)
+bool ScreenController::startBrowser(const QString &typed)
 {
+    const QString url = BrowserController::resolve(typed);
     if (!m_browser || !m_browser->available() || !m_room->canControl() || !m_room->demoStatus().isEmpty()
         || !isAcceptableSource(url))
         return false;
@@ -567,8 +579,8 @@ void ScreenController::beginBrowser()
         return;
     if (!m_roomId.isEmpty() && (!m_connected || !m_mayPublish))
         disconnectDemo();
-    const QSize box = m_quality >= 1080 ? QSize(1920, 1080) : QSize(1280, 720);
-    m_browserSession = true; // the effective rate below is the browser's
+    m_browserSession = true; // the effective rate and size below are the browser's
+    const QSize box = effectiveQuality() >= 1080 ? QSize(1920, 1080) : QSize(1280, 720);
     if (!m_browser->start(window, url, box, effectiveFramesPerSecond())) {
         m_browserSession = false;
         setState(m_state, QStringLiteral("browserFailed"));

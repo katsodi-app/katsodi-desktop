@@ -149,6 +149,7 @@ public:
     /** Encoder bitrate for a quality and frame rate (public for tests). */
     static int bitrateFor(int boxHeight, int framesPerSecond);
     int effectiveFramesPerSecond() const;
+    int effectiveQuality() const;
 
 signals:
     void changed();

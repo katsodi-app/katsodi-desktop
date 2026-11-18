@@ -233,6 +233,11 @@ bool adHost(QString host)
         "an.yandex.ru", "yandexadexchange.net", "adfox.ru", "adfox.yandex.ru", "adriver.ru", "begun.ru",
         "ad.mail.ru", "rs.mail.ru", "adhigh.net", "buzzoola.com", "relap.io", "smi2.ru", "smi2.net",
         "24smi.org", "lentainform.com", "directadvert.ru", "marketgid.com", "tovarro.com",
+        // Video adverts (VAST/VPAID pre-rolls inside film players)
+        "betweendigital.com", "otm-r.com", "mediasniper.ru", "moevideo.biz", "moevideo.net", "videoroll.net",
+        "adlook.me", "hybrid.ai", "getintent.com", "digitaltarget.ru", "am15.net", "adwile.com", "segmento.ru",
+        "springserve.com", "spotxchange.com", "spotx.tv", "innovid.com", "tremorhub.com", "vidoomy.com",
+        "aniview.com", "connatix.com", "primis.tech", "unrulymedia.com", "smartyads.com", "vi-serve.com",
         // Trackers that ride along
         "scorecardresearch.com", "quantserve.com", "adcolony.com", "applovin.com", "inmobi.com",
     };

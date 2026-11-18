@@ -12,8 +12,11 @@ LiveKit C++ SDK 1.13.1, Apache-2.0 (LiveKit-SDK-LICENSE.txt).
 Microsoft Edge WebView2 SDK loader (static), WebView2-SDK-LICENSE.txt;
   the WebView2 runtime is part of Windows and not redistributed.
 uBlock Origin Lite 2026.1116.1650 (Raymond Hill and contributors), the
-  official Edge build, shipped unmodified in bin/extensions/ubolite and loaded
-  into the shared browser; GPL-3.0 (uBlock-Origin-Lite-LICENSE.txt).
+  official Edge build, shipped in bin/extensions/ubolite and loaded into the
+  shared browser; GPL-3.0 (uBlock-Origin-Lite-LICENSE.txt). Modified on
+  2026-11-19 by Katsodi: the "rus-0" and "rus-1" rulesets are marked enabled
+  in manifest.json and rulesets/ruleset-details.json (see
+  native-desktop/tools/install-ubolite.mjs); nothing else is changed.
   Source: https://github.com/uBlockOrigin/uBOL-home/releases/tag/2026.1116.1650
 Fonts: Manrope, Oswald, SIL Open Font License 1.1 (*-OFL.txt).
 Artwork: see CREDITS.txt.

@@ -2,10 +2,33 @@
 // the shared browser into the toolchain folder, next to Qt and the SDKs:
 //   node native-desktop/tools/install-ubolite.mjs [toolchain folder]
 // The version and its SHA-256 are pinned; a different file is refused.
-// uBO Lite is GPL-3.0 and shipped unmodified, with its licence
-// (https://github.com/uBlockOrigin/uBOL-home).
+// uBO Lite is GPL-3.0 and shipped with its licence
+// (https://github.com/uBlockOrigin/uBOL-home). The one change: the Russian
+// lists (RU AdList and its counters) are on by default, since uBO Lite only
+// enables them when the browser language is Russian, and the shared browser
+// is mostly pointed at Russian-language film sites.
+const extraRulesets = ["rus-0", "rus-1"];
+function enableExtraRulesets(folder) {
+  const manifestFile = path.join(folder, "manifest.json");
+  const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  for (const entry of manifest.declarative_net_request.rule_resources)
+    if (extraRulesets.includes(entry.id)) entry.enabled = true;
+  writeFileSync(manifestFile, JSON.stringify(manifest, null, 2));
+  const detailsFile = path.join(folder, "rulesets", "ruleset-details.json");
+  const details = JSON.parse(readFileSync(detailsFile, "utf8"));
+  for (const entry of details)
+    if (extraRulesets.includes(entry.id)) entry.enabled = true;
+  writeFileSync(detailsFile, JSON.stringify(details));
+  console.log(`Enabled by default: ${extraRulesets.join(", ")}`);
+}
 import { createHash } from "node:crypto";
-import { mkdirSync, existsSync, writeFileSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  existsSync,
+  writeFileSync,
+  rmSync,
+  readFileSync,
+} from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -23,6 +46,7 @@ const toolchain = path.resolve(
 const target = path.join(toolchain, "ubolite", version);
 if (existsSync(path.join(target, "manifest.json"))) {
   console.log(`uBlock Origin Lite ${version} is already in ${target}`);
+  enableExtraRulesets(target);
   process.exit(0);
 }
 const downloads = path.join(toolchain, "downloads", `ubolite-${version}`);
@@ -34,7 +58,6 @@ if (!existsSync(archive)) {
   if (!response.ok) throw new Error(`download failed: HTTP ${response.status}`);
   writeFileSync(archive, Buffer.from(await response.arrayBuffer()));
 }
-const { readFileSync } = await import("node:fs");
 const actual = createHash("sha256").update(readFileSync(archive)).digest("hex");
 if (actual !== sha256) {
   rmSync(archive);
@@ -57,4 +80,5 @@ execFileSync(
 );
 if (!existsSync(path.join(target, "manifest.json")))
   throw new Error("the archive had no manifest.json");
+enableExtraRulesets(target);
 console.log(`uBlock Origin Lite ${version} installed in ${target}`);
