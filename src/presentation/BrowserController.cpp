@@ -5,6 +5,7 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QTimer>
 
 namespace katsodi {
@@ -102,10 +103,25 @@ void BrowserController::input(const QJsonObject &event) { send({{"op", "input"},
                                                                 {"modifiers", event.value("modifiers")},
                                                                 {"text", event.value("text")}}); }
 
+QString BrowserController::resolve(const QString &text)
+{
+    // Google is the shared browser's home page and search: an empty
+    // address opens it, and words that are not an address search it.
+    const QString value = text.trimmed();
+    if (value.isEmpty())
+        return QStringLiteral("https://www.google.com/");
+    const bool address = value.contains(QLatin1StringView("://"))
+                         || (!value.contains(QRegularExpression(QStringLiteral("\\s")))
+                             && (value.contains(u'.') || value.startsWith(QLatin1StringView("localhost"))));
+    if (address)
+        return value;
+    return QStringLiteral("https://www.google.com/search?q=") + QString::fromLatin1(QUrl::toPercentEncoding(value));
+}
+
 void BrowserController::navigate(const QString &url)
 {
     if (url.size() <= 2048)
-        send({{"op", "navigate"}, {"url", url}});
+        send({{"op", "navigate"}, {"url", resolve(url)}});
 }
 void BrowserController::back() { send({{"op", "back"}}); }
 void BrowserController::forward() { send({{"op", "forward"}}); }
@@ -113,7 +129,7 @@ void BrowserController::reload() { send({{"op", "reload"}}); }
 void BrowserController::newTab(const QString &url)
 {
     if (url.size() <= 2048)
-        send({{"op", "newTab"}, {"url", url}});
+        send({{"op", "newTab"}, {"url", resolve(url)}});
 }
 void BrowserController::selectTab(int id) { send({{"op", "selectTab"}, {"id", id}}); }
 void BrowserController::closeTab(int id) { send({{"op", "closeTab"}, {"id", id}}); }

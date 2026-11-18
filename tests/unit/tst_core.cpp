@@ -16,6 +16,7 @@
 #include "infrastructure/api/ApiClient.h"
 #include "presentation/PlayerController.h"
 #include "presentation/ScreenController.h"
+#include "presentation/BrowserController.h"
 #include "presentation/PeopleController.h"
 #include "presentation/MusicController.h"
 #include "presentation/MusicPlayerController.h"
@@ -448,6 +449,15 @@ private slots:
         QCOMPARE(ScreenController::publishedSize({}, 1080), QSize());
         QCOMPARE(ScreenController::bitrateFor(720, 15), 2'000'000);
         QCOMPARE(ScreenController::bitrateFor(1080, 30), 5'000'000);
+        // The shared browser's address field: Google when empty, a search
+        // for words, the address otherwise.
+        QCOMPARE(BrowserController::resolve(QStringLiteral("  ")), QStringLiteral("https://www.google.com/"));
+        QCOMPARE(BrowserController::resolve(QStringLiteral("kinogo")),
+                 QStringLiteral("https://www.google.com/search?q=kinogo"));
+        QCOMPARE(BrowserController::resolve(QStringLiteral("dune 2 online")),
+                 QStringLiteral("https://www.google.com/search?q=dune%202%20online"));
+        QCOMPARE(BrowserController::resolve(QStringLiteral(" example.com/a ")), QStringLiteral("example.com/a"));
+        QCOMPARE(BrowserController::resolve(QStringLiteral("https://intranet")), QStringLiteral("https://intranet"));
     }
 
     void sharedBrowserControlComesOnlyFromThePresenter()

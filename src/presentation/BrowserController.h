@@ -58,6 +58,8 @@ public:
     void stop();
     void input(const QJsonObject &event);
 
+    // What the address field means: an address, a Google search, or Google.
+    static QString resolve(const QString &text);
     Q_INVOKABLE void navigate(const QString &url);
     Q_INVOKABLE void back();
     Q_INVOKABLE void forward();

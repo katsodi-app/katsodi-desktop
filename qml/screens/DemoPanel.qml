@@ -151,14 +151,15 @@ ColumnLayout {
                 placeholderText: I18n.s.browserUrlPlaceholder
                 maximumLength: 2048
                 text: "https://www.google.com/"
-                onAccepted: if (text.trim().length > 0) { disclaimer.url = text.trim(); disclaimer.open() }
+                // An empty field opens Google; words search it.
+                onAccepted: { disclaimer.url = text.trim() || "https://www.google.com/"; disclaimer.open() }
             }
             KButton {
                 kind: "primary"
                 iconName: "globe"
                 text: I18n.s.browserOpenButton
-                enabled: !Demo.busy && browserField.text.trim().length > 0
-                onClicked: { disclaimer.url = browserField.text.trim(); disclaimer.open() }
+                enabled: !Demo.busy
+                onClicked: { disclaimer.url = browserField.text.trim() || "https://www.google.com/"; disclaimer.open() }
             }
         }
         Text {
@@ -412,6 +413,7 @@ ColumnLayout {
         IconButton { iconName: "back"; diameter: 34; tip: I18n.s.browserBack; enabled: Browser.canBack; onClicked: Browser.back() }
         IconButton { iconName: "chevron"; diameter: 34; tip: I18n.s.browserForward; enabled: Browser.canForward; onClicked: Browser.forward() }
         IconButton { iconName: "clock"; diameter: 34; tip: I18n.s.browserReload; onClicked: Browser.reload() }
+        IconButton { iconName: "home"; diameter: 34; tip: I18n.s.browserHome; onClicked: Browser.navigate("") }
         KTextField {
             id: address
             Layout.fillWidth: true
