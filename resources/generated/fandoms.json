@@ -46,9 +46,9 @@
   "name": "Doctor Who",
   "category": "cinema",
   "art": {
-   "file": "cinema-2.webp",
-   "width": 447,
-   "height": 223
+   "file": "cinema-2-poster.webp",
+   "width": 667,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -67,9 +67,9 @@
   "name": "Stranger Things",
   "category": "cinema",
   "art": {
-   "file": "cinema-3.webp",
-   "width": 259,
-   "height": 384
+   "file": "cinema-3-poster.webp",
+   "width": 675,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -214,9 +214,9 @@
   "name": "Sherlock",
   "category": "cinema",
   "art": {
-   "file": "cinema-10.webp",
-   "width": 421,
-   "height": 237
+   "file": "cinema-10-poster.webp",
+   "width": 680,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -234,7 +234,11 @@
   "id": "cinema-11",
   "name": "Supernatural",
   "category": "cinema",
-  "art": null,
+  "art": {
+   "file": "cinema-11-poster.webp",
+   "width": 667,
+   "height": 1000
+  },
   "about": {
    "ru": {
     "summary": "«Сверхъесте́ственное» — американский телесериал в жанре тёмного фэнтези, созданный Эриком Крипке.",
@@ -252,9 +256,9 @@
   "name": "The Witcher",
   "category": "cinema",
   "art": {
-   "file": "cinema-12.webp",
-   "width": 510,
-   "height": 195
+   "file": "cinema-12-poster.webp",
+   "width": 667,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -272,7 +276,11 @@
   "id": "cinema-13",
   "name": "Wednesday",
   "category": "cinema",
-  "art": null,
+  "art": {
+   "file": "cinema-13-poster.webp",
+   "width": 667,
+   "height": 1000
+  },
   "about": {
    "ru": {
     "summary": "«Уэ́нздей» — американский сериал о взрослении с жанровыми элементами готики, детектива, чёрной комедии и мистики, основанный на сюжете о Семейке Аддамс. Сериал создали…",
@@ -289,7 +297,11 @@
   "id": "cinema-14",
   "name": "The Last of Us",
   "category": "cinema",
-  "art": null,
+  "art": {
+   "file": "cinema-14-poster.webp",
+   "width": 667,
+   "height": 1000
+  },
   "about": {
    "ru": {
     "summary": "«Одни́ из нас» — американский постапокалиптический драматический телесериал канала HBO. Основан на компьютерной игре 2013 года The Last of Us, разработанной компанией Naughty…",
@@ -307,9 +319,9 @@
   "name": "House of the Dragon",
   "category": "cinema",
   "art": {
-   "file": "cinema-15.webp",
-   "width": 522,
-   "height": 274
+   "file": "cinema-15-poster.webp",
+   "width": 666,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -327,7 +339,11 @@
   "id": "cinema-16",
   "name": "Game of Thrones",
   "category": "cinema",
-  "art": null,
+  "art": {
+   "file": "cinema-16-poster.webp",
+   "width": 677,
+   "height": 1000
+  },
   "about": {
    "ru": {
     "summary": "«Игра́ престо́лов» — американский фэнтезийный драматический телесериал, созданный Дэвидом Бениоффом и Д. Б. Уайссом для кабельного телеканала HBO. Основан на цикле романов «Песнь…",
@@ -345,9 +361,9 @@
   "name": "Breaking Bad",
   "category": "cinema",
   "art": {
-   "file": "cinema-17.webp",
-   "width": 700,
-   "height": 417
+   "file": "cinema-17-poster.webp",
+   "width": 694,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -366,9 +382,9 @@
   "name": "Better Call Saul",
   "category": "cinema",
   "art": {
-   "file": "cinema-18.webp",
-   "width": 700,
-   "height": 340
+   "file": "cinema-18-poster.webp",
+   "width": 667,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -386,7 +402,11 @@
   "id": "cinema-19",
   "name": "Friends",
   "category": "cinema",
-  "art": null,
+  "art": {
+   "file": "cinema-19-poster.webp",
+   "width": 680,
+   "height": 1000
+  },
   "about": {
    "ru": {
     "summary": "«Друзья́» — американский ситком, повествующий о жизни шестерых друзей. Признан одним из лучших комедийных сериалов в истории американского телевидения и стал одним из…",
@@ -403,7 +423,11 @@
   "id": "cinema-20",
   "name": "The Office",
   "category": "cinema",
-  "art": null,
+  "art": {
+   "file": "cinema-20-poster.webp",
+   "width": 700,
+   "height": 933
+  },
   "about": {
    "ru": {
     "summary": "«О́фис» — американский ситком, созданный на основе одноименного популярного сериала канала BBC, обладатель многочисленных премий «Золотой глобус», «Эмми» и «Peabody Awards», снятый в…",
@@ -421,9 +445,9 @@
   "name": "The X-Files",
   "category": "cinema",
   "art": {
-   "file": "cinema-21.webp",
-   "width": 412,
-   "height": 243
+   "file": "cinema-21-poster.webp",
+   "width": 667,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -441,7 +465,11 @@
   "id": "cinema-22",
   "name": "Twin Peaks",
   "category": "cinema",
-  "art": null,
+  "art": {
+   "file": "cinema-22-poster.webp",
+   "width": 667,
+   "height": 1000
+  },
   "about": {
    "ru": {
     "summary": "«Твин Пикс» — американский драматический телесериал, созданный режиссёром Дэвидом Линчем и сценаристом Марком Фростом. Премьера состоялась 8 апреля 1990 года. Действие сериала происходит…",
@@ -458,7 +486,11 @@
   "id": "cinema-23",
   "name": "Interstellar",
   "category": "cinema",
-  "art": null,
+  "art": {
+   "file": "cinema-23-poster.webp",
+   "width": 220,
+   "height": 326
+  },
   "about": {
    "ru": {
     "summary": "«Интерсте́ллар» — эпический научно-фантастический драматический фильм 2014 года, девятый полнометражный фильм режиссёра Кристофера Нолана, который написал сценарий в соавторстве со своим братом Джонатаном.…",
@@ -497,9 +529,9 @@
   "name": "One Piece",
   "category": "anime",
   "art": {
-   "file": "anime-0.webp",
-   "width": 246,
-   "height": 388
+   "file": "anime-0-poster.webp",
+   "width": 700,
+   "height": 991
   },
   "about": {
    "ru": {
@@ -518,9 +550,9 @@
   "name": "Naruto",
   "category": "anime",
   "art": {
-   "file": "anime-1.webp",
-   "width": 252,
-   "height": 394
+   "file": "anime-1-poster.webp",
+   "width": 680,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -539,9 +571,9 @@
   "name": "Bleach",
   "category": "anime",
   "art": {
-   "file": "anime-2.webp",
-   "width": 234,
-   "height": 370
+   "file": "anime-2-poster.webp",
+   "width": 700,
+   "height": 998
   },
   "about": {
    "ru": {
@@ -559,7 +591,11 @@
   "id": "anime-3",
   "name": "Dragon Ball",
   "category": "anime",
-  "art": null,
+  "art": {
+   "file": "anime-3-poster.webp",
+   "width": 700,
+   "height": 996
+  },
   "about": {
    "ru": {
     "summary": "«Жемчуг дракона» — манга, созданная Акирой Ториямой, и её многочисленные экранизации. Она по главам выходила в японском журнале Shonen Jump с 1984 по…",
@@ -577,9 +613,9 @@
   "name": "Attack on Titan",
   "category": "anime",
   "art": {
-   "file": "anime-4.webp",
-   "width": 258,
-   "height": 385
+   "file": "anime-4-poster.webp",
+   "width": 700,
+   "height": 992
   },
   "about": {
    "ru": {
@@ -598,9 +634,9 @@
   "name": "Demon Slayer",
   "category": "anime",
   "art": {
-   "file": "anime-5.webp",
-   "width": 252,
-   "height": 396
+   "file": "anime-5-poster.webp",
+   "width": 700,
+   "height": 981
   },
   "about": {
    "ru": {
@@ -619,9 +655,9 @@
   "name": "Jujutsu Kaisen",
   "category": "anime",
   "art": {
-   "file": "anime-6.webp",
-   "width": 252,
-   "height": 396
+   "file": "anime-6-poster.webp",
+   "width": 680,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -640,9 +676,9 @@
   "name": "My Hero Academia",
   "category": "anime",
   "art": {
-   "file": "anime-7.webp",
-   "width": 252,
-   "height": 396
+   "file": "anime-7-poster.webp",
+   "width": 680,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -661,9 +697,9 @@
   "name": "Death Note",
   "category": "anime",
   "art": {
-   "file": "anime-8.webp",
-   "width": 251,
-   "height": 396
+   "file": "anime-8-poster.webp",
+   "width": 667,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -682,9 +718,9 @@
   "name": "Fullmetal Alchemist",
   "category": "anime",
   "art": {
-   "file": "anime-9.webp",
-   "width": 252,
-   "height": 396
+   "file": "anime-9-poster.webp",
+   "width": 680,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -703,9 +739,9 @@
   "name": "Hunter × Hunter",
   "category": "anime",
   "art": {
-   "file": "anime-10.webp",
-   "width": 234,
-   "height": 370
+   "file": "anime-10-poster.webp",
+   "width": 680,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -724,9 +760,9 @@
   "name": "Haikyu!!",
   "category": "anime",
   "art": {
-   "file": "anime-11.webp",
-   "width": 251,
-   "height": 397
+   "file": "anime-11-poster.webp",
+   "width": 680,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -745,9 +781,9 @@
   "name": "Spy × Family",
   "category": "anime",
   "art": {
-   "file": "anime-12.webp",
-   "width": 251,
-   "height": 397
+   "file": "anime-12-poster.webp",
+   "width": 700,
+   "height": 989
   },
   "about": {
    "ru": {
@@ -766,9 +802,9 @@
   "name": "Chainsaw Man",
   "category": "anime",
   "art": {
-   "file": "anime-13.webp",
-   "width": 252,
-   "height": 396
+   "file": "anime-13-poster.webp",
+   "width": 700,
+   "height": 980
   },
   "about": {
    "ru": {
@@ -787,9 +823,9 @@
   "name": "Frieren",
   "category": "anime",
   "art": {
-   "file": "anime-14.webp",
-   "width": 252,
-   "height": 396
+   "file": "anime-14-poster.webp",
+   "width": 667,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -808,9 +844,9 @@
   "name": "Violet Evergarden",
   "category": "anime",
   "art": {
-   "file": "anime-15.webp",
-   "width": 266,
-   "height": 375
+   "file": "anime-15-poster.webp",
+   "width": 667,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -829,9 +865,9 @@
   "name": "Cowboy Bebop",
   "category": "anime",
   "art": {
-   "file": "anime-16.webp",
-   "width": 256,
-   "height": 389
+   "file": "anime-16-poster.webp",
+   "width": 667,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -850,9 +886,9 @@
   "name": "Neon Genesis Evangelion",
   "category": "anime",
   "art": {
-   "file": "anime-17.webp",
-   "width": 311,
-   "height": 114
+   "file": "anime-17-poster.webp",
+   "width": 680,
+   "height": 1000
   },
   "about": {
    "ru": {
@@ -871,9 +907,9 @@
   "name": "Sailor Moon",
   "category": "anime",
   "art": {
-   "file": "anime-18.webp",
-   "width": 250,
-   "height": 369
+   "file": "anime-18-poster.webp",
+   "width": 600,
+   "height": 900
   },
   "about": {
    "en": {
@@ -888,9 +924,9 @@
   "name": "Pokémon",
   "category": "anime",
   "art": {
-   "file": "anime-19.webp",
-   "width": 700,
-   "height": 257
+   "file": "anime-19-poster.webp",
+   "width": 679,
+   "height": 960
   },
   "about": {
    "ru": {
@@ -908,7 +944,11 @@
   "id": "anime-20",
   "name": "Digimon",
   "category": "anime",
-  "art": null,
+  "art": {
+   "file": "anime-20-poster.webp",
+   "width": 680,
+   "height": 1000
+  },
   "about": {
    "ru": {
     "summary": "Digimon , сокращение от Digital Monsters — японская медиафраншиза, созданная Акиёси Хонго и распространяемая компанией Bandai Namco Holdings. Названа в честь одноимённых цифровых…",
@@ -926,9 +966,9 @@
   "name": "JoJo’s Bizarre Adventure",
   "category": "anime",
   "art": {
-   "file": "anime-21.webp",
-   "width": 251,
-   "height": 396
+   "file": "anime-21-poster.webp",
+   "width": 700,
+   "height": 996
   },
   "about": {
    "ru": {
@@ -947,9 +987,9 @@
   "name": "Berserk",
   "category": "anime",
   "art": {
-   "file": "anime-22.webp",
-   "width": 262,
-   "height": 372
+   "file": "anime-22-poster.webp",
+   "width": 667,
+   "height": 1000
   },
   "about": {
    "en": {
@@ -963,7 +1003,11 @@
   "id": "anime-23",
   "name": "Vinland Saga",
   "category": "anime",
-  "art": null,
+  "art": {
+   "file": "anime-23-poster.webp",
+   "width": 700,
+   "height": 982
+  },
   "about": {
    "en": {
     "summary": "Vinland Saga may refer to:Norse settlement of North America Vinland sagas, two 13th-century Icelandic texts about the discovery, exploration, and settlement of Vinland…",
@@ -993,7 +1037,11 @@
   "id": "games-0",
   "name": "Minecraft",
   "category": "games",
-  "art": null,
+  "art": {
+   "file": "games-0-poster.webp",
+   "width": 570,
+   "height": 321
+  },
   "about": {
    "ru": {
     "summary": "Minecraft — компьютерная инди-игра в жанре песочницы, созданная шведским программистом Маркусом Перссоном и выпущенная его студией Mojang AB. В 2009 году Перссон опубликовал…",
@@ -1011,9 +1059,9 @@
   "name": "Stardew Valley",
   "category": "games",
   "art": {
-   "file": "games-1.webp",
-   "width": 258,
-   "height": 387
+   "file": "games-1-poster.webp",
+   "width": 460,
+   "height": 215
   },
   "about": {
    "ru": {
@@ -1053,9 +1101,9 @@
   "name": "The Sims",
   "category": "games",
   "art": {
-   "file": "games-3.webp",
-   "width": 700,
-   "height": 360
+   "file": "games-3-poster.webp",
+   "width": 460,
+   "height": 215
   }
  },
  {
@@ -1198,9 +1246,9 @@
   "name": "Genshin Impact",
   "category": "games",
   "art": {
-   "file": "games-11.webp",
-   "width": 700,
-   "height": 252
+   "file": "games-11-poster.webp",
+   "width": 512,
+   "height": 512
   },
   "about": {
    "ru": {
@@ -1219,9 +1267,9 @@
   "name": "Honkai: Star Rail",
   "category": "games",
   "art": {
-   "file": "games-12.webp",
+   "file": "games-12-poster.webp",
    "width": 700,
-   "height": 340
+   "height": 394
   },
   "about": {
    "ru": {
@@ -1260,7 +1308,11 @@
   "id": "games-14",
   "name": "Dark Souls",
   "category": "games",
-  "art": null,
+  "art": {
+   "file": "games-14-poster.webp",
+   "width": 460,
+   "height": 215
+  },
   "about": {
    "ru": {
     "summary": "Dark Souls — серия компьютерных игр в жанре Action/RPG, разработанных японской компанией FromSoftware. Действие игр серии разворачивается в мрачном и зловещем мире, выполненном…",
@@ -1462,7 +1514,11 @@
   "id": "games-24",
   "name": "Undertale",
   "category": "games",
-  "art": null,
+  "art": {
+   "file": "games-24-poster.webp",
+   "width": 460,
+   "height": 215
+  },
   "about": {
    "en": {
     "summary": "Undertale is a 2015 role-playing video game created by American indie developer Toby Fox. The player controls a child who has fallen into…",
@@ -1852,9 +1908,9 @@
   "name": "Muse",
   "category": "music",
   "art": {
-   "file": "music-20.webp",
-   "width": 600,
-   "height": 1000
+   "file": "music-20-poster.webp",
+   "width": 700,
+   "height": 394
   },
   "about": {
    "ru": {
@@ -2130,9 +2186,9 @@
   "name": "Heartstopper",
   "category": "books",
   "art": {
-   "file": "books-12.webp",
-   "width": 700,
-   "height": 156
+   "file": "books-12-poster.webp",
+   "width": 326,
+   "height": 500
   },
   "about": {
    "ru": {
@@ -2223,9 +2279,9 @@
   "name": "Asterix",
   "category": "books",
   "art": {
-   "file": "books-17.webp",
-   "width": 700,
-   "height": 261
+   "file": "books-17-poster.webp",
+   "width": 280,
+   "height": 369
   },
   "about": {
    "ru": {
@@ -2399,9 +2455,9 @@
   "name": "WRC",
   "category": "sport",
   "art": {
-   "file": "sport-2.webp",
+   "file": "sport-2-poster.webp",
    "width": 700,
-   "height": 325
+   "height": 467
   },
   "about": {
    "en": {

@@ -63,14 +63,37 @@ QImage PosterImageProvider::render(const QString &file, QSize size, int radius)
     const QSize original = reader.size();
     if (!original.isValid() || original.isEmpty())
         return {};
-    // Decode at the smallest size that still covers the target (crop fill).
-    const QSize cover = original.scaled(size, Qt::KeepAspectRatioByExpanding);
-    reader.setScaledSize(cover);
-    const QImage decoded = reader.read();
-    if (decoded.isNull())
-        return {};
-    const QImage cropped = decoded.copy((cover.width() - size.width()) / 2, (cover.height() - size.height()) / 2,
-                                        size.width(), size.height());
+    // Art much wider (or taller) than the tile, such as a series logo in a
+    // poster slot, would lose most of itself to a crop: it is shown whole,
+    // over a blurred, darkened fill made from itself.
+    const double artAspect = double(original.width()) / original.height();
+    const double tileAspect = double(size.width()) / size.height();
+    const bool fit = artAspect > tileAspect * 1.6 || artAspect < tileAspect / 1.6;
+    QImage cropped;
+    if (fit) {
+        const QSize whole = original.scaled(size, Qt::KeepAspectRatio);
+        reader.setScaledSize(whole);
+        const QImage decoded = reader.read();
+        if (decoded.isNull())
+            return {};
+        // Blur by shrinking to a few pixels and smoothing back up.
+        const QImage tiny = decoded.scaled(12, 12, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        cropped = tiny.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                      .convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        QPainter fill(&cropped);
+        fill.fillRect(cropped.rect(), QColor(0, 0, 0, 110));
+        fill.setRenderHint(QPainter::SmoothPixmapTransform);
+        fill.drawImage((size.width() - whole.width()) / 2, (size.height() - whole.height()) / 2, decoded);
+    } else {
+        // Decode at the smallest size that still covers the target (crop fill).
+        const QSize cover = original.scaled(size, Qt::KeepAspectRatioByExpanding);
+        reader.setScaledSize(cover);
+        const QImage decoded = reader.read();
+        if (decoded.isNull())
+            return {};
+        cropped = decoded.copy((cover.width() - size.width()) / 2, (cover.height() - size.height()) / 2,
+                               size.width(), size.height());
+    }
     if (radius <= 0)
         return cropped;
     QImage rounded(size, QImage::Format_ARGB32_Premultiplied);

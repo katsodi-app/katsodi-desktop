@@ -58,13 +58,11 @@ ScreenController::ScreenController(ApiClient *api, RoomController *room, Prefere
                 return;
             m_sinceBrowserFrame.start();
             // Viewers first; then the host sees the same picture (the page
-            // renders off screen at a fixed size), at most 15 times a second:
-            // a full-size copy for the screen is not free on this thread.
+            // renders off screen at a fixed size) at the full rate: it is the
+            // host's only view of the browser they are driving.
             pushImage(image);
-            if (m_previewSink && (!m_sincePreview.isValid() || m_sincePreview.elapsed() >= 66)) {
-                m_sincePreview.start();
+            if (m_previewSink)
                 m_previewSink->setVideoFrame(QVideoFrame(image));
-            }
         });
         connect(m_browser, &BrowserController::failed, this, [this] {
             if (m_browserSession)

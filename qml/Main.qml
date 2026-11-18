@@ -74,7 +74,9 @@ ApplicationWindow {
         route = history.length ? history.pop() : { name: "home", id: "" }
     }
 
-    Shortcut { sequences: [StandardKey.Back, "Alt+Left"]; onActivated: window.back() }
+    // Alt+Left only: StandardKey.Back also means Backspace on Windows, which
+    // must reach whatever is being typed in (the shared browser included).
+    Shortcut { sequence: "Alt+Left"; onActivated: window.back() }
     Shortcut { sequence: "Ctrl+,"; onActivated: window.navigate("settings") }
     Shortcut { sequences: ["Ctrl+K", StandardKey.Find]; onActivated: search.open() }
     Shortcut { sequence: "Ctrl+N"; onActivated: create.open() }

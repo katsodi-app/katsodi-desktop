@@ -111,8 +111,12 @@ function toQtColor(value) {
 
 export async function exportFandoms() {
   const { fandoms } = await load("src/lib/fandoms.ts");
+  // As on the website (src/data/editorial.ts): the curated portrait poster
+  // first, then the catalogue artwork.
   const posters = JSON.parse(await readFile(path.join(root, "src/data/fandom-posters.json"), "utf8"));
+  const curated = JSON.parse(await readFile(path.join(root, "src/data/curated-posters.json"), "utf8"));
   const byId = new Map(posters.map((poster) => [poster.fandomId, poster]));
+  for (const poster of curated) byId.set(poster.fandomId, poster);
   // The same Wikipedia excerpts the website's fandom pages quote (CC BY-SA).
   const information = JSON.parse(await readFile(path.join(root, "src/data/fandom-information.json"), "utf8"));
   const wikipedia = /^https:\/\/(ru|en)\.wikipedia\.org\/wiki\/[^\s]+$/;

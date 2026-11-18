@@ -198,6 +198,8 @@ katsodi_warnings(katsodi)
 
 # Fandom posters listed in the exported catalogue, copied next to the
 # executable (not embedded, so they are decoded only when shown).
+# A new export re-runs this list (new posters are copied).
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS resources/generated/fandoms.json)
 file(READ resources/generated/fandoms.json KATSODI_FANDOMS)
 string(JSON KATSODI_FANDOM_COUNT LENGTH "${KATSODI_FANDOMS}")
 math(EXPR KATSODI_FANDOM_LAST "${KATSODI_FANDOM_COUNT} - 1")
