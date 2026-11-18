@@ -341,6 +341,70 @@ ColumnLayout {
         }
     }
 
+    // Tabs of the shared browser (the host's): a page opened by a click lands
+    // in a new tab, so the page being watched stays one click away.
+    Flickable {
+        Layout.fillWidth: true
+        visible: panel.running && panel.ours && Demo.browserSession
+        implicitHeight: 38
+        contentWidth: tabRow.implicitWidth
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        Row {
+            id: tabRow
+            spacing: 6
+            Repeater {
+                model: Browser.tabs
+                delegate: Rectangle {
+                    id: tabChip
+                    required property var modelData
+                    width: Math.min(220, tabLabel.implicitWidth + 64)
+                    height: 36
+                    radius: 10
+                    color: modelData.active ? K.glassHover : tabHover.hovered ? K.glass : "transparent"
+                    border.width: modelData.active ? 1 : 0
+                    border.color: K.stroke
+                    HoverHandler { id: tabHover }
+                    TapHandler { onTapped: Browser.selectTab(tabChip.modelData.id) }
+                    Text {
+                        id: tabLabel
+                        anchors.left: parent.left
+                        anchors.leftMargin: 12
+                        anchors.right: closeTab.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: tabChip.modelData.title || tabChip.modelData.url || I18n.s.browserNewTab
+                        color: tabChip.modelData.active ? K.text : K.muted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 13
+                        font.weight: tabChip.modelData.active ? Font.DemiBold : Font.Normal
+                        elide: Text.ElideRight
+                    }
+                    IconButton {
+                        id: closeTab
+                        visible: Browser.tabs.length > 1
+                        anchors.right: parent.right
+                        anchors.rightMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        flat: true
+                        diameter: 28
+                        iconScale: 0.5
+                        iconName: "close"
+                        tip: I18n.s.browserCloseTab
+                        onClicked: Browser.closeTab(tabChip.modelData.id)
+                    }
+                }
+            }
+            IconButton {
+                flat: true
+                diameter: 36
+                iconName: "plus"
+                tip: I18n.s.browserNewTab
+                enabled: Browser.tabs.length < 8
+                onClicked: Browser.newTab("https://www.google.com/")
+            }
+        }
+    }
+
     RowLayout {
         Layout.fillWidth: true
         visible: panel.running && panel.ours && Demo.browserSession

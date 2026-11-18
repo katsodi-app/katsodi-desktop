@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QThreadPool>
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QTimer>
 
@@ -56,6 +57,8 @@ bool BrowserController::start(QWindow *window, const QString &url, QSize box, in
         m_helper->deleteLater();
         m_helper = nullptr;
         m_buffer.clear();
+        m_tabs.clear();
+        emit tabsChanged();
         m_pending.clear();
         m_sentGeometry = {};
         m_sentVisible = false;
@@ -107,6 +110,13 @@ void BrowserController::navigate(const QString &url)
 void BrowserController::back() { send({{"op", "back"}}); }
 void BrowserController::forward() { send({{"op", "forward"}}); }
 void BrowserController::reload() { send({{"op", "reload"}}); }
+void BrowserController::newTab(const QString &url)
+{
+    if (url.size() <= 2048)
+        send({{"op", "newTab"}, {"url", url}});
+}
+void BrowserController::selectTab(int id) { send({{"op", "selectTab"}, {"id", id}}); }
+void BrowserController::closeTab(int id) { send({{"op", "closeTab"}, {"id", id}}); }
 
 void BrowserController::setObscured(bool value)
 {
@@ -201,6 +211,18 @@ void BrowserController::readEvents()
         const QString kind = event.value(QLatin1StringView("ev")).toString();
         if (kind == QLatin1StringView("frame")) {
             decode(event.value(QLatin1StringView("jpeg")).toString().toLatin1());
+        } else if (kind == QLatin1StringView("tabs")) {
+            m_tabs.clear();
+            for (const QJsonValue &value : event.value(QLatin1StringView("tabs")).toArray()) {
+                const QJsonObject tab = value.toObject();
+                m_tabs.append(QVariantMap{{QStringLiteral("id"), tab.value(QLatin1StringView("id")).toInt()},
+                                          {QStringLiteral("title"), tab.value(QLatin1StringView("title")).toString().left(200)},
+                                          {QStringLiteral("url"), tab.value(QLatin1StringView("url")).toString().left(2048)},
+                                          {QStringLiteral("active"), tab.value(QLatin1StringView("active")).toBool()}});
+                if (m_tabs.size() >= 8)
+                    break;
+            }
+            emit tabsChanged();
         } else if (kind == QLatin1StringView("nav")) {
             m_url = event.value(QLatin1StringView("url")).toString().left(2048);
             m_title = event.value(QLatin1StringView("title")).toString().left(200);

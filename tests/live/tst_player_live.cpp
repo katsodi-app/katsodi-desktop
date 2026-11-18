@@ -288,6 +288,59 @@ private slots:
         pumpBrowser();
         QCOMPARE(current(), beforeBlocked);
 
+        // Advertising and pop-under networks are refused as pages too.
+        for (const char *ad : {"https://doubleclick.net/", "https://www.popads.net/", "https://ad.doubleclick.net/x"})
+            command({{"op", "navigate"}, {"url", ad}});
+        QTest::qWait(3000);
+        pumpBrowser();
+        QCOMPARE(current(), beforeBlocked);
+
+        // Tabs: a new one opens and becomes active; switching back shows the
+        // first page again; closing leaves one.
+        QList<QJsonArray> tabLists;
+        auto pumpTabs = [&] {
+            buffer += browser.readAllStandardOutput();
+            qsizetype end;
+            while ((end = buffer.indexOf('\n')) >= 0) {
+                const QJsonObject event = QJsonDocument::fromJson(buffer.left(end)).object();
+                buffer.remove(0, end + 1);
+                const QString kind = event.value("ev").toString();
+                if (kind == "nav")
+                    navs.append(event);
+                else if (kind == "tabs")
+                    tabLists.append(event.value("tabs").toArray());
+                else if (kind == "frame")
+                    ++frames;
+            }
+        };
+        auto waitTabs = [&](const std::function<bool()> &condition, int ms) {
+            QElapsedTimer t;
+            t.start();
+            while (t.elapsed() < ms) {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+                browser.waitForReadyRead(30);
+                pumpTabs();
+                if (condition())
+                    return true;
+            }
+            return false;
+        };
+        auto tabsNow = [&] { return tabLists.isEmpty() ? QJsonArray() : tabLists.last(); };
+        command({{"op", "newTab"}, {"url", "https://example.org/"}});
+        QVERIFY2(waitTabs([&] {
+                     const QJsonArray tabs = tabsNow();
+                     return tabs.size() == 2 && tabs.at(1).toObject().value("active").toBool()
+                            && tabs.at(1).toObject().value("url").toString().startsWith("https://example.org");
+                 }, 20000), "the new tab did not open");
+        QVERIFY2(waitTabs([&] { return current().startsWith("https://example.org"); }, 10000), "the address bar did not follow the new tab");
+        const int firstTab = tabsNow().at(0).toObject().value("id").toInt();
+        const int secondTab = tabsNow().at(1).toObject().value("id").toInt();
+        command({{"op", "selectTab"}, {"id", firstTab}});
+        QVERIFY2(waitTabs([&] { return current() == beforeBlocked; }, 10000), "switching back did not show the first page");
+        command({{"op", "closeTab"}, {"id", secondTab}});
+        QVERIFY2(waitTabs([&] { return tabsNow().size() == 1; }, 10000), "closing the tab did not remove it");
+        qInfo("tabs: opened, switched back to %s, closed", qPrintable(QUrl(current()).host()));
+
         // Off screen (the host is elsewhere in the app): still painting.
         command({{"op", "visible"}, {"value", false}});
         const int framesBefore = frames;

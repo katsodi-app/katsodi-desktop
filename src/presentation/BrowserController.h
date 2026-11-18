@@ -11,6 +11,7 @@
 #include <QProcess>
 #include <QRect>
 #include <QUrl>
+#include <QVariantList>
 #include <QWindow>
 
 namespace katsodi {
@@ -31,6 +32,8 @@ class BrowserController : public QObject {
     Q_PROPERTY(bool canBack READ canBack NOTIFY navigated)
     Q_PROPERTY(bool canForward READ canForward NOTIFY navigated)
     Q_PROPERTY(QString errorKey READ errorKey NOTIFY changed)
+    /** The open tabs: [{ id, title, url, active }]. */
+    Q_PROPERTY(QVariantList tabs READ tabs NOTIFY tabsChanged)
     /** True while a popup covers the stage: the window steps aside. */
     Q_PROPERTY(bool obscured READ obscured WRITE setObscured NOTIFY changed)
 public:
@@ -46,6 +49,7 @@ public:
     bool canBack() const { return m_canBack; }
     bool canForward() const { return m_canForward; }
     QString errorKey() const { return m_errorKey; }
+    QVariantList tabs() const { return m_tabs; }
     bool obscured() const { return m_obscured; }
     void setObscured(bool value);
 
@@ -58,12 +62,17 @@ public:
     Q_INVOKABLE void back();
     Q_INVOKABLE void forward();
     Q_INVOKABLE void reload();
+    /** A new tab (empty, or at an address); at most eight. */
+    Q_INVOKABLE void newTab(const QString &url = {});
+    Q_INVOKABLE void selectTab(int id);
+    Q_INVOKABLE void closeTab(int id);
     /** Where the stage wants the browser, in the window's logical pixels. */
     Q_INVOKABLE void setSurface(QWindow *window, qreal x, qreal y, qreal width, qreal height, bool visible);
 
 signals:
     void changed();
     void navigated();
+    void tabsChanged();
     void frame(const QImage &image);
     /** The helper ended without being asked (crash or missing runtime). */
     void failed();
@@ -77,6 +86,7 @@ private:
     QString m_helperPath;
     QProcess *m_helper = nullptr;
     QByteArray m_buffer;
+    QVariantList m_tabs;
     // JPEG frames are decoded on a pool thread, newest first: one slot, a
     // frame still waiting is replaced by a newer one. Shared with the decode
     // task, which may finish after this controller is gone.

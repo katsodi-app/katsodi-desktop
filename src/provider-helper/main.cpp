@@ -55,8 +55,10 @@
 #include <WebView2EnvironmentOptions.h>
 #undef __attribute__
 
+#include <algorithm>
 #include <cstdio>
 #include <set>
+#include <vector>
 #include <functional>
 #include <string>
 
@@ -201,6 +203,50 @@ bool browsable(const QUrl &url)
            && !privateHost(url.host());
 }
 
+// Advertising, pop-under and scam-redirect networks the shared browser never
+// loads (requests, frames and pages). Not exhaustive: the networks behind
+// most pop-unders and fake "you won" pages on streaming and free sites.
+bool adHost(QString host)
+{
+    static const char *const blocked[] = {
+        // Display and programmatic advertising
+        "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com",
+        "googletagservices.com", "pagead2.googlesyndication.com", "adnxs.com", "adsrvr.org",
+        "amazon-adsystem.com", "criteo.com", "criteo.net", "taboola.com", "outbrain.com", "pubmatic.com",
+        "rubiconproject.com", "openx.net", "casalemedia.com", "smartadserver.com", "adform.net", "moatads.com",
+        "serving-sys.com", "2mdn.net", "yieldmo.com", "media.net", "zedo.com", "revcontent.com", "mgid.com",
+        "adskeeper.com", "adskeeper.co.uk", "teads.tv", "sharethrough.com", "33across.com", "bidswitch.net",
+        "contextweb.com", "lijit.com", "sovrn.com", "indexww.com", "adition.com", "advertising.com",
+        // Pop-unders, redirects, push spam
+        "popads.net", "popcash.net", "propellerads.com", "propellerclick.com", "onclickads.net", "onclkds.com",
+        "onclickalgo.com", "onclickperformance.com", "adsterra.com", "adsterratech.com", "highperformanceformat.com",
+        "exoclick.com", "exosrv.com", "exdynsrv.com", "juicyads.com", "trafficjunky.com", "trafficjunky.net",
+        "hilltopads.net", "hilltopads.com", "clickadu.com", "adcash.com", "admaven.com", "ad-maven.com",
+        "richads.com", "rollerads.com", "monetag.com", "galaksion.com", "evadav.com", "a-ads.com", "coinzilla.com",
+        "bitmedia.io", "popmyads.com", "popunder.net", "realsrv.com", "tsyndicate.com", "trafficstars.com",
+        "ad-center.com", "adxpansion.com", "plugrush.com", "clickaine.com", "ero-advertising.com",
+        "pushwhy.com", "pushnami.com", "pushprofit.net", "notix.io", "ad.plus", "acint.net", "adsco.re",
+        "dolohen.com", "whos.amung.us", "betterads.co", "zeroredirect1.com", "zeroredirect2.com",
+        "syndication.realsrv.com", "go.mobisla.com", "s.pemsrv.com", "displayvertising.com",
+        // Russian-language networks
+        "an.yandex.ru", "yandexadexchange.net", "adfox.ru", "adfox.yandex.ru", "adriver.ru", "begun.ru",
+        "ad.mail.ru", "rs.mail.ru", "adhigh.net", "buzzoola.com", "relap.io", "smi2.ru", "smi2.net",
+        "24smi.org", "lentainform.com", "directadvert.ru", "marketgid.com", "tovarro.com",
+        // Trackers that ride along
+        "scorecardresearch.com", "quantserve.com", "adcolony.com", "applovin.com", "inmobi.com",
+    };
+    host = host.toLower();
+    if (host.endsWith(u'.'))
+        host.chop(1);
+    for (const char *entry : blocked) {
+        const QLatin1StringView name(entry);
+        if (host == name || (host.endsWith(name) && host.size() > name.size()
+                             && host.at(host.size() - name.size() - 1) == u'.'))
+            return true;
+    }
+    return false;
+}
+
 QString jsString(const QString &value)
 {
     const QByteArray array = QJsonDocument(QJsonArray{value}).toJson(QJsonDocument::Compact);
@@ -212,9 +258,117 @@ struct Player {
     HWND host = nullptr;
     QUrl page;
     ComPtr<ICoreWebView2Environment> environment;
-    ComPtr<ICoreWebView2Controller> controller;
+    ComPtr<ICoreWebView2Controller> controller; // the active tab's
     ComPtr<ICoreWebView2> view;
     bool pageReady = false;
+    // Shared-browser tabs: each its own page in the same window; only the
+    // active one is visible, cast and driven. A page opened by a click goes
+    // to a new tab, so an advert cannot take the page being watched away.
+    struct Tab {
+        int id = 0;
+        ComPtr<ICoreWebView2Controller> controller;
+        ComPtr<ICoreWebView2> view;
+    };
+    std::vector<Tab> tabs;
+    int activeTab = 0, nextTabId = 1;
+    static constexpr int maxTabs = 8;
+    ComPtr<ICoreWebView2ControllerOptions> tabOptions;
+
+    void reportTabs()
+    {
+        QJsonArray list;
+        for (const Tab &tab : tabs) {
+            LPWSTR source = nullptr, title = nullptr;
+            tab.view->get_Source(&source);
+            tab.view->get_DocumentTitle(&title);
+            list.append(QJsonObject{{"id", tab.id}, {"url", take(source).left(2048)}, {"title", take(title).left(200)},
+                                    {"active", tab.id == activeTab}});
+        }
+        emitLine({{"ev", "tabs"}, {"tabs", list}});
+    }
+
+    void selectTab(int id)
+    {
+        const auto found = std::find_if(tabs.begin(), tabs.end(), [id](const Tab &tab) { return tab.id == id; });
+        if (found == tabs.end() || id == activeTab)
+            return;
+        cdp(QStringLiteral("Page.stopScreencast"));
+        if (controller)
+            controller->put_IsVisible(FALSE);
+        activeTab = found->id;
+        controller = found->controller;
+        view = found->view;
+        sinceFrame.invalidate();
+        applyFixedViewport();
+        startScreencast();
+        reportNav();
+        reportTabs();
+    }
+
+    void closeTab(int id)
+    {
+        if (tabs.size() <= 1)
+            return; // the shared browser always has a page
+        const auto found = std::find_if(tabs.begin(), tabs.end(), [id](const Tab &tab) { return tab.id == id; });
+        if (found == tabs.end())
+            return;
+        const bool wasActive = found->id == activeTab;
+        const std::size_t index = std::size_t(found - tabs.begin());
+        ComPtr<ICoreWebView2Controller> closing = found->controller;
+        tabs.erase(found);
+        if (wasActive) {
+            activeTab = 0;
+            controller.Reset();
+            view.Reset();
+            selectTab(tabs[(std::min)(index, tabs.size() - 1)].id);
+        }
+        closing->Close();
+        reportTabs();
+    }
+
+    void openTab(const QString &address)
+    {
+        if (tabs.size() >= std::size_t(maxTabs) || !environment)
+            return;
+        QUrl url = QUrl::fromUserInput(address.trimmed());
+        if (address.trimmed().isEmpty())
+            url = QUrl(QStringLiteral("about:blank"));
+        else if (!browsable(url) || adHost(url.host()))
+            return;
+        const QString target = url.toString();
+        ComPtr<ICoreWebView2Environment10> environment10;
+        auto done = Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+            [this, target](HRESULT result, ICoreWebView2Controller *created) -> HRESULT {
+            if (FAILED(result) || !created)
+                return S_OK;
+            Tab tab;
+            tab.id = nextTabId++;
+            tab.controller = created;
+            created->get_CoreWebView2(&tab.view);
+            ComPtr<ICoreWebView2Controller2> controller2;
+            if (SUCCEEDED(tab.controller.As(&controller2)))
+                controller2->put_DefaultBackgroundColor({255, 255, 255, 255});
+            tabs.push_back(tab);
+            // Handlers are registered for the new page while it is the
+            // current one, then it becomes the active tab.
+            cdp(QStringLiteral("Page.stopScreencast"));
+            if (controller)
+                controller->put_IsVisible(FALSE);
+            activeTab = tab.id;
+            controller = tab.controller;
+            view = tab.view;
+            sinceFrame.invalidate();
+            configure();
+            applyFixedViewport();
+            view->Navigate(reinterpret_cast<LPCWSTR>(target.utf16()));
+            reportTabs();
+            return S_OK;
+        });
+        if (SUCCEEDED(environment.As(&environment10)) && tabOptions)
+            environment10->CreateCoreWebView2ControllerWithOptions(host, tabOptions.Get(), done.Get());
+        else
+            environment->CreateCoreWebView2Controller(host, done.Get());
+    }
     bool visible = false;
     QJsonObject pendingLoad;
     QString lastState;
@@ -536,7 +690,7 @@ struct Player {
             LPWSTR uri = nullptr;
             args->get_Uri(&uri);
             const QUrl url(take(uri));
-            if (!browsable(url) && url.toString() != QLatin1StringView("about:blank"))
+            if ((!browsable(url) && url.toString() != QLatin1StringView("about:blank")) || adHost(url.host()))
                 args->put_Cancel(TRUE);
         };
         view->add_NavigationStarting(Callback<ICoreWebView2NavigationStartingEventHandler>(
@@ -551,17 +705,23 @@ struct Player {
             const QUrl url(take(uri));
             const QString scheme = url.scheme();
             if (!(browsable(url) || scheme == QLatin1StringView("about") || scheme == QLatin1StringView("data")
-                  || scheme == QLatin1StringView("blob")))
+                  || scheme == QLatin1StringView("blob"))
+                || adHost(url.host()))
                 args->put_Cancel(TRUE);
             return S_OK;
         }).Get(), &token);
-        // Popups open in the same shared page instead of new windows.
+        // A window opened by a click becomes a new tab; one opened without a
+        // click (pop-unders, redirect chains) is dropped.
         view->add_NewWindowRequested(Callback<ICoreWebView2NewWindowRequestedEventHandler>(
             [this](ICoreWebView2 *, ICoreWebView2NewWindowRequestedEventArgs *args) -> HRESULT {
             args->put_Handled(TRUE);
             LPWSTR uri = nullptr;
             args->get_Uri(&uri);
-            navigate(take(uri));
+            BOOL user = FALSE;
+            args->get_IsUserInitiated(&user);
+            const QString address = take(uri);
+            if (user)
+                openTab(address);
             return S_OK;
         }).Get(), &token);
         view->add_PermissionRequested(Callback<ICoreWebView2PermissionRequestedEventHandler>(
@@ -594,7 +754,7 @@ struct Player {
             const QString scheme = url.scheme();
             if ((scheme == QLatin1StringView("http") || scheme == QLatin1StringView("https")
                  || scheme == QLatin1StringView("ws") || scheme == QLatin1StringView("wss"))
-                && !privateHost(url.host()))
+                && !privateHost(url.host()) && !adHost(url.host()))
                 return S_OK;
             if (scheme == QLatin1StringView("data") || scheme == QLatin1StringView("blob"))
                 return S_OK;
@@ -603,17 +763,21 @@ struct Player {
             args->put_Response(response.Get());
             return S_OK;
         }).Get(), &token);
-        auto nav = [this]() { reportNav(); };
+        auto nav = [this](ICoreWebView2 *sender) {
+            if (sender == view.Get())
+                reportNav();
+            reportTabs();
+        };
         view->add_SourceChanged(Callback<ICoreWebView2SourceChangedEventHandler>(
-            [nav](ICoreWebView2 *, ICoreWebView2SourceChangedEventArgs *) -> HRESULT { nav(); return S_OK; }).Get(), &token);
+            [nav](ICoreWebView2 *sender, ICoreWebView2SourceChangedEventArgs *) -> HRESULT { nav(sender); return S_OK; }).Get(), &token);
         view->add_HistoryChanged(Callback<ICoreWebView2HistoryChangedEventHandler>(
-            [nav](ICoreWebView2 *, IUnknown *) -> HRESULT { nav(); return S_OK; }).Get(), &token);
+            [nav](ICoreWebView2 *sender, IUnknown *) -> HRESULT { nav(sender); return S_OK; }).Get(), &token);
         view->add_DocumentTitleChanged(Callback<ICoreWebView2DocumentTitleChangedEventHandler>(
-            [nav](ICoreWebView2 *, IUnknown *) -> HRESULT { nav(); return S_OK; }).Get(), &token);
+            [nav](ICoreWebView2 *sender, IUnknown *) -> HRESULT { nav(sender); return S_OK; }).Get(), &token);
         view->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>(
-            [this](ICoreWebView2 *, ICoreWebView2NavigationCompletedEventArgs *) -> HRESULT {
+            [this, nav](ICoreWebView2 *sender, ICoreWebView2NavigationCompletedEventArgs *) -> HRESULT {
             pageReady = true;
-            reportNav();
+            nav(sender);
             return S_OK;
         }).Get(), &token);
 
@@ -622,11 +786,17 @@ struct Player {
         view->GetDevToolsProtocolEventReceiver(L"Page.screencastFrame", &receiver);
         if (receiver)
             receiver->add_DevToolsProtocolEventReceived(Callback<ICoreWebView2DevToolsProtocolEventReceivedEventHandler>(
-                [this](ICoreWebView2 *, ICoreWebView2DevToolsProtocolEventReceivedEventArgs *args) -> HRESULT {
+                [this](ICoreWebView2 *sender, ICoreWebView2DevToolsProtocolEventReceivedEventArgs *args) -> HRESULT {
                 LPWSTR json = nullptr;
                 args->get_ParameterObjectAsJson(&json);
                 const QJsonObject frame = QJsonDocument::fromJson(take(json).toUtf8()).object();
                 const int session = frame.value(QLatin1StringView("sessionId")).toInt();
+                if (sender != view.Get()) {
+                    // A tab that was just left: let it go, show nothing.
+                    sender->CallDevToolsProtocolMethod(L"Page.screencastFrameAck",
+                        reinterpret_cast<LPCWSTR>(QStringLiteral("{\"sessionId\":%1}").arg(session).utf16()), nullptr);
+                    return S_OK;
+                }
                 const QJsonObject meta = frame.value(QLatin1StringView("metadata")).toObject();
                 cssWidth = meta.value(QLatin1StringView("deviceWidth")).toDouble();
                 cssHeight = meta.value(QLatin1StringView("deviceHeight")).toDouble();
@@ -735,6 +905,7 @@ int main(int argc, char *argv[])
         if (SUCCEEDED(player.environment.As(&environment10))
             && SUCCEEDED(environment10->CreateCoreWebView2ControllerOptions(&controllerOptions)))
             controllerOptions->put_IsInPrivateModeEnabled(TRUE);
+        player.tabOptions = controllerOptions;
         auto done = Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
             [&player](HRESULT result, ICoreWebView2Controller *controller) -> HRESULT {
             if (FAILED(result) || !controller) {
@@ -744,6 +915,10 @@ int main(int argc, char *argv[])
             }
             player.controller = controller;
             player.controller->get_CoreWebView2(&player.view);
+            if (player.browser) {
+                player.activeTab = player.nextTabId++;
+                player.tabs.push_back({player.activeTab, player.controller, player.view});
+            }
             ComPtr<ICoreWebView2Controller2> controller2;
             if (SUCCEEDED(player.controller.As(&controller2)))
                 controller2->put_DefaultBackgroundColor({255, 0, 0, 0});
@@ -848,6 +1023,12 @@ int main(int argc, char *argv[])
             player.applyBounds();
         } else if (player.browser && op == QLatin1StringView("navigate")) {
             player.navigate(command.value(QLatin1StringView("url")).toString());
+        } else if (player.browser && op == QLatin1StringView("newTab")) {
+            player.openTab(command.value(QLatin1StringView("url")).toString());
+        } else if (player.browser && op == QLatin1StringView("selectTab")) {
+            player.selectTab(command.value(QLatin1StringView("id")).toInt());
+        } else if (player.browser && op == QLatin1StringView("closeTab")) {
+            player.closeTab(command.value(QLatin1StringView("id")).toInt());
         } else if (player.browser && op == QLatin1StringView("back")) {
             player.view->GoBack();
         } else if (player.browser && op == QLatin1StringView("forward")) {
