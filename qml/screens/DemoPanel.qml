@@ -414,26 +414,29 @@ ColumnLayout {
             fillMode: VideoOutput.PreserveAspectFit
             visible: Demo.remote && !Demo.sharing
         }
-        // The presenter's own picture, straight from the capture.
+        // The presenter's own picture, straight from the capture; for a
+        // shared browser, the same frames everyone else receives.
         VideoOutput {
             id: selfVideo
             anchors.fill: parent
             anchors.margins: 1
             fillMode: VideoOutput.PreserveAspectFit
-            visible: Demo.sharing && !Demo.browserSession
+            visible: Demo.sharing
         }
         // A viewer with control: clicks, wheel and keys go to the presenter's browser.
         MouseArea {
             id: remoteInput
-            anchors.fill: remoteVideo
-            visible: Demo.canControl && Demo.remote && !Demo.sharing
+            // The picture being driven: the host's own browser, or the presenter's.
+            readonly property var picture: Demo.browserSession ? selfVideo : remoteVideo
+            anchors.fill: picture
+            visible: Demo.browserSession || (Demo.canControl && Demo.remote && !Demo.sharing)
             enabled: visible
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             cursorShape: Qt.PointingHandCursor
             property real lastMove: 0
             function point(mouse) {
-                const r = remoteVideo.contentRect
+                const r = picture.contentRect
                 return { x: Math.max(0, Math.min(1, (mouse.x - r.x) / Math.max(1, r.width))),
                          y: Math.max(0, Math.min(1, (mouse.y - r.y) / Math.max(1, r.height))) }
             }
@@ -571,7 +574,7 @@ ColumnLayout {
         text: Demo.errorKey !== "" ? (I18n.s[Demo.errorKey] || I18n.s.errorServer)
               : (({ window: I18n.s.demoAudioWindow, system: I18n.s.demoAudioSystem, unavailable: I18n.s.demoAudioUnavailable })[Demo.audioState]
                     || I18n.s.demoAudioOff)
-                + "  ·  " + I18n.s.demoQualityNote.replace("{size}", Demo.quality + "p").replace("{fps}", Demo.framesPerSecond)
+                + "  ·  " + I18n.s.demoQualityNote.replace("{size}", Demo.quality + "p").replace("{fps}", Demo.liveFramesPerSecond)
         color: Demo.errorKey !== "" ? Theme.c.danger : K.muted
         font.family: Theme.fontFamily
         font.pixelSize: 12

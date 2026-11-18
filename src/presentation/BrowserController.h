@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QMutex>
+#include <memory>
 #include <QImage>
 #include <QList>
 #include <QJsonObject>
@@ -75,6 +77,16 @@ private:
     QString m_helperPath;
     QProcess *m_helper = nullptr;
     QByteArray m_buffer;
+    // JPEG frames are decoded on a pool thread, newest first: one slot, a
+    // frame still waiting is replaced by a newer one. Shared with the decode
+    // task, which may finish after this controller is gone.
+    struct Decoder {
+        QMutex mutex;
+        QByteArray jpeg;
+        bool running = false;
+    };
+    std::shared_ptr<Decoder> m_decoder = std::make_shared<Decoder>();
+    void decode(QByteArray jpeg);
     QList<QByteArray> m_pending; // commands written before the process ran
     QPointer<QWindow> m_window;
     QRect m_surface, m_sentGeometry;

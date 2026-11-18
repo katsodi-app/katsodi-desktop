@@ -1,5 +1,8 @@
 #include "presentation/BrowserController.h"
 
+#include <QCoreApplication>
+#include <QThreadPool>
+
 #include <QJsonDocument>
 #include <QTimer>
 
@@ -63,7 +66,7 @@ bool BrowserController::start(QWindow *window, const QString &url, QSize box, in
         emit changed();
     });
     m_helper->start();
-    send({{"op", "screencast"}, {"fps", fps}, {"maxWidth", box.width()}, {"maxHeight", box.height()}});
+    send({{"op", "screencast"}, {"fps", fps}, {"maxWidth", box.width()}, {"maxHeight", box.height()}, {"fixed", true}});
     send({{"op", "navigate"}, {"url", url}});
     pushGeometry();
     emit changed();
@@ -152,6 +155,39 @@ void BrowserController::send(const QJsonObject &command)
         m_pending.append(line);
 }
 
+void BrowserController::decode(QByteArray base64)
+{
+    auto decoder = m_decoder;
+    {
+        QMutexLocker lock(&decoder->mutex);
+        decoder->jpeg = std::move(base64); // replaces a frame not decoded yet
+        if (decoder->running)
+            return;
+        decoder->running = true;
+    }
+    QPointer<BrowserController> self(this);
+    QThreadPool::globalInstance()->start([decoder, self] {
+        for (;;) {
+            QByteArray next;
+            {
+                QMutexLocker lock(&decoder->mutex);
+                if (decoder->jpeg.isEmpty()) {
+                    decoder->running = false;
+                    return;
+                }
+                next = std::exchange(decoder->jpeg, QByteArray());
+            }
+            const QImage image = QImage::fromData(QByteArray::fromBase64(next), "JPEG");
+            if (image.isNull())
+                continue;
+            QMetaObject::invokeMethod(qApp, [self, image] {
+                if (self)
+                    emit self->frame(image);
+            }, Qt::QueuedConnection);
+        }
+    });
+}
+
 void BrowserController::readEvents()
 {
     m_buffer += m_helper->readAllStandardOutput();
@@ -164,10 +200,7 @@ void BrowserController::readEvents()
         const QJsonObject event = QJsonDocument::fromJson(line).object();
         const QString kind = event.value(QLatin1StringView("ev")).toString();
         if (kind == QLatin1StringView("frame")) {
-            const QImage image = QImage::fromData(
-                QByteArray::fromBase64(event.value(QLatin1StringView("jpeg")).toString().toLatin1()), "JPEG");
-            if (!image.isNull())
-                emit frame(image);
+            decode(event.value(QLatin1StringView("jpeg")).toString().toLatin1());
         } else if (kind == QLatin1StringView("nav")) {
             m_url = event.value(QLatin1StringView("url")).toString().left(2048);
             m_title = event.value(QLatin1StringView("title")).toString().left(200);

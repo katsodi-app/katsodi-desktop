@@ -189,8 +189,31 @@ struct Player {
     bool browser = false;
     bool background = false; // --mode music: plays audio while kept off screen
     double cssWidth = 0, cssHeight = 0;
-    int frameInterval = 66; // ms between screencast frames (15 fps)
+    int frameInterval = 33; // ms between screencast frames (30 fps)
     int maxWidth = 1920, maxHeight = 1080;
+    // The page renders off screen at exactly maxWidth x maxHeight (1:1
+    // pixels), whatever the host's stage size: everyone, the host included,
+    // sees the screencast of that fixed 16:9 viewport.
+    bool fixedViewport = false;
+    void applyFixedViewport()
+    {
+        if (!fixedViewport)
+            return;
+        bounds = {0, 0, LONG(maxWidth), LONG(maxHeight)};
+        visible = false;
+        if (controller) {
+            ComPtr<ICoreWebView2Controller3> controller3;
+            if (SUCCEEDED(controller.As(&controller3))) {
+                controller3->put_ShouldDetectMonitorScaleChanges(FALSE);
+                controller3->put_RasterizationScale(1.0);
+            }
+            if (host)
+                MoveWindow(host, -30000, -30000, maxWidth, maxHeight, FALSE);
+            RECT inner{0, 0, LONG(maxWidth), LONG(maxHeight)};
+            controller->put_Bounds(inner);
+            controller->put_IsVisible(TRUE);
+        }
+    }
     QElapsedTimer sinceFrame;
     QJsonObject lastNav;
     QString pendingUrl; // a navigation asked for before the view existed
@@ -208,7 +231,7 @@ struct Player {
     {
         cdp(QStringLiteral("Page.stopScreencast"));
         cdp(QStringLiteral("Page.startScreencast"),
-            {{"format", "jpeg"}, {"quality", 72}, {"maxWidth", maxWidth}, {"maxHeight", maxHeight}, {"everyNthFrame", 1}});
+            {{"format", "jpeg"}, {"quality", 75}, {"maxWidth", maxWidth}, {"maxHeight", maxHeight}, {"everyNthFrame", 1}});
     }
 
     void navigate(const QString &input)
@@ -693,6 +716,7 @@ int main(int argc, char *argv[])
             player.configure();
             player.applyBounds();
             player.applyVisible();
+            player.applyFixedViewport();
             if (player.browser && !player.pendingUrl.isEmpty())
                 player.view->Navigate(reinterpret_cast<LPCWSTR>(player.pendingUrl.utf16()));
             else if (player.browser)
@@ -764,6 +788,8 @@ int main(int argc, char *argv[])
         } else if (op == QLatin1StringView("unload")) {
             player.run(QStringLiteral("katsodi.unload()"));
         } else if (op == QLatin1StringView("geometry")) {
+            if (player.fixedViewport)
+                return; // the fixed viewport stays off screen at its own size
             // Logical pixels of the client window; WebView2 works in physical ones.
             const double scale = GetDpiForWindow(player.parent) / 96.0;
             const int x = command.value(QLatin1StringView("x")).toInt(), y = command.value(QLatin1StringView("y")).toInt();
@@ -788,8 +814,12 @@ int main(int argc, char *argv[])
             player.frameInterval = 1000 / qBound(5, fps, 30);
             player.maxWidth = qBound(640, command.value(QLatin1StringView("maxWidth")).toInt(1920), 1920);
             player.maxHeight = qBound(360, command.value(QLatin1StringView("maxHeight")).toInt(1080), 1080);
+            player.fixedViewport = command.value(QLatin1StringView("fixed")).toBool();
+            player.applyFixedViewport();
             player.startScreencast();
         } else if (op == QLatin1StringView("visible")) {
+            if (player.fixedViewport)
+                return;
             player.visible = command.value(QLatin1StringView("value")).toBool();
             player.applyVisible();
         }

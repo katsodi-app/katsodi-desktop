@@ -19,12 +19,15 @@
 #include <QVideoFrameFormat>
 #include <QVideoSink>
 #include <QTimer>
+#include <atomic>
 #include <chrono>
 #include <cstring>
 #include <mutex>
 #include <thread>
 
 namespace katsodi {
+// Frame counters for live diagnostics (tests read them; the app ignores them).
+std::atomic<long long> g_screenFramesSent{0}, g_screenFramesRead{0};
 
 namespace {
 constexpr const char *kScreenTrack = "demo";
@@ -147,6 +150,7 @@ struct LiveKitScreenEngine::Session : livekit::RoomDelegate {
             livekit::VideoFrameEvent event;
             bool announced = false;
             while (created->read(event)) {
+                ++g_screenFramesRead;
                 const int w = event.frame.width(), h = event.frame.height();
                 if (w <= 0 || h <= 0 || w > 8192 || h > 8192
                     || event.frame.dataSize() < std::size_t(w) * std::size_t(h) * 4)
@@ -351,9 +355,9 @@ void LiveKitScreenEngine::disconnectRoom()
     onWorker([this] { endSession(); });
 }
 
-void LiveKitScreenEngine::startPublishing(QSize size, int framesPerSecond, int maxBitrate)
+void LiveKitScreenEngine::startPublishing(QSize size, int framesPerSecond, int maxBitrate, bool smooth)
 {
-    onWorker([this, size, framesPerSecond, maxBitrate] {
+    onWorker([this, size, framesPerSecond, maxBitrate, smooth] {
         auto session = m_session;
         if (!session || !session->room || session->track)
             return;
@@ -368,6 +372,10 @@ void LiveKitScreenEngine::startPublishing(QSize size, int framesPerSecond, int m
             encoding.max_framerate = framesPerSecond;
             publish.video_encoding = encoding;
             publish.simulcast = false; // one layer: screens are watched whole
+            // Screen tracks otherwise keep resolution and drop frames down to
+            // one or two a second when the encoder or the network is short.
+            publish.degradation_preference = smooth ? livekit::DegradationPreference::MaintainFramerate
+                                                    : livekit::DegradationPreference::Balanced;
             auto local = session->room->localParticipant().lock();
             if (!local)
                 throw std::runtime_error("no local participant");
@@ -406,6 +414,7 @@ void LiveKitScreenEngine::encode(Session &session, const QImage &image)
         std::memcpy(bytes.data() + qsizetype(row) * rowBytes, canvas.constScanLine(row), size_t(rowBytes));
     session.lastPicture = bytes;
     session.lastSent = std::chrono::steady_clock::now();
+    ++g_screenFramesSent;
     session.source->captureFrame(
         livekit::VideoFrame(target.width(), target.height(), livekit::VideoBufferType::BGRA, std::move(bytes)));
 }
@@ -573,12 +582,25 @@ void LiveKitScreenEngine::deliver(const QVideoFrame &frame)
         QMutexLocker lock(&m_sinkMutex);
         sink = m_sink;
     }
-    if (!sink || m_sinkBusy->exchange(true))
-        return; // the previous frame is still on its way: drop this one
-    QMetaObject::invokeMethod(sink, [busy = m_sinkBusy, sink, frame] {
-        if (sink)
-            sink->setVideoFrame(frame);
-        *busy = false;
+    if (!sink)
+        return;
+    auto box = m_mailbox;
+    {
+        QMutexLocker lock(&box->mutex);
+        box->latest = frame; // a frame still waiting is replaced by the newer one
+        if (box->posted)
+            return;
+        box->posted = true;
+    }
+    QMetaObject::invokeMethod(sink, [box, sink] {
+        QVideoFrame next;
+        {
+            QMutexLocker lock(&box->mutex);
+            next = std::exchange(box->latest, QVideoFrame());
+            box->posted = false;
+        }
+        if (sink && next.isValid())
+            sink->setVideoFrame(next);
     }, Qt::QueuedConnection);
 }
 

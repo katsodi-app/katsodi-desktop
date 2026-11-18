@@ -49,8 +49,13 @@ ScreenController::ScreenController(ApiClient *api, RoomController *room, Prefere
     });
     if (m_browser) {
         connect(m_browser, &BrowserController::frame, this, [this](const QImage &image) {
-            if (m_browserSession && m_sharing)
-                pushImage(image);
+            if (!m_browserSession || !m_sharing)
+                return;
+            // The host sees the same picture as everyone (the page renders
+            // off screen at a fixed size), even before the connection is up.
+            if (m_previewSink)
+                m_previewSink->setVideoFrame(QVideoFrame(image));
+            pushImage(image);
         });
         connect(m_browser, &BrowserController::failed, this, [this] {
             if (m_browserSession)
@@ -143,8 +148,19 @@ QSize ScreenController::publishedSize(QSize captured, int boxHeight)
 
 int ScreenController::bitrateFor(int boxHeight, int framesPerSecond)
 {
+    // Room for moving pictures (a video in the browser or a window), not
+    // only for text: the encoder takes less when the picture is still.
     const bool hd = boxHeight >= 1080, smooth = framesPerSecond >= 30;
-    return hd ? (smooth ? 4'000'000 : 2'500'000) : (smooth ? 2'500'000 : 1'500'000);
+    return hd ? (smooth ? 8'000'000 : 5'000'000) : (smooth ? 5'000'000 : 3'000'000);
+}
+
+int ScreenController::effectiveFramesPerSecond() const
+{
+    // The shared browser is for watching together: 30 frames a second,
+    // 15 in the low-resource mode.
+    if (m_browserSession)
+        return m_preferences->lowResources() ? 15 : 30;
+    return m_framesPerSecond;
 }
 
 void ScreenController::setQuality(int value)
@@ -425,8 +441,9 @@ void ScreenController::pushImage(const QImage &image)
         return;
     if (!m_publishStarted) {
         m_publishStarted = true;
-        m_engine->startPublishing(publishedSize(image.size(), m_quality), m_framesPerSecond,
-                                  bitrateFor(m_quality, m_framesPerSecond));
+        const int fps = effectiveFramesPerSecond();
+        m_engine->startPublishing(publishedSize(image.size(), m_quality), fps, bitrateFor(m_quality, fps),
+                                  m_browserSession || fps >= 30);
         startSound();
     }
     m_engine->pushFrame(image);
@@ -536,7 +553,9 @@ void ScreenController::beginBrowser()
     if (!m_roomId.isEmpty() && (!m_connected || !m_mayPublish))
         disconnectDemo();
     const QSize box = m_quality >= 1080 ? QSize(1920, 1080) : QSize(1280, 720);
-    if (!m_browser->start(window, url, box, m_framesPerSecond)) {
+    m_browserSession = true; // the effective rate below is the browser's
+    if (!m_browser->start(window, url, box, effectiveFramesPerSecond())) {
+        m_browserSession = false;
         setState(m_state, QStringLiteral("browserFailed"));
         return;
     }
@@ -607,6 +626,13 @@ void ScreenController::announceControl()
 
 void ScreenController::sendInput(const QVariantMap &event)
 {
+    // The host of a shared browser drives it directly.
+    if (m_browserSession && m_browser) {
+        QJsonObject message = QJsonObject::fromVariantMap(event);
+        message.insert(QStringLiteral("t"), QStringLiteral("input"));
+        m_browser->input(message);
+        return;
+    }
     if (!m_canControl || m_sharing || m_room->demoUserId().isEmpty())
         return;
     QJsonObject message = QJsonObject::fromVariantMap(event);

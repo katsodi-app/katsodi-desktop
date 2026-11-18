@@ -1,3 +1,4 @@
+#include <atomic>
 // Live check of screen sharing against the LiveKit project in .env.local:
 // run tools/screen-live-check.mjs, which mints a presenter token (may
 // publish a screen share) and a viewer token (may only subscribe) for a
@@ -53,6 +54,10 @@ protected:
         painter.fillRect(QRect((tick * 13) % qMax(1, width() - 80), 20, 80, 80), Qt::white);
     }
 };
+
+namespace katsodi { extern std::atomic<long long> g_screenFramesSent, g_screenFramesRead; }
+using katsodi::g_screenFramesSent;
+using katsodi::g_screenFramesRead;
 
 class ScreenLive : public QObject {
     Q_OBJECT
@@ -168,7 +173,7 @@ private slots:
             ++browserFrames;
             if (!started) {
                 started = true;
-                presenter.startPublishing(ScreenController::publishedSize(image.size(), 720), 15, 1'500'000);
+                presenter.startPublishing(ScreenController::publishedSize(image.size(), 720), 15, 1'500'000, false);
             }
             presenter.pushFrame(image);
         });
@@ -211,6 +216,73 @@ private slots:
         viewer.disconnectRoom();
         closedViewer.disconnectRoom();
         QTest::qWait(800);
+    }
+
+    // Watching together: a constantly moving page in the shared browser at
+    // 1080p / 30 fps, published as the app does (smooth, 8 Mbps); the frame
+    // rate is measured at the browser and at a viewer, with the size received.
+    void sharedBrowserMotion()
+    {
+        if (m_url.isEmpty())
+            QSKIP("run tools/screen-live-check.mjs");
+        LiveKitScreenEngine presenter, viewer;
+        QVideoSink sink;
+        viewer.setVideoSink(&sink);
+        QSignalSpy up(&presenter, &ScreenEngine::connected);
+        QSignalSpy viewerUp(&viewer, &ScreenEngine::connected);
+        presenter.connectRoom(1, m_url, m_presenter);
+        viewer.connectRoom(1, m_url, m_viewer);
+        QVERIFY(waitFor([&] { return up.count() && viewerUp.count(); }, 20000));
+
+        Pattern window;
+        window.resize(960, 540);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        BrowserController browser(QUrl(QStringLiteral("http://127.0.0.1:8787")),
+                                  QCoreApplication::applicationDirPath() + "/katsodi-player.exe");
+        bool started = false;
+        int browserFrames = 0;
+        QSize browserSize;
+        connect(&browser, &BrowserController::frame, this, [&](const QImage &image) {
+            ++browserFrames;
+            browserSize = image.size();
+            if (!started) {
+                started = true;
+                const int height = qEnvironmentVariableIsSet("KATSODI_MOTION_HEIGHT") ? qEnvironmentVariableIntValue("KATSODI_MOTION_HEIGHT") : 1080;
+                presenter.startPublishing(ScreenController::publishedSize(image.size(), height), 30,
+                                          qEnvironmentVariableIsSet("KATSODI_MOTION_BITRATE") ? qEnvironmentVariableIntValue("KATSODI_MOTION_BITRATE") : ScreenController::bitrateFor(height, 30), qEnvironmentVariable("KATSODI_MOTION_SMOOTH", "1") == "1");
+            }
+            presenter.pushFrame(image);
+        });
+        QVERIFY(browser.start(&window, QStringLiteral("https://www.testufo.com/"), QSize(1920, 1080), 30));
+        // The stage is small, as on a host's screen: the page must not shrink with it.
+        browser.setSurface(&window, 0, 0, 480, 270, true);
+        int received = 0;
+        QSize receivedSize;
+        connect(&sink, &QVideoSink::videoFrameChanged, this, [&](const QVideoFrame &frame) {
+            ++received;
+            receivedSize = frame.size();
+        });
+        QVERIFY2(waitFor([&] { return received > 0; }, 25000), "the viewer saw no frame");
+        QTest::qWait(6000); // let the page load and the encoder settle
+        const int browserStart = browserFrames, receivedStart = received;
+        const long long sentStart = g_screenFramesSent, readStart = g_screenFramesRead;
+        QElapsedTimer timer;
+        timer.start();
+        QTest::qWait(10000);
+        const double seconds = timer.elapsed() / 1000.0;
+        const double browserFps = (browserFrames - browserStart) / seconds;
+        const double viewerFps = (received - receivedStart) / seconds;
+        qInfo("shared browser motion: browser %.1f fps at %dx%d; viewer %.1f fps at %dx%d", browserFps,
+              browserSize.width(), browserSize.height(), viewerFps, receivedSize.width(), receivedSize.height());
+        qInfo("  to the encoder %.1f fps, decoded at the viewer %.1f fps", (g_screenFramesSent - sentStart) / seconds,
+              (g_screenFramesRead - readStart) / seconds);
+        browser.stop();
+        presenter.disconnectRoom();
+        viewer.disconnectRoom();
+        QTest::qWait(800);
+        QVERIFY2(browserSize.width() >= 1600, "the page rendered below 1080p");
+        QVERIFY2(viewerFps >= 15, "the viewer got fewer than 15 frames a second");
     }
 
     // The demo's sound: this process plays a quiet tone, process loopback
@@ -318,7 +390,7 @@ private slots:
             capturedSize = image.size();
             if (!started) {
                 started = true;
-                presenter.startPublishing(ScreenController::publishedSize(image.size(), 1080), 15, 2'500'000);
+                presenter.startPublishing(ScreenController::publishedSize(image.size(), 1080), 15, 5'000'000, false);
             }
             presenter.pushFrame(image);
         });

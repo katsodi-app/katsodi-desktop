@@ -61,6 +61,8 @@ class ScreenController : public QObject {
     Q_PROPERTY(int quality READ quality WRITE setQuality NOTIFY qualityChanged)
     /** 15 or 30. */
     Q_PROPERTY(int framesPerSecond READ framesPerSecond WRITE setFramesPerSecond NOTIFY qualityChanged)
+    /** The rate actually sent: the shared browser always uses its own. */
+    Q_PROPERTY(int liveFramesPerSecond READ effectiveFramesPerSecond NOTIFY changed)
     /** The demo is the shared browser (not a captured window or screen). */
     Q_PROPERTY(bool browserSession READ browserSession NOTIFY changed)
     /** Presenter: who may control the shared browser. */
@@ -146,6 +148,7 @@ public:
     static QSize publishedSize(QSize captured, int boxHeight);
     /** Encoder bitrate for a quality and frame rate (public for tests). */
     static int bitrateFor(int boxHeight, int framesPerSecond);
+    int effectiveFramesPerSecond() const;
 
 signals:
     void changed();

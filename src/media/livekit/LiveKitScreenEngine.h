@@ -3,6 +3,7 @@
 #include "media/ShareAudioPlayer.h"
 
 #include <QMutex>
+#include <QVideoFrame>
 #include <QThread>
 #include <atomic>
 #include <memory>
@@ -30,7 +31,7 @@ public:
     bool available() const override { return true; }
     void connectRoom(quint64 generation, const QString &url, const QString &token) override;
     void disconnectRoom() override;
-    void startPublishing(QSize size, int framesPerSecond, int maxBitrate) override;
+    void startPublishing(QSize size, int framesPerSecond, int maxBitrate, bool smooth) override;
     void pushFrame(const QImage &frame) override;
     void setPaused(bool paused) override;
     void stopPublishing() override;
@@ -66,8 +67,15 @@ private:
     std::atomic<int> m_audioQueued{0};
     QMutex m_sinkMutex;
     QPointer<QVideoSink> m_sink;
-    // Shared with queued deliveries, which may run after this engine is gone.
-    std::shared_ptr<std::atomic<bool>> m_sinkBusy = std::make_shared<std::atomic<bool>>(false);
+    // The newest decoded frame waiting for the screen: one slot, the newest
+    // replaces an older one, and one delivery at a time is queued. Shared with
+    // queued deliveries, which may run after this engine is gone.
+    struct Mailbox {
+        QMutex mutex;
+        QVideoFrame latest;
+        bool posted = false;
+    };
+    std::shared_ptr<Mailbox> m_mailbox = std::make_shared<Mailbox>();
 };
 
 } // namespace katsodi

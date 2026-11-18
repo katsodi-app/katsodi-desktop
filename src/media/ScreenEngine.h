@@ -30,7 +30,9 @@ public:
     /** Leaves the demo room, stops publishing and releases decoded frames. */
     virtual void disconnectRoom() = 0;
     /** Publishes a screen-share track with a fixed size; frames follow. */
-    virtual void startPublishing(QSize size, int framesPerSecond, int maxBitrate) = 0;
+    /** smooth: under pressure keep the frame rate and lower the resolution
+     *  (moving pictures: a browser, a video); otherwise balance both. */
+    virtual void startPublishing(QSize size, int framesPerSecond, int maxBitrate, bool smooth) = 0;
     /** One captured frame (any size: fitted into the published size). Dropped while busy. */
     virtual void pushFrame(const QImage &frame) = 0;
     /** A host's pause: the track stays published but sends nothing. */
@@ -74,7 +76,7 @@ public:
     bool available() const override { return false; }
     void connectRoom(quint64 generation, const QString &, const QString &) override { emit connectFailed(generation); }
     void disconnectRoom() override {}
-    void startPublishing(QSize, int, int) override { emit publishFailed(); }
+    void startPublishing(QSize, int, int, bool) override { emit publishFailed(); }
     void pushFrame(const QImage &) override {}
     void setPaused(bool) override {}
     void stopPublishing() override {}
