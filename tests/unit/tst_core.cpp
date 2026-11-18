@@ -446,8 +446,8 @@ private slots:
         QCOMPARE(ScreenController::publishedSize({3840, 2160}, 1080), QSize(1920, 1080));
         QCOMPARE(ScreenController::publishedSize({1444, 822}, 720), QSize(1264, 720));
         QCOMPARE(ScreenController::publishedSize({}, 1080), QSize());
-        QCOMPARE(ScreenController::bitrateFor(720, 15), 3'000'000);
-        QCOMPARE(ScreenController::bitrateFor(1080, 30), 8'000'000);
+        QCOMPARE(ScreenController::bitrateFor(720, 15), 2'000'000);
+        QCOMPARE(ScreenController::bitrateFor(1080, 30), 5'000'000);
     }
 
     void sharedBrowserControlComesOnlyFromThePresenter()

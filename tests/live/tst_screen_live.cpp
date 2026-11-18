@@ -243,9 +243,21 @@ private slots:
         bool started = false;
         int browserFrames = 0;
         QSize browserSize;
+        std::function<void(const QImage &)> push;
         connect(&browser, &BrowserController::frame, this, [&](const QImage &image) {
+            if (push)
+                push(image);
+        });
+        QElapsedTimer sincePush;
+        push = [&](const QImage &image) {
+            // As the app does: no more than 30 frames a second to the encoder.
+            if (image.isNull() || (sincePush.isValid() && sincePush.elapsed() < 30))
+                return;
+            sincePush.start();
             ++browserFrames;
             browserSize = image.size();
+            if (qEnvironmentVariable("KATSODI_MOTION_PUBLISH", "1") == "0")
+                return; // measure the browser alone
             if (!started) {
                 started = true;
                 const int height = qEnvironmentVariableIsSet("KATSODI_MOTION_HEIGHT") ? qEnvironmentVariableIntValue("KATSODI_MOTION_HEIGHT") : 1080;
@@ -253,8 +265,9 @@ private slots:
                                           qEnvironmentVariableIsSet("KATSODI_MOTION_BITRATE") ? qEnvironmentVariableIntValue("KATSODI_MOTION_BITRATE") : ScreenController::bitrateFor(height, 30), qEnvironmentVariable("KATSODI_MOTION_SMOOTH", "1") == "1");
             }
             presenter.pushFrame(image);
-        });
-        QVERIFY(browser.start(&window, QStringLiteral("https://www.testufo.com/"), QSize(1920, 1080), 30));
+        };
+        const int viewport = qEnvironmentVariableIsSet("KATSODI_MOTION_VIEWPORT") ? qEnvironmentVariableIntValue("KATSODI_MOTION_VIEWPORT") : 1080;
+        QVERIFY(browser.start(&window, QStringLiteral("https://www.testufo.com/"), viewport >= 1080 ? QSize(1920, 1080) : QSize(1280, 720), 30));
         // The stage is small, as on a host's screen: the page must not shrink with it.
         browser.setSurface(&window, 0, 0, 480, 270, true);
         int received = 0;
@@ -263,13 +276,16 @@ private slots:
             ++received;
             receivedSize = frame.size();
         });
-        QVERIFY2(waitFor([&] { return received > 0; }, 25000), "the viewer saw no frame");
+        if (qEnvironmentVariable("KATSODI_MOTION_PUBLISH", "1") == "0")
+            QVERIFY(waitFor([&] { return browserFrames > 0; }, 25000));
+        else
+            QVERIFY2(waitFor([&] { return received > 0; }, 25000), "the viewer saw no frame");
         QTest::qWait(6000); // let the page load and the encoder settle
         const int browserStart = browserFrames, receivedStart = received;
         const long long sentStart = g_screenFramesSent, readStart = g_screenFramesRead;
         QElapsedTimer timer;
         timer.start();
-        QTest::qWait(10000);
+        QTest::qWait(qEnvironmentVariableIsSet("KATSODI_MOTION_SECONDS") ? 1000 * qEnvironmentVariableIntValue("KATSODI_MOTION_SECONDS") : 10000);
         const double seconds = timer.elapsed() / 1000.0;
         const double browserFps = (browserFrames - browserStart) / seconds;
         const double viewerFps = (received - receivedStart) / seconds;

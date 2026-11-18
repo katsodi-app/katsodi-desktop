@@ -371,7 +371,10 @@ void LiveKitScreenEngine::startPublishing(QSize size, int framesPerSecond, int m
             encoding.max_bitrate = std::uint64_t(maxBitrate);
             encoding.max_framerate = framesPerSecond;
             publish.video_encoding = encoding;
-            publish.simulcast = false; // one layer: screens are watched whole
+            // Moving pictures go out in several layers, so the server gives each
+            // viewer the one their connection carries instead of skipping frames;
+            // a still screen keeps one layer (watched whole, sharp text).
+            publish.simulcast = smooth;
             // Screen tracks otherwise keep resolution and drop frames down to
             // one or two a second when the encoder or the network is short.
             publish.degradation_preference = smooth ? livekit::DegradationPreference::MaintainFramerate

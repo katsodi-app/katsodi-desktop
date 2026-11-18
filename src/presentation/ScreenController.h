@@ -193,7 +193,7 @@ private:
     QScreenCapture m_screenCapture;
     QWindowCapture m_windowCapture;
     QVideoSink m_captureSink;
-    QElapsedTimer m_sinceFrame;
+    QElapsedTimer m_sincePreview, m_sinceFrame, m_sinceBrowserFrame;
     QVariantList m_sourceList;
     QList<ShareSource> m_sources;
     quint64 m_sourcesGeneration = 0;

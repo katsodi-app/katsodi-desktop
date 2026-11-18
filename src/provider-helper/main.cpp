@@ -44,6 +44,7 @@
 #include <QUrl>
 
 #include <windows.h>
+#include <tlhelp32.h>
 #include <wrl.h>
 
 #include <WebView2.h>
@@ -55,6 +56,7 @@
 #undef __attribute__
 
 #include <cstdio>
+#include <set>
 #include <functional>
 #include <string>
 
@@ -63,6 +65,38 @@ using Microsoft::WRL::ComPtr;
 using Microsoft::WRL::Make;
 
 namespace {
+
+// The shared browser renders off screen for everyone watching. Windows hands
+// the GPU to the foreground first (a game, say), so a background page made
+// frames only now and then; the browser's processes get "above normal" CPU
+// and GPU priority, which needs no administrator rights.
+void raisePriorities(DWORD browserProcess)
+{
+    using SetGpuPriority = LONG(APIENTRY *)(HANDLE, INT);
+    static const auto setGpuPriority = reinterpret_cast<SetGpuPriority>(
+        GetProcAddress(GetModuleHandleW(L"gdi32.dll"), "D3DKMTSetProcessSchedulingPriorityClass"));
+    constexpr INT aboveNormal = 3; // D3DKMT_SCHEDULINGPRIORITYCLASS_ABOVE_NORMAL
+    std::set<DWORD> family{browserProcess};
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE)
+        return;
+    PROCESSENTRY32W entry{sizeof(entry)};
+    // Children of the browser process (GPU, renderers, utilities).
+    for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry))
+        if (entry.th32ParentProcessID == browserProcess)
+            family.insert(entry.th32ProcessID);
+    CloseHandle(snapshot);
+    for (DWORD id : family) {
+        HANDLE process = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id);
+        if (!process)
+            continue;
+        SetPriorityClass(process, ABOVE_NORMAL_PRIORITY_CLASS);
+        if (setGpuPriority)
+            setGpuPriority(process, aboveNormal);
+        CloseHandle(process);
+    }
+}
+
 
 constexpr qsizetype maxLine = 16 * 1024;
 
@@ -737,6 +771,19 @@ int main(int argc, char *argv[])
         emitError(QStringLiteral("runtime"));
         return 4;
     }
+
+    // Keep the shared browser's processes ahead of background work (new
+    // renderers start with each page, so this repeats).
+    QTimer boost;
+    boost.setInterval(3000);
+    QObject::connect(&boost, &QTimer::timeout, &app, [&player]() {
+        if (!player.browser || !player.view)
+            return;
+        UINT32 browserProcess = 0;
+        if (SUCCEEDED(player.view->get_BrowserProcessId(&browserProcess)) && browserProcess)
+            raisePriorities(browserProcess);
+    });
+    boost.start();
 
     QTimer poll;
     poll.setInterval(500);

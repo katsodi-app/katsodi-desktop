@@ -51,11 +51,20 @@ ScreenController::ScreenController(ApiClient *api, RoomController *room, Prefere
         connect(m_browser, &BrowserController::frame, this, [this](const QImage &image) {
             if (!m_browserSession || !m_sharing)
                 return;
-            // The host sees the same picture as everyone (the page renders
-            // off screen at a fixed size), even before the connection is up.
-            if (m_previewSink)
-                m_previewSink->setVideoFrame(QVideoFrame(image));
+            // The browser may produce frames faster than the published rate;
+            // the extra ones would only choke the encoder.
+            const qint64 interval = 1000 / effectiveFramesPerSecond() - 3;
+            if (m_sinceBrowserFrame.isValid() && m_sinceBrowserFrame.elapsed() < interval)
+                return;
+            m_sinceBrowserFrame.start();
+            // Viewers first; then the host sees the same picture (the page
+            // renders off screen at a fixed size), at most 15 times a second:
+            // a full-size copy for the screen is not free on this thread.
             pushImage(image);
+            if (m_previewSink && (!m_sincePreview.isValid() || m_sincePreview.elapsed() >= 66)) {
+                m_sincePreview.start();
+                m_previewSink->setVideoFrame(QVideoFrame(image));
+            }
         });
         connect(m_browser, &BrowserController::failed, this, [this] {
             if (m_browserSession)
@@ -148,10 +157,11 @@ QSize ScreenController::publishedSize(QSize captured, int boxHeight)
 
 int ScreenController::bitrateFor(int boxHeight, int framesPerSecond)
 {
-    // Room for moving pictures (a video in the browser or a window), not
-    // only for text: the encoder takes less when the picture is still.
+    // The top layer's ceiling: room for moving pictures, yet within what a
+    // home connection carries (8 Mbps made viewers on the website skip
+    // frames for seconds). Smooth tracks add lower layers for slower viewers.
     const bool hd = boxHeight >= 1080, smooth = framesPerSecond >= 30;
-    return hd ? (smooth ? 8'000'000 : 5'000'000) : (smooth ? 5'000'000 : 3'000'000);
+    return hd ? (smooth ? 5'000'000 : 3'000'000) : (smooth ? 3'000'000 : 2'000'000);
 }
 
 int ScreenController::effectiveFramesPerSecond() const
