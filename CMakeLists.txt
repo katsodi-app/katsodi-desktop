@@ -149,6 +149,7 @@ qt_add_qml_module(katsodi
     qml/controls/KTextField.qml
     qml/controls/Segmented.qml
     qml/controls/Scrub.qml
+    qml/controls/PlayButton.qml
     qml/controls/PageHero.qml
     qml/controls/SectionTitle.qml
     qml/controls/Poster.qml

@@ -40,6 +40,8 @@ ApplicationWindow {
             // Development capture only: the room stage pane, or a demo dialog.
             if (screen.item && screen.item.captureDemo)
                 screen.item.captureDemo(name, id)
+        } else if (name === "shelf") {
+            Music.shelf = id
         } else if (name === "tune") {
             // Development capture only: a silent SoundCloud track from Popular.
             Tune.volume = 0

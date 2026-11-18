@@ -74,6 +74,8 @@ public:
     Q_INVOKABLE void playAt(int index);
     /** Adds a track after the current one (or plays it when nothing plays). */
     Q_INVOKABLE void playNext(const QVariantMap &track);
+    /** Appends playable tracks to the end of the queue (starts it when empty). */
+    Q_INVOKABLE void enqueue(const QVariantList &tracks);
     Q_INVOKABLE void togglePlay();
     Q_INVOKABLE void next();
     Q_INVOKABLE void previous();

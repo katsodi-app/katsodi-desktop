@@ -186,6 +186,22 @@ void MusicPlayerController::playNext(const QVariantMap &track)
     emit changed();
 }
 
+void MusicPlayerController::enqueue(const QVariantList &tracks)
+{
+    if (m_index < 0) {
+        playList(tracks, 0);
+        return;
+    }
+    for (const QVariant &item : tracks) {
+        if (m_queue.size() >= maxQueue)
+            break;
+        const QVariantMap track = cleanTrack(item.toMap());
+        if (!track.value(QStringLiteral("kind")).toString().isEmpty())
+            m_queue.append(track);
+    }
+    emit changed();
+}
+
 void MusicPlayerController::togglePlay()
 {
     if (m_index < 0)

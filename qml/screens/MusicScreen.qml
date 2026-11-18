@@ -1,23 +1,35 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// The music library as playlists: a shelf picker (all-time top, the
-// providers' weekly charts, popular, trending), then the chosen shelf with
-// its cover, track count and length, Play all / Shuffle, a filter, and the
-// track list. A row plays in the app's own player; its menu also offers
-// "Play next" and "Listen in a room".
+// The music library as playlists (design spec: docs/Features/Native Music
+// Player.md). A shelf picker, then the shelf as a playlist: a soft glow of
+// its cover behind the header, the cover, title, artists, a count / length
+// pill, Play all and Shuffle; search, Add to queue and sort on the right;
+// the tracks in one panel. A row plays in the app's own player.
 Item {
     id: page
     signal navigate(string name, string id)
-    readonly property int side: width < 760 ? 16 : 32
+    readonly property int side: width < 760 ? 16 : 36
+    readonly property bool narrow: width < 980
     readonly property var providers: ({ spotify: "Spotify", youtube: "YouTube", soundcloud: "SoundCloud",
                                         apple: "Apple Music", tiktok: "TikTok" })
     readonly property var shelf: Music.shelves.find(s => s.id === Music.shelf) || ({})
-    readonly property var playable: Music.tracks.filter(t => Tune.kindOf(t.url) !== "")
+    /** "rank", "title" or "artist". */
+    property string sortMode: "rank"
+    readonly property var shown: {
+        const list = Music.tracks.slice()
+        const key = sortMode === "title" ? "title" : sortMode === "artist" ? "artists" : ""
+        if (key)
+            list.sort((a, b) => String(a[key]).localeCompare(String(b[key])))
+        return list
+    }
+    readonly property var playable: shown.filter(t => Tune.kindOf(t.url) !== "")
     readonly property int totalSeconds: Music.tracks.reduce((sum, t) => sum + (t.duration || 0), 0)
+    readonly property string art: (Music.tracks.find(t => t.cover) || {}).cover || ""
     readonly property var leadArtists: {
         const seen = []
         for (const t of Music.tracks)
@@ -30,6 +42,7 @@ Item {
         if (s.id === "all-time") return I18n.s.musicShelfAllTime
         if (s.id === "popular") return I18n.s.musicShelfPopular
         if (s.id === "trending") return I18n.s.musicShelfTrending
+        if (s.provider === "youtube") return I18n.s.musicShelfYoutube
         return I18n.s.musicShelfChart.replace("{provider}", providers[s.provider] || s.provider)
     }
     function clock(s) { return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") }
@@ -37,8 +50,7 @@ Item {
         return I18n.s.tuneLength.replace("{m}", Math.floor(total / 60)).replace("{s}", total % 60)
     }
     function playFrom(track) {
-        const list = page.playable
-        Tune.playList(list, list.findIndex(t => t.url === track.url), false)
+        Tune.playList(page.playable, page.playable.findIndex(t => t.url === track.url), false)
     }
 
     Component.onCompleted: Music.reload()
@@ -47,27 +59,70 @@ Item {
         function onOpenRoom(roomId) { page.navigate("room", roomId) }
     }
 
+    // A soft glow of the cover behind the header, fading into the page.
+    Item {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: 520
+        opacity: glowArt.status === Image.Ready ? 0.55 : 0
+        Behavior on opacity { NumberAnimation { duration: K.slow } }
+        Image {
+            id: glowArt
+            anchors.fill: parent
+            source: page.art
+            sourceSize: Qt.size(160, 160)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            visible: false
+        }
+        // Fades out downwards through a mask, so it has no edge.
+        Rectangle {
+            id: glowMask
+            anchors.fill: parent
+            visible: false
+            layer.enabled: true
+            gradient: Gradient {
+                GradientStop { position: 0; color: "white" }
+                GradientStop { position: 0.55; color: Qt.alpha("white", 0.6) }
+                GradientStop { position: 1; color: "transparent" }
+            }
+        }
+        MultiEffect {
+            anchors.fill: parent
+            source: glowArt
+            blurEnabled: true
+            blur: 1
+            blurMax: 64
+            saturation: -0.2
+            brightness: -0.3
+            maskEnabled: true
+            maskSource: glowMask
+            maskThresholdMin: 0
+            maskSpreadAtMin: 1
+        }
+    }
+
     ListView {
         id: list
         anchors.fill: parent
         anchors.leftMargin: page.side
         anchors.rightMargin: page.side
         clip: true
-        model: Music.tracks
-        spacing: 2
+        model: page.shown
         reuseItems: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
-        bottomMargin: 110
+        bottomMargin: 120
 
         header: ColumnLayout {
             width: list.width
-            spacing: 18
+            spacing: 0
 
-            // Shelves: which playlist to show.
+            // Shelves: which playlist to show (quiet tabs).
             Flickable {
                 Layout.fillWidth: true
-                Layout.topMargin: 20
+                Layout.topMargin: 18
                 implicitHeight: shelfRow.implicitHeight
                 contentWidth: shelfRow.implicitWidth
                 clip: true
@@ -76,62 +131,46 @@ Item {
                     id: shelfRow
                     model: Music.shelves.map(s => ({ value: s.id, label: page.shelfLabel(s) }))
                     current: Music.shelf
-                    onSelected: (value) => Music.shelf = value
+                    onSelected: (value) => { Music.shelf = value; page.sortMode = "rank" }
                 }
             }
 
-            // Playlist header: cover, title, artists, count and length.
+            // Playlist header.
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 26
+                Layout.topMargin: 26
+                spacing: 30
                 Rectangle {
                     id: cover
-                    readonly property string art: (Music.tracks.find(t => t.cover) || {}).cover || ""
-                    Layout.preferredWidth: page.width < 760 ? 132 : 220
+                    Layout.alignment: Qt.AlignTop
+                    Layout.preferredWidth: page.narrow ? 150 : 240
                     Layout.preferredHeight: Layout.preferredWidth
-                    radius: 18
+                    radius: 14
                     color: Theme.c.selected
                     clip: true
+                    layer.enabled: true
                     Image {
                         anchors.fill: parent
-                        source: cover.art
-                        sourceSize: Qt.size(440, 440)
+                        source: page.art
+                        sourceSize: Qt.size(640, 640)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
+                        smooth: true
+                        mipmap: true
                     }
-                    Rectangle {
-                        anchors.fill: parent
-                        gradient: Gradient {
-                            GradientStop { position: 0.45; color: "transparent" }
-                            GradientStop { position: 1; color: Qt.alpha("#000000", 0.72) }
-                        }
-                    }
-                    Icon { visible: !cover.art; anchors.centerIn: parent; name: "music"; size: 48; color: Theme.c.accent }
-                    Text {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.margins: 14
-                        text: page.shelfLabel(page.shelf)
-                        color: "white"
-                        font.family: Theme.displayFamily
-                        font.pixelSize: cover.width < 160 ? 18 : 26
-                        font.weight: Font.Bold
-                        wrapMode: Text.WordWrap
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
-                    }
+                    Icon { visible: !page.art; anchors.centerIn: parent; name: "music"; size: 48; color: Theme.c.accent }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: 14
                     Text {
                         Layout.fillWidth: true
                         text: page.shelfLabel(page.shelf)
                         color: K.text
-                        font.family: Theme.displayFamily
-                        font.pixelSize: page.width < 760 ? 30 : 46
-                        font.weight: Font.Bold
+                        font.family: Theme.fontFamily
+                        font.pixelSize: page.narrow ? 30 : 44
+                        font.weight: Font.ExtraBold
+                        font.letterSpacing: -0.6
                         elide: Text.ElideRight
                     }
                     Text {
@@ -140,39 +179,49 @@ Item {
                         text: page.leadArtists.join(", ")
                         color: K.muted
                         font.family: Theme.fontFamily
-                        font.pixelSize: 17
+                        font.pixelSize: page.narrow ? 16 : 21
                         elide: Text.ElideRight
                     }
-                    // Count, length and freshness in one pill.
-                    Rectangle {
-                        implicitHeight: 34
-                        implicitWidth: meta.implicitWidth + 28
-                        radius: 10
-                        color: K.glass
-                        border.width: 1
-                        border.color: K.stroke
-                        Row {
-                            id: meta
-                            anchors.centerIn: parent
-                            spacing: 8
-                            Icon { name: "music"; size: 15; color: K.text; anchors.verticalCenter: parent.verticalCenter }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: I18n.s.tuneTracks.replace("{n}", Music.tracks.length)
-                                      + (page.totalSeconds > 0 ? "  ·  " + page.length(page.totalSeconds) : "")
-                                      + (page.shelf.checked ? "  ·  " + I18n.s.musicChecked.replace("{date}", page.shelf.checked) : "")
-                                color: K.text
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 13
-                                font.weight: Font.DemiBold
+                    // Count and length.
+                    RowLayout {
+                        spacing: 12
+                        Rectangle {
+                            implicitHeight: 36
+                            implicitWidth: meta.implicitWidth + 28
+                            radius: 9
+                            color: K.glass
+                            Row {
+                                id: meta
+                                anchors.centerIn: parent
+                                spacing: 9
+                                Icon { name: "music"; size: 16; color: K.text; anchors.verticalCenter: parent.verticalCenter }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: I18n.s.tuneTracks.replace("{n}", Music.tracks.length)
+                                          + (page.totalSeconds > 0 ? "  ·  " + page.length(page.totalSeconds) : "")
+                                    color: K.text
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 14
+                                    font.weight: Font.DemiBold
+                                }
                             }
                         }
+                        Text {
+                            visible: !!page.shelf.checked
+                            text: I18n.s.musicChecked.replace("{date}", page.shelf.checked || "")
+                                  + (page.shelf.stale === true ? "  ·  " + I18n.s.musicStale : "")
+                            color: page.shelf.stale === true ? Theme.c.warning : K.muted
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                        }
                     }
+                    // Actions: play and shuffle on the left; search, queue and sort on the right.
                     Flow {
                         Layout.fillWidth: true
-                        Layout.topMargin: 6
-                        spacing: 10
+                        Layout.topMargin: 10
+                        spacing: 12
                         KButton {
+                            corner: 10
                             kind: "primary"
                             iconName: "play"
                             text: I18n.s.tunePlayAll
@@ -181,37 +230,53 @@ Item {
                         }
                         IconButton {
                             diameter: 46
+                            corner: 10
                             iconName: "shuffle"
+                            iconScale: 0.42
                             tip: I18n.s.tuneShuffle
                             enabled: page.playable.length > 0 && Tune.available
                             onClicked: Tune.playList(page.playable, -1, true)
                         }
+                        Item { width: page.narrow ? 0 : Math.max(0, list.width - cover.width - 30 - 760); height: 1 }
                         KTextField {
-                            width: Math.min(320, list.width - 40)
+                            width: Math.min(300, list.width - 40)
                             iconName: "search"
-                            placeholderText: I18n.s.musicSearch
+                            placeholderText: I18n.s.tuneSearchPlaylist
                             text: Music.query
                             onTextEdited: Music.query = text
                         }
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        visible: page.shelf.stale === true
-                        text: I18n.s.musicStale
-                        color: Theme.c.warning
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 12
+                        KButton {
+                            corner: 10
+                            kind: "ghost"
+                            iconName: "plus"
+                            text: I18n.s.tuneAddToQueue
+                            enabled: page.playable.length > 0 && Tune.available
+                            onClicked: Tune.enqueue(page.playable)
+                        }
+                        IconButton {
+                            diameter: 46
+                            corner: 10
+                            iconName: "sort"
+                            iconScale: 0.42
+                            active: page.sortMode !== "rank"
+                            tip: page.sortMode === "rank" ? I18n.s.tuneSortRank
+                                 : page.sortMode === "title" ? I18n.s.tuneSortTitle : I18n.s.tuneSortArtist
+                            onClicked: page.sortMode = page.sortMode === "rank" ? "title"
+                                                     : page.sortMode === "title" ? "artist" : "rank"
+                        }
                     }
                 }
             }
 
             Text {
+                Layout.topMargin: 12
                 visible: Music.errorKey !== ""
                 text: I18n.s[Music.errorKey] || I18n.s.errorServer
                 color: Theme.c.danger
                 font.family: Theme.fontFamily
             }
             Text {
+                Layout.topMargin: 12
                 visible: !Tune.available
                 Layout.fillWidth: true
                 text: I18n.s.tuneUnavailable
@@ -222,24 +287,50 @@ Item {
             }
             BusyIndicator { visible: Music.loading && Music.tracks.length === 0; running: visible && !K.still }
             Text {
+                Layout.topMargin: 12
                 visible: !Music.loading && Music.tracks.length === 0 && Music.errorKey === ""
                 text: I18n.s.musicEmpty
                 color: K.muted
                 font.family: Theme.fontFamily
             }
-            Item { implicitHeight: 4 }
+            // The top of the track panel.
+            Item {
+                Layout.fillWidth: true
+                Layout.topMargin: 30
+                visible: Music.tracks.length > 0
+                implicitHeight: 14
+                clip: true
+                Rectangle { width: parent.width; height: 40; radius: 18; color: K.glass }
+            }
         }
 
+        // The tracks sit in one panel: each row paints its slice of it.
         delegate: Rectangle {
             id: row
             required property var modelData
             required property int index
             readonly property bool canPlay: Tune.available && Tune.kindOf(modelData.url) !== ""
             readonly property bool isCurrent: Tune.current.url === modelData.url
+            readonly property bool last: index === ListView.view.count - 1
             width: ListView.view.width
-            height: 72
-            radius: 14
-            color: isCurrent ? Qt.alpha(Theme.c.accent, 0.12) : hover.hovered ? K.glass : "transparent"
+            height: 88 + (last ? 14 : 0)
+            color: last ? "transparent" : K.glass
+            Item {
+                visible: row.last
+                anchors.fill: parent
+                clip: true
+                // Shifted up so only its bottom corners are rounded.
+                Rectangle { width: parent.width; height: parent.height + 20; y: -20; radius: 18; color: K.glass }
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                anchors.bottomMargin: row.last ? 14 : 0
+                radius: 12
+                color: row.isCurrent ? Qt.alpha(Theme.c.accent, 0.10) : hover.hovered ? Qt.alpha(K.text, 0.05) : "transparent"
+            }
             HoverHandler { id: hover }
             TapHandler {
                 enabled: row.canPlay
@@ -251,53 +342,56 @@ Item {
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 8
-                spacing: 16
+                anchors.leftMargin: 22
+                anchors.rightMargin: 16
+                anchors.bottomMargin: row.last ? 14 : 0
+                spacing: 18
                 Rectangle {
-                    implicitWidth: 52; implicitHeight: 52; radius: 8
+                    implicitWidth: 64; implicitHeight: 64; radius: 9
                     color: Theme.c.selected
                     clip: true
-                    Icon { anchors.centerIn: parent; name: "music"; size: 20; color: Theme.c.accent; visible: art.status !== Image.Ready }
+                    layer.enabled: true
+                    Icon { anchors.centerIn: parent; name: "music"; size: 22; color: Theme.c.accent; visible: art.status !== Image.Ready }
                     Image {
                         id: art
                         anchors.fill: parent
                         source: row.modelData.cover
-                        sourceSize: Qt.size(104, 104)
+                        sourceSize: Qt.size(192, 192)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
+                        mipmap: true
                     }
-                    // Hover or now playing: a play / equaliser mark over the art.
                     Rectangle {
                         anchors.fill: parent
                         visible: row.canPlay && (hover.hovered || row.isCurrent)
-                        color: Qt.alpha("#000000", 0.5)
+                        color: Qt.alpha("#000000", 0.45)
                         Icon {
                             anchors.centerIn: parent
                             name: row.isCurrent && Tune.playing ? "wave" : "play"
-                            size: 20
+                            size: 22
                             color: "white"
                         }
                     }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 3
+                    spacing: 4
                     Text {
                         Layout.fillWidth: true
                         text: row.modelData.title
                         color: row.isCurrent ? Theme.c.accent : row.canPlay ? K.text : K.muted
                         font.family: Theme.fontFamily
-                        font.pixelSize: 16
-                        font.weight: Font.DemiBold
+                        font.pixelSize: 18
+                        font.weight: Font.Medium
                         elide: Text.ElideRight
                     }
                     Text {
                         Layout.fillWidth: true
+                        visible: text !== ""
                         text: row.modelData.artists
                         color: K.muted
                         font.family: Theme.fontFamily
-                        font.pixelSize: 14
+                        font.pixelSize: 15
                         elide: Text.ElideRight
                     }
                 }
@@ -306,11 +400,13 @@ Item {
                     text: page.clock(row.modelData.duration)
                     color: K.muted
                     font.family: Theme.fontFamily
-                    font.pixelSize: 14
+                    font.pixelSize: 15
                 }
                 IconButton {
-                    diameter: 36
+                    flat: true
+                    diameter: 40
                     iconName: "more"
+                    iconScale: 0.6
                     tip: I18n.s.tuneMore
                     onClicked: menu.popup()
                 }
@@ -320,6 +416,11 @@ Item {
                         text: I18n.s.tunePlayNext
                         enabled: row.canPlay
                         onTriggered: Tune.playNext(row.modelData)
+                    }
+                    MenuItem {
+                        text: I18n.s.tuneAddToQueue
+                        enabled: row.canPlay
+                        onTriggered: Tune.enqueue([row.modelData])
                     }
                     MenuItem {
                         text: Music.roomTakesTracks ? I18n.s.musicListenHere : I18n.s.musicListen

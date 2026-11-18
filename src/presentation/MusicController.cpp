@@ -36,7 +36,8 @@ QVariantMap track(const QJsonObject &json, const QString &url, const QString &ki
             {QStringLiteral("title"), json.value(QLatin1StringView("title")).toString().left(200)},
             {QStringLiteral("artists"), joined(json.value(QLatin1StringView("artists")))},
             {QStringLiteral("url"), url},
-            {QStringLiteral("cover"), cover(json.value(json.contains(QLatin1StringView("thumb")) ? "thumb" : "cover"))},
+            // The large cover first; the 300 px thumbnail only when there is none.
+            {QStringLiteral("cover"), cover(json.value(json.contains(QLatin1StringView("cover")) ? "cover" : "thumb"))},
             {QStringLiteral("plays"), json.value(json.contains(QLatin1StringView("streams")) ? "streams" : "plays").toDouble()},
             {QStringLiteral("duration"), json.value(QLatin1StringView("duration")).toInt()},
             {QStringLiteral("kind"), kind}};

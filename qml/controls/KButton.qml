@@ -10,6 +10,8 @@ Button {
     id: control
     property string kind: "primary"
     property bool small: false
+    /** Corner radius; -1 keeps the pill. */
+    property real corner: -1
     property string iconName: ""
     implicitHeight: small ? 36 : 46
     leftPadding: small ? 16 : 22
@@ -54,7 +56,7 @@ Button {
         }
     }
     background: Rectangle {
-        radius: height / 2
+        radius: control.corner >= 0 ? control.corner : height / 2
         color: control.fill
         opacity: control.enabled ? 1 : 0.5
         border.width: control.kind === "ghost" ? 1 : 0
@@ -63,7 +65,7 @@ Button {
         Rectangle {
             anchors.fill: parent
             anchors.margins: -4
-            radius: height / 2
+            radius: control.corner >= 0 ? control.corner + 3 : height / 2
             color: "transparent"
             border.width: 2
             border.color: Theme.c.focusRing

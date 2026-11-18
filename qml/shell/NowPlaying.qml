@@ -58,6 +58,7 @@ Popup {
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.margins: 14
+            flat: true
             iconName: "down"
             tip: I18n.s.tuneClose
             onClicked: view.close()
@@ -81,9 +82,10 @@ Popup {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: Math.min(parent.width, view.height - 380, 560)
                     Layout.preferredHeight: Layout.preferredWidth
-                    radius: 18
+                    radius: 14
                     color: Theme.c.selected
                     clip: true
+                    layer.enabled: true
                     Icon { anchors.centerIn: parent; name: "music"; size: 64; color: Theme.c.accent; visible: big.status !== Image.Ready }
                     Image {
                         id: big
@@ -102,8 +104,8 @@ Popup {
                         text: Tune.current.title || ""
                         color: K.text
                         font.family: Theme.fontFamily
-                        font.pixelSize: 26
-                        font.weight: Font.Bold
+                        font.pixelSize: 30
+                        font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
                     Text {
@@ -153,22 +155,25 @@ Popup {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 14
                     IconButton {
+                        flat: true
+                        diameter: 46
                         iconName: "shuffle"
                         active: Tune.shuffle
                         tip: I18n.s.tuneShuffle
                         onClicked: Tune.shuffle = !Tune.shuffle
                     }
-                    IconButton { diameter: 48; iconName: "previous"; tip: I18n.s.tunePrevious; onClicked: Tune.previous() }
-                    IconButton {
-                        diameter: 66
-                        iconName: Tune.playing ? "pause" : "play"
-                        active: true
-                        tip: Tune.playing ? I18n.s.tunePause : I18n.s.tunePlay
+                    IconButton { flat: true; diameter: 54; iconScale: 0.5; iconName: "previous"; tip: I18n.s.tunePrevious; onClicked: Tune.previous() }
+                    PlayButton {
+                        diameter: 72
+                        playing: Tune.playing
                         enabled: Tune.state !== "loading"
+                        Accessible.name: Tune.playing ? I18n.s.tunePause : I18n.s.tunePlay
                         onClicked: Tune.togglePlay()
                     }
-                    IconButton { diameter: 48; iconName: "next"; tip: I18n.s.tuneNext; onClicked: Tune.next() }
+                    IconButton { flat: true; diameter: 54; iconScale: 0.5; iconName: "next"; tip: I18n.s.tuneNext; onClicked: Tune.next() }
                     IconButton {
+                        flat: true
+                        diameter: 46
                         iconName: Tune.repeat === "one" ? "repeatOne" : "repeat"
                         active: Tune.repeat !== "off"
                         tip: Tune.repeat === "off" ? I18n.s.tuneRepeatOff : Tune.repeat === "all" ? I18n.s.tuneRepeatAll : I18n.s.tuneRepeatOne
@@ -198,8 +203,8 @@ Popup {
                 Text {
                     text: I18n.s.tuneUpNext
                     color: K.text
-                    font.family: Theme.displayFamily
-                    font.pixelSize: 30
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 26
                     font.weight: Font.Bold
                 }
                 ListView {
@@ -249,8 +254,8 @@ Popup {
                                     text: item.modelData.title
                                     color: item.isCurrent ? Theme.c.accent : K.text
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 15
-                                    font.weight: Font.DemiBold
+                                    font.pixelSize: 16
+                                    font.weight: Font.Medium
                                     elide: Text.ElideRight
                                 }
                                 Text {

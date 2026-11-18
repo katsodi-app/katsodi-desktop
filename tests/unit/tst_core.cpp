@@ -616,8 +616,17 @@ private slots:
         QCOMPARE(player.state(), QStringLiteral("off"));
         player.playNext(QVariantMap{{"title", "D"}, {"url", "https://soundcloud.com/x/d"}});
         QCOMPARE(player.queue().at(2).toMap().value(QStringLiteral("title")).toString(), QStringLiteral("D"));
+        // Add to queue appends only playable tracks at the end.
+        player.enqueue({QVariantMap{{"title", "E"}, {"url", "https://soundcloud.com/x/e"}},
+                        QVariantMap{{"title", "F"}, {"url", "https://music.apple.com/us/song/f/1"}}});
+        QCOMPARE(player.queue().size(), 4);
+        QCOMPARE(player.queue().last().toMap().value(QStringLiteral("title")).toString(), QStringLiteral("E"));
         player.stop();
         QCOMPARE(player.index(), -1);
+        // With nothing queued, Add to queue starts the list.
+        player.enqueue({QVariantMap{{"title", "G"}, {"url", "https://soundcloud.com/x/g"}}});
+        QCOMPARE(player.current().value(QStringLiteral("title")).toString(), QStringLiteral("G"));
+        player.stop();
     }
 
     void invitationTokensComeOnlyFromInvitations()

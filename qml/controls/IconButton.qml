@@ -10,6 +10,12 @@ AbstractButton {
     property string tip: ""
     property bool active: false
     property int diameter: 40
+    /** No ring: the icon alone, a soft glow on hover; "active" tints the icon. */
+    property bool flat: false
+    /** Corner radius; -1 is a circle. */
+    property real corner: -1
+    /** Icon scale within the button. */
+    property real iconScale: 0.45
     implicitWidth: diameter
     implicitHeight: diameter
     hoverEnabled: true
@@ -25,9 +31,10 @@ AbstractButton {
     Behavior on scale { NumberAnimation { duration: K.fast; easing.type: K.easing } }
 
     background: Rectangle {
-        radius: width / 2
-        color: control.active ? Theme.c.primary : control.hovered ? K.glassHover : K.glass
-        border.width: control.active ? 0 : 1
+        radius: control.corner >= 0 ? control.corner : width / 2
+        color: control.flat ? (control.hovered ? K.glass : "transparent")
+               : control.active ? Theme.c.primary : control.hovered ? K.glassHover : K.glass
+        border.width: control.active || control.flat ? 0 : 1
         border.color: control.hovered ? K.strokeStrong : K.stroke
         Behavior on color { ColorAnimation { duration: K.fast } }
         Rectangle {
@@ -44,8 +51,9 @@ AbstractButton {
         Icon {
             anchors.centerIn: parent
             name: control.iconName
-            size: Math.round(control.diameter * 0.45)
-            color: control.active ? Theme.c.primaryForeground : Theme.c.foreground
+            size: Math.round(control.diameter * control.iconScale)
+            color: control.flat ? (control.active ? Theme.c.accent : Theme.c.foreground)
+                   : control.active ? Theme.c.primaryForeground : Theme.c.foreground
             opacity: control.enabled ? 1 : 0.4
         }
     }
