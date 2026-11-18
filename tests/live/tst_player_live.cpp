@@ -146,6 +146,71 @@ private slots:
     void youtube() { exercise("youtube", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"); }
     void vimeo() { exercise("vimeo", "https://vimeo.com/22439234"); }
     void soundcloud() { exercise("soundcloud", "https://soundcloud.com/forss/flickermood"); }
+    // The app's music player (--mode music): the helper sits outside the
+    // window's visible area, as MusicPlayerController places it, muted.
+    void musicMode_data()
+    {
+        QTest::addColumn<QString>("kind");
+        QTest::addColumn<QString>("source");
+        QTest::newRow("youtube") << "youtube" << "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
+        QTest::newRow("soundcloud") << "soundcloud" << "https://soundcloud.com/forss/flickermood";
+        QTest::newRow("spotify") << "spotify" << "https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b";
+    }
+    void musicMode()
+    {
+        QFETCH(QString, kind);
+        QFETCH(QString, source);
+        QProcess music;
+        music.setProgram(QCoreApplication::applicationDirPath() + "/katsodi-player.exe");
+        music.setArguments({"--origin", qEnvironmentVariable("KATSODI_API_ORIGIN", "http://127.0.0.1:8787"), "--parent",
+                            QString::number(quintptr(m_window.winId())), "--mode", "music"});
+        music.start();
+        QVERIFY(music.waitForStarted(5000));
+        auto command = [&](const QJsonObject &c) { music.write(QJsonDocument(c).toJson(QJsonDocument::Compact) + '\n'); };
+        command({{"op", "geometry"}, {"x", -400}, {"y", -400}, {"w", 320}, {"h", 180}});
+        command({{"op", "visible"}, {"value", true}});
+        command({{"op", "load"}, {"generation", 1.0}, {"kind", kind}, {"source", source}, {"controls", false}});
+        QByteArray buffer;
+        QJsonObject last;
+        QStringList seen;
+        auto waitUntil = [&](const std::function<bool()> &condition, int ms) {
+            QElapsedTimer timer;
+            timer.start();
+            while (timer.elapsed() < ms) {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+                music.waitForReadyRead(50);
+                buffer += music.readAllStandardOutput();
+                qsizetype end;
+                while ((end = buffer.indexOf('\n')) >= 0) {
+                    const QJsonObject event = QJsonDocument::fromJson(buffer.left(end)).object();
+                    buffer.remove(0, end + 1);
+                    seen.append(event.value("ev").toString());
+                    if (event.value("ev").toString() == "state")
+                        last = event;
+                }
+                if (condition())
+                    return true;
+            }
+            return false;
+        };
+        QElapsedTimer timer;
+        timer.start();
+        const bool ready = waitUntil([&] { return last.value("ready").toBool() || !last.value("error").toString().isEmpty(); }, 40000);
+        qInfo("%s: events %s; last %s", qPrintable(kind), qPrintable(seen.mid(0, 12).join(',')),
+              QJsonDocument(last).toJson(QJsonDocument::Compact).left(300).constData());
+        QVERIFY2(ready, "music mode: no ready state");
+        QVERIFY2(last.value("error").toString().isEmpty(), qPrintable(last.value("error").toString()));
+        qInfo("%s ready after %lld ms", qPrintable(kind), timer.elapsed());
+        command({{"op", "volume"}, {"value", 0}});
+        command({{"op", "play"}});
+        timer.restart();
+        QVERIFY2(waitUntil([&] { return last.value("playing").toBool() && last.value("position").toDouble() > 1.0; }, 30000),
+                 "music mode: did not play");
+        qInfo("%s playing after %lld ms, duration %.1f s", qPrintable(kind), timer.elapsed(), last.value("duration").toDouble());
+        music.closeWriteChannel();
+        if (!music.waitForFinished(5000))
+            music.kill();
+    }
     // The shared browser (--mode browser): a real site streams JPEG frames,
     // a member's keys reach the page, the host's own network is refused and
     // the page keeps painting while its window is off screen.

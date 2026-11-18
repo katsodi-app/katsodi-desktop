@@ -273,6 +273,16 @@ void MusicPlayerController::load()
           {QStringLiteral("kind"), track.value(QStringLiteral("kind")).toString()},
           {QStringLiteral("source"), track.value(QStringLiteral("url")).toString()},
           {QStringLiteral("controls"), false}});
+    // A track that never becomes ready is reported and skipped, instead of
+    // "Loading" forever.
+    const qint64 generation = m_generation;
+    QTimer::singleShot(25000, this, [this, generation]() {
+        if (generation != m_generation || m_ready)
+            return;
+        setState(QStringLiteral("error"), QStringLiteral("tuneError"));
+        if (m_index + 1 < m_queue.size())
+            playAt(m_index + 1);
+    });
 }
 
 void MusicPlayerController::ensureHelper()
