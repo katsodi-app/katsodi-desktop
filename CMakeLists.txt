@@ -278,6 +278,17 @@ if(KATSODI_PLAYER)
   target_compile_definitions(katsodi PRIVATE KATSODI_WITH_PLAYER=1)
   install(TARGETS katsodi_player RUNTIME DESTINATION bin)
   install(FILES "${KATSODI_WEBVIEW2_DIR}/LICENSE.txt" DESTINATION licenses RENAME WebView2-SDK-LICENSE.txt)
+  # uBlock Origin Lite for the shared browser (GPL-3.0, unmodified; see
+  # tools/install-ubolite.mjs), copied next to the helper and installed with it.
+  file(TO_CMAKE_PATH "$ENV{KATSODI_UBOLITE_DIR}" KATSODI_UBOLITE_DIR)
+  if(EXISTS "${KATSODI_UBOLITE_DIR}/manifest.json")
+    add_custom_command(TARGET katsodi_player POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_directory "${KATSODI_UBOLITE_DIR}" $<TARGET_FILE_DIR:katsodi_player>/extensions/ubolite)
+    install(DIRECTORY "${KATSODI_UBOLITE_DIR}/" DESTINATION bin/extensions/ubolite)
+    install(FILES "${KATSODI_UBOLITE_DIR}/LICENSE.txt" DESTINATION licenses RENAME uBlock-Origin-Lite-LICENSE.txt)
+  else()
+    message(STATUS "uBlock Origin Lite not found: the shared browser uses its built-in list only")
+  endif()
   # Live check against the real providers (needs npm run native:api).
   qt_add_executable(tst_player_live tests/live/tst_player_live.cpp)
   target_link_libraries(tst_player_live PRIVATE Qt6::Quick Qt6::Test user32 gdi32)

@@ -5,6 +5,8 @@
 //   tst_player_live [-o report.txt]   (env KATSODI_API_ORIGIN, KATSODI_PLAYER_SHOTS=<folder>)
 
 #include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -221,6 +223,8 @@ private slots:
         QList<QJsonObject> navs;
         int frames = 0;
         QImage firstFrame;
+        QJsonObject blocker;
+        QByteArray lastJpeg;
         auto pumpBrowser = [&] {
             buffer += browser.readAllStandardOutput();
             qsizetype end;
@@ -230,8 +234,11 @@ private slots:
                 const QString kind = event.value("ev").toString();
                 if (kind == "nav")
                     navs.append(event);
+                else if (kind == "blocker")
+                    blocker = event;
                 else if (kind == "frame") {
                     ++frames;
+                    lastJpeg = event.value("jpeg").toString().toLatin1();
                     if (firstFrame.isNull())
                         firstFrame = QImage::fromData(QByteArray::fromBase64(event.value("jpeg").toString().toLatin1()), "JPEG");
                 }
@@ -267,7 +274,28 @@ private slots:
         command({{"op", "navigate"}, {"url", "https://example.com/"}});
         QVERIFY2(wait([&] { return current().startsWith("https://example.com") && frames > 0; }, 20000), "no page or frames");
         qInfo("shared browser: page and first frame after %lld ms; frame %dx%d", timer.elapsed(), firstFrame.width(), firstFrame.height());
+        // uBlock Origin Lite is loaded before the first page.
+        qInfo("blocker: %s", QJsonDocument(blocker).toJson(QJsonDocument::Compact).constData());
+        if (QFileInfo::exists(QCoreApplication::applicationDirPath() + "/extensions/ubolite/manifest.json"))
+            QVERIFY2(blocker.value("ok").toBool(), "uBlock Origin Lite did not load");
         QVERIFY(!firstFrame.isNull());
+
+        // Typing as people do: a search field with focus, text, Backspace
+        // (it must erase, not go back), Enter. The address shows what arrived.
+        command({{"op", "navigate"}, {"url", "https://duckduckgo.com/"}});
+        QVERIFY2(wait([&] { return current().startsWith("https://duckduckgo.com"); }, 20000), "the search page did not open");
+        QTest::qWait(2500); // the field takes focus once the page has loaded
+        command({{"op", "input"}, {"type", "text"}, {"text", "katsodi"}});
+        command({{"op", "input"}, {"type", "key"}, {"action", "down"}, {"key", "Backspace"}, {"code", "Backspace"}, {"vk", 8}});
+        command({{"op", "input"}, {"type", "key"}, {"action", "up"}, {"key", "Backspace"}, {"code", "Backspace"}, {"vk", 8}});
+        command({{"op", "input"}, {"type", "key"}, {"action", "down"}, {"key", "Enter"}, {"code", "Enter"}, {"vk", 13}, {"text", "\r"}});
+        command({{"op", "input"}, {"type", "key"}, {"action", "up"}, {"key", "Enter"}, {"code", "Enter"}, {"vk", 13}});
+        const bool typed = wait([&] { return current().contains("q=katsod&") || current().endsWith("q=katsod"); }, 15000);
+        qInfo("typing: %s", qPrintable(current().left(120)));
+        QVERIFY2(typed, "typed text, Backspace and Enter did not reach the search field");
+        command({{"op", "navigate"}, {"url", "https://example.com/"}});
+        QVERIFY(wait([&] { return current().startsWith("https://example.com"); }, 20000));
+        QTest::qWait(1500);
 
         // Keys from a member: Tab to the page's only link, Enter follows it.
         const int before = navs.size();
@@ -275,8 +303,16 @@ private slots:
         command({{"op", "input"}, {"type", "key"}, {"action", "up"}, {"key", "Tab"}, {"code", "Tab"}, {"vk", 9}});
         command({{"op", "input"}, {"type", "key"}, {"action", "down"}, {"key", "Enter"}, {"code", "Enter"}, {"vk", 13}, {"text", "\r"}});
         command({{"op", "input"}, {"type", "key"}, {"action", "up"}, {"key", "Enter"}, {"code", "Enter"}, {"vk", 13}});
-        QVERIFY2(wait([&] { return navs.size() > before && !current().startsWith("https://example.com"); }, 15000),
-                 "keyboard input did not reach the page");
+        const bool followed = wait([&] { return navs.size() > before && !current().startsWith("https://example.com"); }, 15000);
+        if (!followed && !qEnvironmentVariableIsEmpty("KATSODI_PLAYER_SHOTS")) {
+            QFile shot(qEnvironmentVariable("KATSODI_PLAYER_SHOTS") + "/after-keys.jpg");
+            if (shot.open(QIODevice::WriteOnly))
+                shot.write(QByteArray::fromBase64(lastJpeg));
+        }
+        if (!followed)
+            for (const QJsonObject &nav : navs)
+                qInfo("nav: %s", qPrintable(nav.value("url").toString()));
+        QVERIFY2(followed, "keyboard input did not reach the page");
         qInfo("member keys followed the link to %s", qPrintable(QUrl(current()).host()));
 
         // This computer's own network is out of reach.

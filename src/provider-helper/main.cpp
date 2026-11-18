@@ -57,6 +57,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <memory>
 #include <set>
 #include <vector>
 #include <functional>
@@ -274,6 +275,46 @@ struct Player {
     static constexpr int maxTabs = 8;
     ComPtr<ICoreWebView2ControllerOptions> tabOptions;
 
+    // uBlock Origin Lite from <app>/extensions/ubolite, added to this
+    // (throwaway) profile before the first page loads. Without it the
+    // built-in list still applies; either way `then` runs once.
+    void loadBlocker(std::function<void()> then)
+    {
+        const QString folder = QCoreApplication::applicationDirPath() + QStringLiteral("/extensions/ubolite");
+        ComPtr<ICoreWebView2_13> view13;
+        ComPtr<ICoreWebView2Profile> profile;
+        ComPtr<ICoreWebView2Profile7> profile7;
+        if (!QFileInfo::exists(folder + QStringLiteral("/manifest.json")) || FAILED(view.As(&view13))
+            || FAILED(view13->get_Profile(&profile)) || FAILED(profile.As(&profile7))) {
+            emitLine({{"ev", "blocker"}, {"ok", false}, {"reason", "absent"}});
+            then();
+            return;
+        }
+        auto finished = std::make_shared<bool>(false);
+        auto done = [then, finished]() {
+            if (!std::exchange(*finished, true))
+                then();
+        };
+        // Never keep the page waiting on the blocker.
+        QTimer::singleShot(8000, [done]() { done(); });
+        const HRESULT started = profile7->AddBrowserExtension(
+            reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(folder).utf16()),
+            Callback<ICoreWebView2ProfileAddBrowserExtensionCompletedHandler>(
+                [done](HRESULT result, ICoreWebView2BrowserExtension *extension) -> HRESULT {
+                LPWSTR name = nullptr;
+                if (SUCCEEDED(result) && extension)
+                    extension->get_Name(&name);
+                emitLine({{"ev", "blocker"}, {"ok", SUCCEEDED(result) && extension != nullptr},
+                          {"name", take(name).left(80)}, {"code", qint64(result)}});
+                done();
+                return S_OK;
+            }).Get());
+        if (FAILED(started)) {
+            emitLine({{"ev", "blocker"}, {"ok", false}, {"code", qint64(started)}});
+            done();
+        }
+    }
+
     void reportTabs()
     {
         QJsonArray list;
@@ -417,6 +458,10 @@ struct Player {
 
     void startScreencast()
     {
+        // The page never has real window focus (it renders off screen):
+        // it behaves as focused, so keys from the room reach its fields.
+        cdp(QStringLiteral("Emulation.setFocusEmulationEnabled"), {{"enabled", true}});
+        cdp(QStringLiteral("Page.bringToFront"));
         cdp(QStringLiteral("Page.stopScreencast"));
         cdp(QStringLiteral("Page.startScreencast"),
             {{"format", "jpeg"}, {"quality", 75}, {"maxWidth", maxWidth}, {"maxHeight", maxHeight}, {"everyNthFrame", 1}});
@@ -889,6 +934,12 @@ int main(int argc, char *argv[])
         flags += QStringLiteral(" --disable-features=CalculateNativeWinOcclusion --disable-renderer-backgrounding"
                                 " --disable-background-timer-throttling");
     options->put_AdditionalBrowserArguments(reinterpret_cast<LPCWSTR>(flags.utf16()));
+    // The shared browser carries uBlock Origin Lite (shipped next to the app).
+    if (player.browser) {
+        ComPtr<ICoreWebView2EnvironmentOptions6> options6;
+        if (SUCCEEDED(options.As(&options6)))
+            options6->put_AreBrowserExtensionsEnabled(TRUE);
+    }
 
     const HRESULT created = CreateCoreWebView2EnvironmentWithOptions(
         nullptr, reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(dataFolder).utf16()), options.Get(),
@@ -926,10 +977,13 @@ int main(int argc, char *argv[])
             player.applyBounds();
             player.applyVisible();
             player.applyFixedViewport();
-            if (player.browser && !player.pendingUrl.isEmpty())
-                player.view->Navigate(reinterpret_cast<LPCWSTR>(player.pendingUrl.utf16()));
-            else if (player.browser)
-                player.view->Navigate(L"about:blank");
+            if (player.browser)
+                player.loadBlocker([&player]() {
+                    // The first page opens once the blocker is in (or known absent).
+                    player.view->Navigate(player.pendingUrl.isEmpty()
+                                              ? L"about:blank"
+                                              : reinterpret_cast<LPCWSTR>(player.pendingUrl.utf16()));
+                });
             else
                 player.view->Navigate(reinterpret_cast<LPCWSTR>(player.page.toString().utf16()));
             emitLine({{QStringLiteral("ev"), QStringLiteral("started")}});

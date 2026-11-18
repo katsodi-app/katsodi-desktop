@@ -48,6 +48,9 @@ else { Write-Warning "LiveKit SDK not found: building without voice." }
 # Optional WebView2 SDK for the provider player (python native-desktop/tools/install-webview2.py <toolchain>).
 $webview2 = Join-Path $toolchain "webview2/1.0.4314.35"
 if (Test-Path (Join-Path $webview2 "build/native/include/WebView2.h")) { $env:KATSODI_WEBVIEW2_DIR = $webview2 }
+# uBlock Origin Lite for the shared browser (node native-desktop/tools/install-ubolite.mjs).
+$ubolite = Join-Path $toolchain "ubolite/2026.1116.1650"
+if (Test-Path (Join-Path $ubolite "manifest.json")) { $env:KATSODI_UBOLITE_DIR = $ubolite }
 else { Write-Warning "WebView2 SDK not found: building without the provider player." }
 
 Push-Location $source
