@@ -245,6 +245,10 @@ void DiscordPresence::readFrames()
         } else if (opcode == 2) { // closed by Discord (e.g. an unknown application id)
             m_socket.disconnectFromServer();
             return;
+        } else if (opcode == 1 && body.value(QStringLiteral("evt")).toString() == QLatin1StringView("ERROR")) {
+            // A refused activity (bad field); the message is Discord's own.
+            qWarning("Discord activity refused: %s",
+                     qPrintable(body.value(QStringLiteral("data")).toObject().value(QStringLiteral("message")).toString().left(200)));
         } else if (opcode == 1 && body.value(QStringLiteral("evt")).toString() == QLatin1StringView("READY")) {
             m_ready = true;
             m_lastSent.clear();

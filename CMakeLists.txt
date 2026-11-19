@@ -87,11 +87,16 @@ if(LiveKit_FOUND)
   target_link_libraries(katsodi_core PUBLIC LiveKit::livekit)
   target_compile_definitions(katsodi_core PUBLIC KATSODI_WITH_LIVEKIT=1)
 endif()
-# The Discord application whose Rich Presence the app sets (developer
-# portal id, digits only); empty turns the activity off in this build.
-# The environment variable of the same name is read at configure time and,
-# for development, again when the app starts.
-set(KATSODI_DISCORD_CLIENT_ID "$ENV{KATSODI_DISCORD_CLIENT_ID}" CACHE STRING "Discord application id for the activity")
+# The Discord application whose Rich Presence the app sets: Katsodi's own
+# (an application id is public: every client sends it). The environment
+# variable of the same name replaces it at configure time and, for
+# development, again when the app starts; a value that is not digits
+# turns the activity off in that build.
+set(KATSODI_DISCORD_DEFAULT_ID "1573116517133058139")
+if(DEFINED ENV{KATSODI_DISCORD_CLIENT_ID})
+  set(KATSODI_DISCORD_DEFAULT_ID "$ENV{KATSODI_DISCORD_CLIENT_ID}")
+endif()
+set(KATSODI_DISCORD_CLIENT_ID "${KATSODI_DISCORD_DEFAULT_ID}" CACHE STRING "Discord application id for the activity" FORCE)
 if(KATSODI_DISCORD_CLIENT_ID MATCHES "^[0-9]+$")
   target_compile_definitions(katsodi_core PRIVATE KATSODI_DISCORD_CLIENT_ID="${KATSODI_DISCORD_CLIENT_ID}")
 endif()
