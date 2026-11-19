@@ -152,15 +152,48 @@ ColumnLayout {
                 maximumLength: 2048
                 text: "https://www.google.com/"
                 // An empty field opens Google; words search it.
-                onAccepted: { disclaimer.url = text.trim() || "https://www.google.com/"; disclaimer.open() }
+                onAccepted: panel.openBrowser(text)
             }
             KButton {
                 kind: "primary"
                 iconName: "globe"
                 text: I18n.s.browserOpenButton
                 enabled: !Demo.busy
-                onClicked: { disclaimer.url = browserField.text.trim() || "https://www.google.com/"; disclaimer.open() }
+                onClicked: panel.openBrowser(browserField.text)
             }
+        }
+        // Picture of the shared browser: lower costs the host less.
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            visible: Room.canControl && Browser.available
+            spacing: 10
+            Text { text: I18n.s.browserQualityLabel; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
+            Segmented {
+                model: [{ value: "720", label: "720p" }, { value: "1080", label: "1080p" }]
+                current: String(Prefs.browserQuality)
+                onSelected: (value) => Prefs.browserQuality = Number(value)
+                Accessible.name: I18n.s.browserQualityLabel
+            }
+            Item { implicitWidth: 6 }
+            Text { text: I18n.s.browserFpsLabel; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
+            Segmented {
+                model: [{ value: "15", label: "15" }, { value: "30", label: "30" }]
+                current: String(Prefs.browserFramesPerSecond)
+                onSelected: (value) => Prefs.browserFramesPerSecond = Number(value)
+                Accessible.name: I18n.s.browserFpsLabel
+            }
+        }
+        Text {
+            Layout.fillWidth: true
+            Layout.maximumWidth: 560
+            Layout.alignment: Qt.AlignHCenter
+            horizontalAlignment: Text.AlignHCenter
+            visible: Room.canControl && Browser.available && Prefs.browserQuality === 1080
+            wrapMode: Text.WordWrap
+            text: I18n.s.browserQualityNote
+            color: K.muted
+            font.family: Theme.fontFamily
+            font.pixelSize: 12
         }
         Text {
             Layout.alignment: Qt.AlignHCenter
@@ -669,6 +702,17 @@ ColumnLayout {
         if (name === "disclaimer") { disclaimer.url = "https://example.com/"; disclaimer.open() }
         else if (name === "access") access.open()
         else if (name === "picker") picker.open()
+    }
+
+    // The warning first, unless the host turned it off.
+    function openBrowser(text) {
+        const url = text.trim() || "https://www.google.com/"
+        if (Prefs.skipBrowserNotice) {
+            if (Demo.startBrowser(url)) demoField.clear()
+        } else {
+            disclaimer.url = url
+            disclaimer.open()
+        }
     }
 
     SharePicker { id: picker }

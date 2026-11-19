@@ -77,6 +77,49 @@ bool Preferences::lowResources() const
 
 bool Preferences::reduceMotion() const { return lowResources() || systemAnimationsOff(); }
 
+bool Preferences::discordActivity() const { return m_settings.value(QStringLiteral("discordActivity"), true).toBool(); }
+bool Preferences::skipBrowserNotice() const { return m_settings.value(QStringLiteral("skipBrowserNotice"), false).toBool(); }
+int Preferences::browserQuality() const
+{
+    return m_settings.value(QStringLiteral("browserQuality")).toInt() == 1080 ? 1080 : 720;
+}
+int Preferences::browserFramesPerSecond() const
+{
+    const int stored = m_settings.value(QStringLiteral("browserFps")).toInt();
+    return stored == 15 || stored == 30 ? stored : (lowResources() ? 15 : 30);
+}
+
+void Preferences::setDiscordActivity(bool on)
+{
+    if (on != discordActivity()) {
+        m_settings.setValue(QStringLiteral("discordActivity"), on);
+        emit sharingChanged();
+    }
+}
+void Preferences::setSkipBrowserNotice(bool on)
+{
+    if (on != skipBrowserNotice()) {
+        m_settings.setValue(QStringLiteral("skipBrowserNotice"), on);
+        emit sharingChanged();
+    }
+}
+void Preferences::setBrowserQuality(int lines)
+{
+    lines = lines >= 1080 ? 1080 : 720;
+    if (lines != browserQuality()) {
+        m_settings.setValue(QStringLiteral("browserQuality"), lines);
+        emit sharingChanged();
+    }
+}
+void Preferences::setBrowserFramesPerSecond(int fps)
+{
+    fps = fps >= 30 ? 30 : 15;
+    if (fps != browserFramesPerSecond()) {
+        m_settings.setValue(QStringLiteral("browserFps"), fps);
+        emit sharingChanged();
+    }
+}
+
 void Preferences::setTheme(const QString &theme)
 {
     if (!isTheme(theme) || theme == m_theme)

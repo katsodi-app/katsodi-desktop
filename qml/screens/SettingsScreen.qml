@@ -117,6 +117,38 @@ Scroller {
         }
 
         Card {
+            title: I18n.s.discordTitle
+            hint: I18n.s.discordHint
+            KSwitch {
+                text: I18n.s.discordToggle
+                checked: Prefs.discordActivity
+                enabled: Discord.configured
+                onToggled: Prefs.discordActivity = checked
+            }
+            Text {
+                Layout.fillWidth: true
+                // What it actually does right now.
+                text: !Discord.configured ? I18n.s.discordNotConfigured
+                      : !Prefs.discordActivity ? I18n.s.discordOff
+                      : Discord.connected ? I18n.s.discordConnected : I18n.s.discordWaiting
+                color: Discord.configured && Discord.connected && Prefs.discordActivity ? Theme.c.success : K.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+            }
+        }
+
+        Card {
+            title: I18n.s.browserStart
+            hint: I18n.s.settingsBrowserHint
+            KSwitch {
+                text: I18n.s.settingsBrowserNotice
+                checked: !Prefs.skipBrowserNotice
+                onToggled: Prefs.skipBrowserNotice = !checked
+            }
+        }
+
+        Card {
             title: I18n.s.account
             hint: Account.signedIn ? I18n.format("accountSignedIn", "name", Account.displayName) : I18n.s.accountSignedOut
             Text {

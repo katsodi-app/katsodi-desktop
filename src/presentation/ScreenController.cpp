@@ -167,17 +167,17 @@ int ScreenController::effectiveFramesPerSecond() const
     // The shared browser is for watching together: 30 frames a second,
     // 15 in the low-resource mode.
     if (m_browserSession)
-        return m_preferences->lowResources() ? 15 : 30;
+        return m_preferences->browserFramesPerSecond();
     return m_framesPerSecond;
 }
 
 int ScreenController::effectiveQuality() const
 {
-    // The shared browser renders and sends 720p: at 1080p the page, its
-    // screencast and the encoder took about half of a laptop (measured 55%
-    // of 8 cores against 35% at 720p) for a picture viewers barely tell apart.
+    // The shared browser renders and sends 720p unless the host picks
+    // 1080p: at 1080p the page, its screencast and the encoder took about
+    // half of a laptop (measured 55% of 8 cores against 35% at 720p).
     if (m_browserSession)
-        return 720;
+        return m_preferences->browserQuality();
     return m_quality;
 }
 

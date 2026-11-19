@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// Shown every time before a shared browser opens: what it means that it
+// Shown before a shared browser opens (until the host turns it off): what it means that it
 // runs on this computer, who should get access, and the consequences. The
 // start button stays off until the host ticks that they understand.
 Popup {
@@ -19,7 +19,7 @@ Popup {
     y: Math.round(Math.max(24, (parent.height - height) / 2))
     width: Math.min(640, parent.width - 48)
     closePolicy: Popup.CloseOnEscape
-    onOpened: agree.checked = false
+    onOpened: { agree.checked = false; quiet.checked = false }
 
     Overlay.modal: Rectangle { color: Qt.alpha(Theme.c.background, 0.84) }
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: K.base } }
@@ -89,6 +89,13 @@ Popup {
             Layout.fillWidth: true
             text: I18n.s.browserDisclaimerAgree
         }
+        KCheckBox {
+            id: quiet
+            Layout.leftMargin: 18
+            Layout.rightMargin: 24
+            Layout.fillWidth: true
+            text: I18n.s.browserDisclaimerSkip
+        }
 
         RowLayout {
             Layout.fillWidth: true
@@ -107,6 +114,8 @@ Popup {
                 text: I18n.s.browserDisclaimerStart
                 enabled: agree.checked
                 onClicked: {
+                    if (quiet.checked)
+                        Prefs.skipBrowserNotice = true
                     dialog.confirmed(dialog.url)
                     dialog.close()
                 }

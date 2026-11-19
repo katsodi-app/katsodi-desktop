@@ -17,6 +17,7 @@
 #include "presentation/PeopleController.h"
 #include "presentation/MusicController.h"
 #include "presentation/MusicPlayerController.h"
+#include "presentation/DiscordPresence.h"
 #include "presentation/ScreenController.h"
 #include "app/PosterImageProvider.h"
 #include "presentation/SearchModel.h"
@@ -172,6 +173,8 @@ int main(int argc, char *argv[])
     MusicPlayerController musicPlayer(&preferences, apiOrigin(),
                                       QFileInfo::exists(playerHelper) ? playerHelper : QString());
 
+    DiscordPresence discord(&preferences, &room, &musicPlayer, &strings, &fandoms);
+
     QGuiApplication::setFont(QFont(theme.fontFamily(), 10));
 
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Theme", &theme);
@@ -191,6 +194,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "People", &people);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Music", &music);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Tune", &musicPlayer);
+    qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Discord", &discord);
     qmlRegisterUncreatableType<ChatModel>("Katsodi.App", 1, 0, "ChatModel", QStringLiteral("owned by Room"));
 
     QQmlApplicationEngine engine;

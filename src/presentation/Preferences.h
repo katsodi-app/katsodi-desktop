@@ -16,6 +16,13 @@ class Preferences : public QObject {
     Q_PROPERTY(QString resourceMode READ resourceMode WRITE setResourceMode NOTIFY resourceModeChanged)
     Q_PROPERTY(bool lowResources READ lowResources NOTIFY resourceModeChanged)
     Q_PROPERTY(bool reduceMotion READ reduceMotion NOTIFY resourceModeChanged)
+    // Discord activity (what is watched or listened to) while Discord runs.
+    Q_PROPERTY(bool discordActivity READ discordActivity WRITE setDiscordActivity NOTIFY sharingChanged)
+    // The warning before a shared browser opens can be turned off.
+    Q_PROPERTY(bool skipBrowserNotice READ skipBrowserNotice WRITE setSkipBrowserNotice NOTIFY sharingChanged)
+    // Shared browser picture: 720 or 1080 lines, 15 or 30 frames a second.
+    Q_PROPERTY(int browserQuality READ browserQuality WRITE setBrowserQuality NOTIFY sharingChanged)
+    Q_PROPERTY(int browserFramesPerSecond READ browserFramesPerSecond WRITE setBrowserFramesPerSecond NOTIFY sharingChanged)
 public:
     explicit Preferences(const QString &application, QObject *parent = nullptr);
 
@@ -30,6 +37,15 @@ public:
     void setLocale(const QString &locale);
     void setResourceMode(const QString &mode);
 
+    bool discordActivity() const;
+    bool skipBrowserNotice() const;
+    int browserQuality() const;
+    int browserFramesPerSecond() const;
+    void setDiscordActivity(bool on);
+    void setSkipBrowserNotice(bool on);
+    void setBrowserQuality(int lines);
+    void setBrowserFramesPerSecond(int fps);
+
     QRect windowGeometry() const;
     bool windowMaximized() const;
     void saveWindow(const QRect &normal, bool maximized);
@@ -42,6 +58,7 @@ signals:
     void themeChanged();
     void localeChanged();
     void resourceModeChanged();
+    void sharingChanged();
 
 private:
     QSettings m_settings;

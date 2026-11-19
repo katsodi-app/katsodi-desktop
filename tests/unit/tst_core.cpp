@@ -17,6 +17,7 @@
 #include "presentation/PlayerController.h"
 #include "presentation/ScreenController.h"
 #include "presentation/BrowserController.h"
+#include "presentation/DiscordPresence.h"
 #include "presentation/PeopleController.h"
 #include "presentation/MusicController.h"
 #include "presentation/MusicPlayerController.h"
@@ -458,6 +459,51 @@ private slots:
                  QStringLiteral("https://www.google.com/search?q=dune%202%20online"));
         QCOMPARE(BrowserController::resolve(QStringLiteral(" example.com/a ")), QStringLiteral("example.com/a"));
         QCOMPARE(BrowserController::resolve(QStringLiteral("https://intranet")), QStringLiteral("https://intranet"));
+    }
+
+    void discordActivity()
+    {
+        using S = DiscordPresence::Snapshot;
+        const qint64 now = 1'800'000'000'000;
+        // Nothing to show clears the activity.
+        QVERIFY(DiscordPresence::activity(S{}, "Private room", "Katsodi", now, 0).isEmpty());
+        // A public room: its name and what it plays, watching since joining.
+        S room;
+        room.kind = "room";
+        room.title = "Friday anime";
+        room.subtitle = "Bleach";
+        QJsonObject a = DiscordPresence::activity(room, "Private room", "Katsodi", now, now - 60'000);
+        QCOMPARE(a.value("type").toInt(), 3);
+        QCOMPARE(a.value("details").toString(), QStringLiteral("Friday anime"));
+        QCOMPARE(a.value("state").toString(), QStringLiteral("Bleach"));
+        QCOMPARE(a.value("timestamps").toObject().value("start").toInteger(), now - 60'000);
+        // A private room says only that: no name, no fandom.
+        room.privateRoom = true;
+        a = DiscordPresence::activity(room, "Private room", "Katsodi", now, 0);
+        QCOMPARE(a.value("details").toString(), QStringLiteral("Private room"));
+        QVERIFY(!a.contains("state"));
+        QVERIFY(!QJsonDocument(a).toJson().contains("Friday"));
+        // Music: listening, the cover when it is https, start and end.
+        S track;
+        track.kind = "music";
+        track.title = "don't leave me";
+        track.subtitle = "seen twice, nixony";
+        track.cover = "https://i.scdn.co/image/abc";
+        track.playing = true;
+        track.position = 20.4;
+        track.duration = 121;
+        a = DiscordPresence::activity(track, "Private room", "Katsodi", now, 0);
+        QCOMPARE(a.value("type").toInt(), 2);
+        QCOMPARE(a.value("assets").toObject().value("large_image").toString(), track.cover);
+        const QJsonObject times = a.value("timestamps").toObject();
+        QCOMPARE(times.value("end").toInteger() - times.value("start").toInteger(), 121'000);
+        track.cover = "http://insecure/x.jpg";
+        a = DiscordPresence::activity(track, "Private room", "Katsodi", now, 0);
+        QCOMPARE(a.value("assets").toObject().value("large_image").toString(), QStringLiteral("katsodi"));
+        // IPC frame: opcode and length, little-endian, then the JSON.
+        const QByteArray f = DiscordPresence::frame(1, {{"a", 1}});
+        QCOMPARE(f.left(8), QByteArray("\x01\x00\x00\x00\x07\x00\x00\x00", 8));
+        QCOMPARE(f.mid(8), QByteArray("{\"a\":1}"));
     }
 
     void sharedBrowserControlComesOnlyFromThePresenter()

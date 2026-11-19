@@ -217,6 +217,30 @@ Item {
                         Accessible.name: I18n.s.stageSwitch
                     }
 
+                    // What this part of the room is for.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: !screen.stageFull && Room.joined && !Room.closed
+                        spacing: 10
+                        Icon {
+                            Layout.alignment: Qt.AlignTop
+                            Layout.topMargin: 1
+                            size: 16
+                            name: screen.stageMode === "browser" ? "globe" : screen.stageMode === "demo" ? "monitor" : (Room.format === "music" ? "music" : "video")
+                            color: Theme.c.accent
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: screen.stageMode === "browser" ? I18n.s.stageAboutBrowser
+                                  : screen.stageMode === "demo" ? I18n.s.stageAboutScreen : I18n.s.stageAboutPlayer
+                            color: K.muted
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                            lineHeight: 1.15
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
                     ColumnLayout {
                         id: playerPane
                         Layout.fillWidth: true

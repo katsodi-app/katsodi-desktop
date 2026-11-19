@@ -74,6 +74,7 @@ qt_add_library(katsodi_core STATIC
   src/presentation/PeopleController.h src/presentation/PeopleController.cpp
   src/presentation/MusicController.h src/presentation/MusicController.cpp
   src/presentation/MusicPlayerController.h src/presentation/MusicPlayerController.cpp
+  src/presentation/DiscordPresence.h src/presentation/DiscordPresence.cpp
   src/platform/ShareSources.h src/platform/ShareSources.cpp
   src/platform/ProcessAudio.h src/platform/ProcessAudio.cpp
   src/media/ShareAudioPlayer.h src/media/ShareAudioPlayer.cpp
@@ -85,6 +86,14 @@ if(LiveKit_FOUND)
     src/media/livekit/LiveKitScreenEngine.h src/media/livekit/LiveKitScreenEngine.cpp)
   target_link_libraries(katsodi_core PUBLIC LiveKit::livekit)
   target_compile_definitions(katsodi_core PUBLIC KATSODI_WITH_LIVEKIT=1)
+endif()
+# The Discord application whose Rich Presence the app sets (developer
+# portal id, digits only); empty turns the activity off in this build.
+# The environment variable of the same name is read at configure time and,
+# for development, again when the app starts.
+set(KATSODI_DISCORD_CLIENT_ID "$ENV{KATSODI_DISCORD_CLIENT_ID}" CACHE STRING "Discord application id for the activity")
+if(KATSODI_DISCORD_CLIENT_ID MATCHES "^[0-9]+$")
+  target_compile_definitions(katsodi_core PRIVATE KATSODI_DISCORD_CLIENT_ID="${KATSODI_DISCORD_CLIENT_ID}")
 endif()
 target_include_directories(katsodi_core PUBLIC src ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(katsodi_core PUBLIC Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Sql Qt6::Multimedia)
