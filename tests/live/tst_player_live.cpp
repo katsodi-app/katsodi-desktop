@@ -264,6 +264,11 @@ private slots:
         browser.setProgram(QCoreApplication::applicationDirPath() + "/katsodi-player.exe");
         browser.setArguments({"--mode", "browser", "--origin", qEnvironmentVariable("KATSODI_API_ORIGIN", "http://127.0.0.1:8787"),
                               "--parent", QString::number(quintptr(m_window.winId()))});
+        if (const QString port = qEnvironmentVariable("KATSODI_PROBE_DEVTOOLS"); !port.isEmpty()) {
+            QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+            environment.insert("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--remote-debugging-port=" + port);
+            browser.setProcessEnvironment(environment);
+        }
         browser.start();
         QVERIFY(browser.waitForStarted(5000));
         command({{"op", "geometry"}, {"x", 0}, {"y", 0}, {"w", 960}, {"h", 540}});
@@ -383,6 +388,16 @@ private slots:
         command({{"op", "navigate"}, {"url", "https://example.com/?offscreen"}});
         QVERIFY2(wait([&] { return frames > framesBefore + 1; }, 15000), "no frames while off screen");
         qInfo("frames while off screen: %d", frames - framesBefore);
+
+        // Manual check: KATSODI_PROBE_URL keeps that page open for
+        // KATSODI_PROBE_SECONDS (default 60), e.g. to inspect it through
+        // DevTools on the port in KATSODI_PROBE_DEVTOOLS.
+        if (const QString probe = qEnvironmentVariable("KATSODI_PROBE_URL"); !probe.isEmpty()) {
+            command({{"op", "visible"}, {"value", true}});
+            command({{"op", "navigate"}, {"url", probe}});
+            wait([] { return false; }, 1000 * qEnvironmentVariableIntValue("KATSODI_PROBE_SECONDS")
+                                          + (qEnvironmentVariableIsSet("KATSODI_PROBE_SECONDS") ? 0 : 60000));
+        }
 
         timer.restart();
         browser.closeWriteChannel();
