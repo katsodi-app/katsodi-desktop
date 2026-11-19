@@ -4,9 +4,9 @@ import QtQuick.Shapes
 import Katsodi.App
 import Katsodi.Ui
 
-// Room card in Liner's shelf style: a square art tile (the room's motif
-// in its palette, the fandom poster and the format), title and subtitle
-// below. Lifts on hover; the bookmark appears on hover for shared rooms.
+// Room card in Liner's shelf style: a square cover (the fandom artwork
+// as on the website, or the room's motif lights; the white Katsodi mark;
+// the name, large), title and subtitle below. Lifts on hover; the bookmark appears on hover for shared rooms.
 AbstractButton {
     id: card
     property string roomId
@@ -87,45 +87,69 @@ AbstractButton {
                     PathRectangle { x: 0; y: 0; width: artTile.width; height: artTile.height; radius: K.rCard }
                 }
             }
-            Rectangle {
-                x: 12; y: 12
-                width: 34; height: 34; radius: 17
-                color: Qt.alpha(Theme.c.background, 0.55)
-                Icon { anchors.centerIn: parent; size: 17; name: card.format === "music" ? "music" : "video"; color: Theme.c.foreground }
+            // As on the website: the fandom's artwork fills the cover; the
+            // room's motif lights stay for rooms without a fandom. The white
+            // Katsodi mark sits top left and the name, large, bottom left.
+            Poster {
+                visible: card.fandomArt !== ""
+                anchors.fill: parent
+                radius: K.rCard
+                art: card.fandomArt
+                initials: ""
             }
             Rectangle {
-                visible: (card.draft || card.visibility === "private") && !card.hovered
+                anchors.fill: parent
+                radius: K.rCard
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.rgba(0, 0, 0, card.fandomArt !== "" ? 0.35 : 0.12) }
+                    GradientStop { position: 0.4; color: Qt.rgba(0, 0, 0, 0.04) }
+                    GradientStop { position: 1; color: Qt.rgba(0, 0, 0, card.fandomArt !== "" ? 0.78 : 0.45) }
+                }
+            }
+            Logo {
+                x: 12; y: 12
+                size: 30
+                glyph: true
+                opacity: 0.95
+            }
+            Row {
+                visible: !card.hovered
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: 12
-                width: 34; height: 34; radius: 17
-                color: Qt.alpha(Theme.c.background, 0.55)
-                Icon { anchors.centerIn: parent; size: 16; name: card.draft ? "library" : "lock"; color: Theme.c.foreground }
-            }
-            Poster {
-                visible: card.fandomArt !== ""
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.margins: 12
-                width: card.tile * 0.34
-                height: width * 1.42
-                radius: 10
-                framed: true
-                rotation: K.still ? 0 : (card.hovered ? 0 : 4)
-                Behavior on rotation { NumberAnimation { duration: K.base; easing.type: K.easing } }
-                art: card.fandomArt
-                initials: Fandoms.nameOf(card.fandomId).charAt(0)
+                spacing: 6
+                Repeater {
+                    model: [card.format === "music" ? "music" : "video"].concat(card.draft ? ["library"] : card.visibility === "private" ? ["lock"] : [])
+                    delegate: Rectangle {
+                        required property string modelData
+                        width: 30; height: 30; radius: 15
+                        color: Qt.rgba(0, 0, 0, 0.42)
+                        Icon { anchors.centerIn: parent; size: 15; name: parent.modelData; color: "#ffffff" }
+                    }
+                }
             }
             Text {
                 anchors.left: parent.left
+                anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.margins: 14
-                text: card.name.length ? card.name.charAt(0).toUpperCase() : "K"
-                color: Theme.c.foreground
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                anchors.bottomMargin: 10
+                height: card.tile * 0.42
+                verticalAlignment: Text.AlignBottom
+                text: (card.name || "Katsodi").toUpperCase()
+                color: "#ffffff"
                 font.family: Theme.displayFamily
-                font.pixelSize: card.tile * 0.34
+                font.pixelSize: card.tile * 0.19
+                minimumPixelSize: 14
+                fontSizeMode: Text.Fit
                 font.weight: Font.Bold
-                opacity: 0.92
+                lineHeight: 0.9
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                style: Text.Raised
+                styleColor: Qt.rgba(0, 0, 0, 0.25)
             }
             IconButton {
                 visible: card.hovered || activeFocus

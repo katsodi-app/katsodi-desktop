@@ -7,7 +7,7 @@ import Katsodi.Ui
 // The app's music player bar (design spec: docs/Features/Native Music
 // Player.md): the playing track on the left, plain previous / next around a
 // white play disc in the middle, and shuffle, repeat, volume and the full
-// player grouped on the right. A thin progress line runs along the top.
+// player grouped on the right. Progress fills the bar from the left.
 Glass {
     id: bar
     property bool shown: Tune.index >= 0
@@ -22,18 +22,56 @@ Glass {
 
     function clock(s) { return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") }
 
-    Scrub {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.leftMargin: 20
-        anchors.rightMargin: 20
-        anchors.topMargin: -4
-        implicitHeight: 12
-        fill: K.text
+    // Progress fills the bar itself from the left, a lighter layer with a
+    // clean edge; pressing or dragging anywhere on the bar outside the
+    // buttons seeks, and hovering shows where and when.
+    readonly property real progress: Tune.duration > 0 ? Math.min(1, Tune.position / Tune.duration) : 0
+    Item {
+        id: fillClip
+        x: 0
+        width: Math.round(bar.width * (seek.pressed ? seek.mouseX / bar.width : bar.progress))
+        height: bar.height
+        clip: true
+        Behavior on width { enabled: !seek.pressed; NumberAnimation { duration: 240 } }
+        Rectangle {
+            width: bar.width
+            height: bar.height
+            radius: bar.radius
+            color: Qt.alpha(K.text, 0.09)
+        }
+        Rectangle {
+            anchors.right: parent.right
+            width: 2
+            height: parent.height
+            visible: parent.width > bar.radius && parent.width < bar.width - bar.radius
+            color: Qt.alpha(K.text, 0.35)
+        }
+    }
+    MouseArea {
+        id: seek
+        anchors.fill: parent
         enabled: Tune.canSeek
-        value: Tune.duration > 0 ? Tune.position / Tune.duration : 0
-        onMoved: (v) => Tune.seek(v * Tune.duration)
+        hoverEnabled: true
+        preventStealing: true
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onReleased: (mouse) => Tune.seek(Math.max(0, Math.min(1, mouse.x / width)) * Tune.duration)
+    }
+    Rectangle {
+        visible: seek.containsMouse && !seek.pressed && Tune.duration > 0
+        x: seek.mouseX
+        width: 1
+        height: bar.height
+        color: Qt.alpha(K.text, 0.25)
+    }
+    Text {
+        visible: (seek.containsMouse || seek.pressed) && Tune.duration > 0
+        x: Math.max(8, Math.min(bar.width - width - 8, seek.mouseX - width / 2))
+        y: 4
+        text: bar.clock(Math.max(0, Math.min(1, seek.mouseX / bar.width)) * Tune.duration)
+        color: K.text
+        font.family: Theme.fontFamily
+        font.pixelSize: 11
+        font.weight: Font.Medium
     }
 
     // Track: cover, title, artists. Clicking opens the full player.
@@ -83,7 +121,8 @@ Glass {
                 elide: Text.ElideRight
             }
         }
-        TapHandler { onTapped: bar.expandRequested() }
+        // Takes the press, so the seek area under the bar does not.
+        TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: bar.expandRequested() }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
     }
 
