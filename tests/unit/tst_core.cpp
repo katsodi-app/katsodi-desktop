@@ -464,42 +464,71 @@ private slots:
     void discordActivity()
     {
         using S = DiscordPresence::Snapshot;
+        const DiscordPresence::Texts texts{"Private room", "Katsodi", "Open Katsodi", "https://katsodi.watch/",
+                                           "https://katsodi.watch/icons/icon-512.png",
+                                           "https://katsodi.watch/images/discord/room-cover.png"};
         const qint64 now = 1'800'000'000'000;
         // Nothing to show clears the activity.
-        QVERIFY(DiscordPresence::activity(S{}, "Private room", "Katsodi", now, 0).isEmpty());
-        // A public room: its name and what it plays, watching since joining.
+        QVERIFY(DiscordPresence::activity(S{}, texts, now, 0).isEmpty());
+        // A public room: its name, fandom and art, the person's avatar, and
+        // two buttons (the room, Katsodi); watching since joining.
         S room;
         room.kind = "room";
         room.title = "Friday anime";
         room.subtitle = "Bleach";
-        QJsonObject a = DiscordPresence::activity(room, "Private room", "Katsodi", now, now - 60'000);
+        room.cover = "https://katsodi.watch/images/fandoms/anime-2.webp";
+        room.link = "https://katsodi.watch/room/3fd4e42d-46f8-4697-9908-b5bca40764ba";
+        room.linkLabel = "Open the room";
+        room.avatar = "https://cdn.discordapp.com/avatars/1/abc.png?size=128";
+        room.avatarText = "veracept";
+        QJsonObject a = DiscordPresence::activity(room, texts, now, now - 60'000);
         QCOMPARE(a.value("type").toInt(), 3);
         QCOMPARE(a.value("details").toString(), QStringLiteral("Friday anime"));
         QCOMPARE(a.value("state").toString(), QStringLiteral("Bleach"));
         QCOMPARE(a.value("timestamps").toObject().value("start").toInteger(), now - 60'000);
-        // A private room says only that: no name, no fandom.
+        QJsonObject assets = a.value("assets").toObject();
+        QCOMPARE(assets.value("large_image").toString(), room.cover);
+        QCOMPARE(assets.value("small_image").toString(), room.avatar);
+        QCOMPARE(assets.value("small_text").toString(), QStringLiteral("veracept"));
+        QJsonArray buttons = a.value("buttons").toArray();
+        QCOMPARE(buttons.size(), 2);
+        QCOMPARE(buttons.at(0).toObject().value("url").toString(), room.link);
+        QCOMPARE(buttons.at(1).toObject().value("label").toString(), QStringLiteral("Open Katsodi"));
+        // Without a fandom: the Katsodi room cover.
+        room.cover.clear();
+        a = DiscordPresence::activity(room, texts, now, 0);
+        QCOMPARE(a.value("assets").toObject().value("large_image").toString(), texts.roomCover);
+        // A private room says only that: no name, fandom, art or room link.
+        room.cover = "https://katsodi.watch/images/fandoms/anime-2.webp";
         room.privateRoom = true;
-        a = DiscordPresence::activity(room, "Private room", "Katsodi", now, 0);
+        a = DiscordPresence::activity(room, texts, now, 0);
         QCOMPARE(a.value("details").toString(), QStringLiteral("Private room"));
         QVERIFY(!a.contains("state"));
-        QVERIFY(!QJsonDocument(a).toJson().contains("Friday"));
-        // Music: listening, the cover when it is https, start and end.
+        const QByteArray json = QJsonDocument(a).toJson();
+        QVERIFY(!json.contains("Friday") && !json.contains("anime-2") && !json.contains("/room/"));
+        QCOMPARE(a.value("assets").toObject().value("large_image").toString(), texts.roomCover);
+        QCOMPARE(a.value("buttons").toArray().size(), 1);
+        // Music: listening, the cover when it is https, start and end, the
+        // track's page as the first button.
         S track;
         track.kind = "music";
         track.title = "don't leave me";
         track.subtitle = "seen twice, nixony";
         track.cover = "https://i.scdn.co/image/abc";
+        track.link = "https://open.spotify.com/track/abc";
+        track.linkLabel = "Listen on Spotify";
         track.playing = true;
         track.position = 20.4;
         track.duration = 121;
-        a = DiscordPresence::activity(track, "Private room", "Katsodi", now, 0);
+        a = DiscordPresence::activity(track, texts, now, 0);
         QCOMPARE(a.value("type").toInt(), 2);
         QCOMPARE(a.value("assets").toObject().value("large_image").toString(), track.cover);
         const QJsonObject times = a.value("timestamps").toObject();
         QCOMPARE(times.value("end").toInteger() - times.value("start").toInteger(), 121'000);
+        QCOMPARE(a.value("buttons").toArray().at(0).toObject().value("label").toString(), QStringLiteral("Listen on Spotify"));
         track.cover = "http://insecure/x.jpg";
-        a = DiscordPresence::activity(track, "Private room", "Katsodi", now, 0);
-        QCOMPARE(a.value("assets").toObject().value("large_image").toString(), QStringLiteral("katsodi"));
+        a = DiscordPresence::activity(track, texts, now, 0);
+        QCOMPARE(a.value("assets").toObject().value("large_image").toString(), texts.logo);
         // IPC frame: opcode and length, little-endian, then the JSON.
         const QByteArray f = DiscordPresence::frame(1, {{"a", 1}});
         QCOMPARE(f.left(8), QByteArray("\x01\x00\x00\x00\x07\x00\x00\x00", 8));

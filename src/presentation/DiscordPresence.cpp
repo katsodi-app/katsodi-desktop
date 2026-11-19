@@ -7,6 +7,7 @@
 #include "presentation/Strings.h"
 
 #include <QCoreApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QUrl>
@@ -48,8 +49,9 @@ bool validClientId(const QString &id)
 } // namespace
 
 DiscordPresence::DiscordPresence(Preferences *preferences, RoomController *room, MusicPlayerController *music,
-                                 Strings *strings, FandomModel *fandoms, QObject *parent)
-    : QObject(parent), m_preferences(preferences), m_room(room), m_music(music), m_strings(strings), m_fandoms(fandoms)
+                                 Strings *strings, FandomModel *fandoms, const QUrl &site, QObject *parent)
+    : QObject(parent), m_preferences(preferences), m_room(room), m_music(music), m_strings(strings), m_fandoms(fandoms),
+      m_site(site)
 {
     const QString id = qEnvironmentVariable("KATSODI_DISCORD_CLIENT_ID", QStringLiteral(KATSODI_DISCORD_CLIENT_ID));
     if (validClientId(id))
@@ -117,22 +119,27 @@ QByteArray DiscordPresence::frame(int opcode, const QJsonObject &body)
     return out + json;
 }
 
-QJsonObject DiscordPresence::activity(const Snapshot &s, const QString &privateText, const QString &largeText,
-                                      qint64 nowMs, qint64 roomSinceMs)
+QJsonObject DiscordPresence::activity(const Snapshot &s, const Texts &t, qint64 nowMs, qint64 roomSinceMs)
 {
     if (s.kind.isEmpty())
         return {};
-    QJsonObject assets{{QStringLiteral("large_image"), QString::fromLatin1(logoKey)},
-                       {QStringLiteral("large_text"), clip(largeText, 128)}};
+    const auto https = [](const QString &address) {
+        const QUrl url(address);
+        return url.isValid() && url.scheme() == QLatin1StringView("https") && address.size() <= 256;
+    };
+    QJsonObject assets{{QStringLiteral("large_image"), https(t.logo) ? t.logo : QString::fromLatin1(logoKey)},
+                       {QStringLiteral("large_text"), clip(t.appName, 128)}};
+    QJsonArray buttons;
     QJsonObject out;
     if (s.kind == QLatin1StringView("music")) {
         out.insert(QStringLiteral("type"), 2); // Listening
         out.insert(QStringLiteral("details"), clip(s.title, 128));
         if (!s.subtitle.isEmpty())
             out.insert(QStringLiteral("state"), clip(s.subtitle, 128));
-        const QUrl cover(s.cover);
-        if (cover.isValid() && cover.scheme() == QLatin1StringView("https") && s.cover.size() <= 256)
+        if (https(s.cover)) {
             assets.insert(QStringLiteral("large_image"), s.cover);
+            assets.insert(QStringLiteral("large_text"), clip(s.title, 128));
+        }
         if (s.playing && s.duration > 0) {
             const qint64 start = nowMs - qint64(s.position * 1000);
             // Whole seconds, so progress ticks do not count as changes.
@@ -142,20 +149,39 @@ QJsonObject DiscordPresence::activity(const Snapshot &s, const QString &privateT
         }
     } else {
         out.insert(QStringLiteral("type"), 3); // Watching
-        // A private room says only that.
-        out.insert(QStringLiteral("details"), clip(s.privateRoom ? privateText : s.title, 128));
+        // A private room says only that: no name, fandom, picture or link.
+        out.insert(QStringLiteral("details"), clip(s.privateRoom ? t.privateRoom : s.title, 128));
         if (!s.privateRoom && !s.subtitle.isEmpty())
             out.insert(QStringLiteral("state"), clip(s.subtitle, 128));
+        const QString cover = !s.privateRoom && https(s.cover) ? s.cover : t.roomCover;
+        if (https(cover)) {
+            assets.insert(QStringLiteral("large_image"), cover);
+            assets.insert(QStringLiteral("large_text"), clip(s.privateRoom ? t.privateRoom : s.title, 128));
+        }
         if (roomSinceMs > 0)
             out.insert(QStringLiteral("timestamps"), QJsonObject{{QStringLiteral("start"), roomSinceMs}});
     }
+    if (https(s.avatar)) {
+        assets.insert(QStringLiteral("small_image"), s.avatar);
+        if (!s.avatarText.isEmpty())
+            assets.insert(QStringLiteral("small_text"), clip(s.avatarText, 128));
+    }
+    // Buttons (at most two, 32 characters): the track or the room, then Katsodi.
+    if (!s.privateRoom && https(s.link) && !s.linkLabel.isEmpty())
+        buttons.append(QJsonObject{{QStringLiteral("label"), s.linkLabel.left(32)}, {QStringLiteral("url"), s.link}});
+    if (https(t.siteUrl) && !t.siteLabel.isEmpty())
+        buttons.append(QJsonObject{{QStringLiteral("label"), t.siteLabel.left(32)}, {QStringLiteral("url"), t.siteUrl}});
     out.insert(QStringLiteral("assets"), assets);
+    if (!buttons.isEmpty())
+        out.insert(QStringLiteral("buttons"), buttons);
     return out;
 }
 
 DiscordPresence::Snapshot DiscordPresence::snapshot() const
 {
     Snapshot s;
+    s.avatar = m_avatar;
+    s.avatarText = m_avatarName;
     // Music being played wins over the room around it.
     if (m_music->index() >= 0 && m_music->playing()) {
         const QVariantMap track = m_music->current();
@@ -163,21 +189,36 @@ DiscordPresence::Snapshot DiscordPresence::snapshot() const
         s.title = track.value(QStringLiteral("title")).toString();
         s.subtitle = track.value(QStringLiteral("artists")).toString();
         s.cover = track.value(QStringLiteral("cover")).toString();
+        s.link = track.value(QStringLiteral("url")).toString();
+        const QString kind = track.value(QStringLiteral("kind")).toString();
+        s.linkLabel = m_strings->format(QStringLiteral("discordListenOn"), QStringLiteral("service"),
+                                        kind == QLatin1StringView("spotify")      ? QStringLiteral("Spotify")
+                                        : kind == QLatin1StringView("soundcloud") ? QStringLiteral("SoundCloud")
+                                                                                   : QStringLiteral("YouTube"));
         s.playing = true;
         s.position = m_music->position();
         s.duration = m_music->duration();
         if (!s.title.isEmpty())
             return s;
         s = {};
+        s.avatar = m_avatar;
+        s.avatarText = m_avatarName;
     }
     if (m_room->joined() && !m_room->closed() && !m_room->name().isEmpty()) {
         s.kind = QStringLiteral("room");
         s.privateRoom = m_room->visibility() != QLatin1StringView("public");
         s.title = m_room->name();
-        if (!m_room->fandomId().isEmpty())
+        if (!m_room->fandomId().isEmpty()) {
             s.subtitle = m_fandoms->nameOf(m_room->fandomId());
+            // The fandom's art as the website serves it (images/fandoms/...).
+            const QString art = m_fandoms->artOf(m_room->fandomId());
+            if (!art.isEmpty())
+                s.cover = m_site.resolved(QUrl(QStringLiteral("/images/") + art)).toString();
+        }
         if (s.subtitle.isEmpty() && !m_room->source().isEmpty())
             s.subtitle = QUrl(m_room->source()).host().remove(QRegularExpression(QStringLiteral("^www\\.")));
+        s.link = m_site.resolved(QUrl(QStringLiteral("/room/") + m_room->roomId())).toString();
+        s.linkLabel = m_strings->text(QStringLiteral("discordOpenRoom"));
     }
     return s;
 }
@@ -202,9 +243,13 @@ void DiscordPresence::push()
         m_roomKey = key;
         m_roomSince = key.isEmpty() ? 0 : QDateTime::currentMSecsSinceEpoch();
     }
-    const QJsonObject value = activity(s, m_strings->text(QStringLiteral("discordPrivateRoom")),
-                                       m_strings->text(QStringLiteral("discordLargeText")),
-                                       QDateTime::currentMSecsSinceEpoch(), m_roomSince);
+    const Texts texts{m_strings->text(QStringLiteral("discordPrivateRoom")),
+                      m_strings->text(QStringLiteral("discordLargeText")),
+                      m_strings->text(QStringLiteral("discordSiteButton")),
+                      m_site.toString(QUrl::StripTrailingSlash) + QLatin1Char('/'),
+                      m_site.resolved(QUrl(QStringLiteral("/icons/icon-512.png"))).toString(),
+                      m_site.resolved(QUrl(QStringLiteral("/images/discord/room-cover.png"))).toString()};
+    const QJsonObject value = activity(s, texts, QDateTime::currentMSecsSinceEpoch(), m_roomSince);
     const QByteArray encoded = QJsonDocument(value).toJson(QJsonDocument::Compact);
     if (encoded == m_lastSent)
         return;
@@ -250,6 +295,16 @@ void DiscordPresence::readFrames()
             qWarning("Discord activity refused: %s",
                      qPrintable(body.value(QStringLiteral("data")).toObject().value(QStringLiteral("message")).toString().left(200)));
         } else if (opcode == 1 && body.value(QStringLiteral("evt")).toString() == QLatin1StringView("READY")) {
+            // The person's own Discord avatar and name: public on Discord's CDN.
+            const QJsonObject user = body.value(QStringLiteral("data")).toObject().value(QStringLiteral("user")).toObject();
+            static const QRegularExpression snowflake(QStringLiteral("^[0-9]{15,22}$")), hash(QStringLiteral("^(a_)?[0-9a-f]{32}$"));
+            const QString id = user.value(QStringLiteral("id")).toString(), avatar = user.value(QStringLiteral("avatar")).toString();
+            m_avatar = snowflake.match(id).hasMatch() && hash.match(avatar).hasMatch()
+                           ? QStringLiteral("https://cdn.discordapp.com/avatars/%1/%2.png?size=128").arg(id, avatar)
+                           : QString();
+            m_avatarName = user.value(QStringLiteral("global_name")).toString();
+            if (m_avatarName.isEmpty())
+                m_avatarName = user.value(QStringLiteral("username")).toString();
             m_ready = true;
             m_lastSent.clear();
             emit connectedChanged();

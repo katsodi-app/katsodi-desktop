@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
+#include <QUrl>
 
 namespace katsodi {
 
@@ -30,8 +31,9 @@ class DiscordPresence : public QObject {
     /** Connected to a running Discord client. */
     Q_PROPERTY(bool connected READ connected NOTIFY connectedChanged)
 public:
+    /** `site`: the public website, whose pictures and room pages Discord shows. */
     DiscordPresence(Preferences *preferences, RoomController *room, MusicPlayerController *music, Strings *strings,
-                    FandomModel *fandoms, QObject *parent = nullptr);
+                    FandomModel *fandoms, const QUrl &site, QObject *parent = nullptr);
     ~DiscordPresence() override;
 
     bool configured() const { return !m_clientId.isEmpty(); }
@@ -42,14 +44,26 @@ public:
         QString kind;        // "music", "room" or ""
         QString title;       // track title or room name
         QString subtitle;    // artists, or the fandom / source of a room
-        QString cover;       // https image of the track, if any
+        QString cover;       // https picture: the track's cover or the fandom's art
+        QString link;        // https page of the track or the room (first button)
+        QString linkLabel;   // that button's text
+        QString avatar;      // https picture of the person (small circle)
+        QString avatarText;  // its hover text
         bool privateRoom = false;
         bool playing = false;
         double position = 0, duration = 0; // seconds, music only
     };
+    /** Texts and addresses that do not depend on what is playing. */
+    struct Texts {
+        QString privateRoom;  // "Private room"
+        QString appName;      // hover text of the large picture without a cover
+        QString siteLabel;    // second button
+        QString siteUrl;      // https://katsodi.watch/
+        QString logo;         // https picture when there is no cover
+        QString roomCover;    // https picture of a room without a fandom
+    };
     /** The activity payload for Discord's SET_ACTIVITY, or null to clear. */
-    static QJsonObject activity(const Snapshot &snapshot, const QString &privateText, const QString &largeText,
-                                qint64 nowMs, qint64 roomSinceMs);
+    static QJsonObject activity(const Snapshot &snapshot, const Texts &texts, qint64 nowMs, qint64 roomSinceMs);
     /** One IPC frame: opcode, little-endian length, JSON. */
     static QByteArray frame(int opcode, const QJsonObject &body);
 
@@ -70,6 +84,9 @@ private:
     Strings *m_strings;
     FandomModel *m_fandoms;
     QString m_clientId;
+    QUrl m_site;
+    // The Discord account's own avatar and name, from Discord's READY.
+    QString m_avatar, m_avatarName;
     QLocalSocket m_socket;
     QByteArray m_buffer;
     int m_pipe = 0;

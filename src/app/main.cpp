@@ -173,7 +173,9 @@ int main(int argc, char *argv[])
     MusicPlayerController musicPlayer(&preferences, apiOrigin(),
                                       QFileInfo::exists(playerHelper) ? playerHelper : QString());
 
-    DiscordPresence discord(&preferences, &room, &musicPlayer, &strings, &fandoms);
+    // Discord loads pictures and opens room pages from the public website.
+    DiscordPresence discord(&preferences, &room, &musicPlayer, &strings, &fandoms,
+                            QUrl(QString::fromLatin1(build::productionOrigin)));
 
     QGuiApplication::setFont(QFont(theme.fontFamily(), 10));
 
