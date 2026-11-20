@@ -49,6 +49,7 @@ ApplicationWindow {
     function captureStep(name, id) {
         search.close()
         create.close()
+        servicesPreview.close()
         if (name === "search") {
             Search.query = id
             search.open()
@@ -67,12 +68,25 @@ ApplicationWindow {
         } else if (name === "profile" && id === "me") {
             // Development capture only: your own profile.
             navigate("profile", Account.username)
+        } else if (name === "services") {
+            // Development capture only: the Services panel on its own.
+            servicesPreview.open()
         } else if (name === "create") {
             create.open()
             if (id) create.captureFandom(id) // development capture: a fandom search
         } else {
             navigate(name, id)
         }
+    }
+    // Development capture only (captureStep "services").
+    Popup {
+        id: servicesPreview
+        parent: Overlay.overlay
+        x: 120; y: 120
+        width: Math.min(1100, (parent ? parent.width : 1200) - 240)
+        padding: 24
+        background: Glass { solid: true; radius: K.rPanel }
+        contentItem: Loader { active: servicesPreview.visible; sourceComponent: ServicesPanel {} }
     }
     // A katsodi:// link (main.cpp, already checked): room, invite, profile, fandom.
     property var pendingLink: null

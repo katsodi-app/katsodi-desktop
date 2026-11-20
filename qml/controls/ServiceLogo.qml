@@ -4,13 +4,14 @@ import Katsodi.Ui
 
 // A service as a logo: its Simple Icons mark and name, or a lettered
 // wordmark for brands without a mark there (Prime Video, Disney+), or the
-// shared browser's globe. `height` sets the size.
+// shared browser's globe. `size` sets the size (not `height`: a layout may
+// set the height, and a size that follows it would grow without end).
 Row {
     id: logo
     property string service: "youtube"
     property color tint: "transparent"
-    height: 30
-    spacing: Math.round(height * 0.28)
+    property real size: 30
+    spacing: Math.round(size * 0.28)
 
     readonly property var names: ({
         youtube: "YouTube", spotify: "Spotify", soundcloud: "SoundCloud", vk: "VK Видео", vimeo: "Vimeo",
@@ -25,14 +26,14 @@ Row {
         id: mark
         visible: logo.hasMark
         name: logo.service
-        size: logo.height
+        size: logo.size
         tint: logo.tint
         anchors.verticalCenter: parent.verticalCenter
     }
     Icon {
         visible: logo.service === "browser"
         name: "globe"
-        size: logo.height
+        size: logo.size
         color: logo.tint.a > 0 ? logo.tint : Theme.c.accent
         anchors.verticalCenter: parent.verticalCenter
     }
@@ -41,7 +42,7 @@ Row {
         text: logo.names[logo.service] || logo.service
         color: logo.tint.a > 0 ? logo.tint : (logo.letters[logo.service] || K.text)
         font.family: logo.letters[logo.service] ? Theme.displayFamily : Theme.fontFamily
-        font.pixelSize: Math.round(logo.height * (logo.letters[logo.service] ? 0.78 : 0.6))
+        font.pixelSize: Math.round(logo.size * (logo.letters[logo.service] ? 0.78 : 0.6))
         font.weight: Font.Bold
         font.letterSpacing: logo.letters[logo.service] ? -0.5 : -0.2
     }

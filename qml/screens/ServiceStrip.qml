@@ -54,7 +54,7 @@ ColumnLayout {
                         id: logo
                         anchors.centerIn: parent
                         service: chip.modelData
-                        height: 22
+                        size: 22
                     }
                 }
                 onClicked: strip.picked(modelData)

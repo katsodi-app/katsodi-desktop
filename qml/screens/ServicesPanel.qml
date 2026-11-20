@@ -102,11 +102,13 @@ Item {
                             Layout.alignment: Qt.AlignHCenter
                             Layout.topMargin: 6
                             service: tile.modelData.id
-                            height: 34
+                            size: 34
                         }
                         Text {
                             Layout.alignment: Qt.AlignHCenter
-                            text: tile.live ? I18n.s.servicesNow : tile.modelData.name
+                            // The logo already names it: say what a click does.
+                            visible: text !== ""
+                            text: tile.live ? I18n.s.servicesNow : Room.canControl ? I18n.s.servicesOpen : ""
                             color: tile.live ? Theme.c.accent : K.muted
                             font.family: Theme.fontFamily
                             font.pixelSize: 12

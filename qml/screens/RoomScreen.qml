@@ -255,18 +255,22 @@ Item {
                     }
 
                     // Subscription services: each person with their own account, one timeline.
-                    Flickable {
+                    // Created only while shown.
+                    Loader {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        visible: screen.stageMode === "services" && Room.format !== "music" && Room.joined && !Room.closed
-                        clip: true
-                        contentWidth: width
-                        contentHeight: servicesPanel.implicitHeight
-                        boundsBehavior: Flickable.StopAtBounds
-                        ServicesPanel {
-                            id: servicesPanel
-                            width: parent.width
-                            onOpened: screen.stageMode = "player"
+                        active: screen.stageMode === "services" && Room.format !== "music" && Room.joined && !Room.closed
+                        visible: active
+                        sourceComponent: Flickable {
+                            clip: true
+                            contentWidth: width
+                            contentHeight: servicesPanel.implicitHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            ServicesPanel {
+                                id: servicesPanel
+                                width: parent.width
+                                onOpened: screen.stageMode = "player"
+                            }
                         }
                     }
 
