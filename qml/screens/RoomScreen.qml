@@ -256,13 +256,22 @@ Item {
                         Layout.fillHeight: true
                         visible: screen.stageMode === "player"
                         spacing: 16
+                        // Everything in this pane but the picture, so the picture
+                        // takes only what is left and the queue never spills out.
+                        readonly property real reserve: (musicHero.visible ? musicHero.implicitHeight + 16 : 0)
+                            + (sourceRow.visible ? sourceRow.implicitHeight + 16 : 0)
+                            + 17 + queueHeading.implicitHeight + 16
+                            + (queueInput.visible ? queueInput.implicitHeight + 16 : 0)
+                            + 120 /* two queue rows at least */ + 64 /* the controls row */
 
                         // A music room: the music-section header (cover, track, big play).
                         MusicRoomHero {
+                            id: musicHero
                             Layout.fillWidth: true
                             visible: Room.format === "music" && !screen.stageFull
                         }
                         RowLayout {
+                            id: sourceRow
                             Layout.fillWidth: true
                             visible: !screen.stageFull && Room.format !== "music"
                             spacing: 14
@@ -344,7 +353,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: screen.stageFull
                             visible: (Room.syncKind !== "" || Room.embedUrl !== "") && Player.available
-                            maxVideoHeight: Math.max(180, stage.height * 0.5)
+                            maxVideoHeight: screen.narrow ? Math.max(180, stage.height * 0.5) : Math.max(150, playerPane.height - playerPane.reserve)
                             full: screen.stageFull
                             showControls: Room.format !== "music" || screen.stageFull
                             onFullToggled: screen.stageFull = !screen.stageFull
@@ -362,12 +371,14 @@ Item {
                         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: K.stroke; visible: !screen.stageFull }
 
                         SectionTitle {
+                            id: queueHeading
                             Layout.fillWidth: true
                             visible: !screen.stageFull
                             iconName: "queue"
                             title: I18n.s.queueTitle + (Room.queue.length ? " · " + Room.queue.length : "")
                         }
                         RowLayout {
+                            id: queueInput
                             Layout.fillWidth: true
                             visible: Room.joined && !Room.closed && !screen.stageFull
                             spacing: 8

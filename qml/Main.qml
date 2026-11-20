@@ -69,6 +69,7 @@ ApplicationWindow {
             navigate("profile", Account.username)
         } else if (name === "create") {
             create.open()
+            if (id) create.captureFandom(id) // development capture: a fandom search
         } else {
             navigate(name, id)
         }

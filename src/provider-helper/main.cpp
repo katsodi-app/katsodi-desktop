@@ -420,6 +420,7 @@ struct Player {
     QJsonObject pendingLoad;
     QString lastState;
     RECT bounds{0, 0, 1, 1};
+    int cornerRadius = 0; // physical pixels; the window is clipped to a rounded rectangle
     // Browser mode.
     bool browser = false;
     bool background = false; // --mode music: plays audio while kept off screen
@@ -602,6 +603,10 @@ struct Player {
         if (!host || (browser && !visible))
             return;
         MoveWindow(host, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, TRUE);
+        // Rounded corners like the frame drawn around it (children are clipped too).
+        // The system owns the region after SetWindowRgn; null removes it.
+        const int w = bounds.right - bounds.left, h = bounds.bottom - bounds.top;
+        SetWindowRgn(host, cornerRadius > 0 ? CreateRoundRectRgn(0, 0, w + 1, h + 1, 2 * cornerRadius, 2 * cornerRadius) : nullptr, TRUE);
         if (controller) {
             RECT inner{0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top};
             controller->put_Bounds(inner);
@@ -1092,6 +1097,8 @@ int main(int argc, char *argv[])
             const int w = command.value(QLatin1StringView("w")).toInt(), h = command.value(QLatin1StringView("h")).toInt();
             if (w < 0 || h < 0 || w > 16384 || h > 16384 || qAbs(x) > 16384 || qAbs(y) > 16384)
                 return;
+            const int radius = command.value(QLatin1StringView("radius")).toInt();
+            player.cornerRadius = radius > 0 && radius <= 64 ? qRound(radius * scale) : 0;
             player.bounds = {LONG(qRound(x * scale)), LONG(qRound(y * scale)), LONG(qRound((x + qMax(1, w)) * scale)),
                              LONG(qRound((y + qMax(1, h)) * scale))};
             player.applyBounds();

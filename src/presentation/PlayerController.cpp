@@ -99,7 +99,8 @@ void PlayerController::pushGeometry()
         m_sentGeometry = m_surface;
         send({{QStringLiteral("op"), QStringLiteral("geometry")},
               {QStringLiteral("x"), m_surface.x()}, {QStringLiteral("y"), m_surface.y()},
-              {QStringLiteral("w"), m_surface.width()}, {QStringLiteral("h"), m_surface.height()}});
+              {QStringLiteral("w"), m_surface.width()}, {QStringLiteral("h"), m_surface.height()},
+              {QStringLiteral("radius"), 13}}); // the stage frame's radius (14) less its border
     }
     if (show != m_sentVisible) {
         m_sentVisible = show;

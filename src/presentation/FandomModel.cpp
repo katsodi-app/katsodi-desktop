@@ -68,6 +68,21 @@ bool FandomModel::load(const QByteArray &json)
     return !m_all.empty();
 }
 
+QVariantList FandomModel::search(const QString &query, int limit) const
+{
+    QVariantList found;
+    const QString bounded = query.trimmed().left(200);
+    if (bounded.isEmpty())
+        return found;
+    for (const Fandom &fandom : m_all) {
+        if (found.size() >= qBound(1, limit, 150))
+            break;
+        if (matchesSearch(bounded, {fandom.name}))
+            found.append(QVariantMap{{QStringLiteral("fandomId"), fandom.id}, {QStringLiteral("name"), fandom.name}});
+    }
+    return found;
+}
+
 void FandomModel::refilter()
 {
     std::vector<int> visible;

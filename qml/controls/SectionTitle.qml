@@ -63,8 +63,12 @@ RowLayout {
                     size: 14
                     color: link.hovered ? K.text : K.muted
                     anchors.verticalCenter: parent.verticalCenter
-                    x: link.hovered ? 2 : 0
-                    Behavior on x { NumberAnimation { duration: K.fast } }
+                    // A nudge drawn as a transform: the Row owns x, and moving
+                    // x itself drew the chevron over the first letter.
+                    transform: Translate {
+                        x: link.hovered ? 3 : 0
+                        Behavior on x { NumberAnimation { duration: K.fast } }
+                    }
                 }
             }
         }

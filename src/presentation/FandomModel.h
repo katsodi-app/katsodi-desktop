@@ -35,6 +35,11 @@ public:
     /** Artwork path relative to the artwork folder ("fandoms/x.webp"), or "". */
     Q_INVOKABLE QString artOf(const QString &id) const;
     /**
+     * The whole catalogue searched by the website's rules, whatever the
+     * screen's own category and query: [{ fandomId, name }], at most limit.
+     */
+    Q_INVOKABLE QVariantList search(const QString &query, int limit = 40) const;
+    /**
      * One fandom for its page: { id, name, category, art, summary, source,
      * checked } in the given locale, falling back to English. Empty when
      * the id is unknown. The summary is a Wikipedia excerpt (CC BY-SA).

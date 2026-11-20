@@ -90,6 +90,9 @@ Popup {
         Rooms.createShared(input)
     }
 
+    // Development capture only (Main.captureStep).
+    function captureFandom(query) { fandomSearch.text = query }
+
     Connections {
         target: Rooms
         function onCreated(roomId, importFailed) {
@@ -280,15 +283,35 @@ Popup {
                         wrapMode: Text.WordWrap
                     }
                     KTextField { id: fandomSearch; Layout.fillWidth: true; iconName: "search"; placeholderText: I18n.s.profileFandomSearch }
+                    // Results come from the whole catalogue (not the Fandoms
+                    // screen's filter); the chosen one stays first.
                     Rectangle {
+                        id: fandomBox
+                        readonly property string q: fandomSearch.text.trim()
+                        readonly property var results: {
+                            const list = q.length > 0 ? Fandoms.search(q, 60) : []
+                            if (dialog.fandomId && !list.some((f) => f.fandomId === dialog.fandomId))
+                                list.unshift({ fandomId: dialog.fandomId, name: Fandoms.nameOf(dialog.fandomId) })
+                            return list
+                        }
                         Layout.fillWidth: true
                         // Up to about four rows of chips; more scroll inside.
-                        Layout.preferredHeight: Math.min(176, chips.implicitHeight + 16)
-                        visible: chips.implicitHeight > 0
+                        Layout.preferredHeight: results.length ? Math.min(176, chips.implicitHeight + 16) : empty.implicitHeight + 24
+                        visible: results.length > 0 || q.length > 0
                         radius: 14
                         color: K.glass
                         border.width: 1
                         border.color: K.stroke
+                        onVisibleChanged: if (visible) Qt.callLater(() => form.contentY = Math.max(0, form.contentHeight - form.height))
+                        Text {
+                            id: empty
+                            anchors.centerIn: parent
+                            visible: fandomBox.results.length === 0
+                            text: I18n.s.createFandomNone
+                            color: K.muted
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 13
+                        }
                         Flickable {
                             id: chipScroll
                             anchors.fill: parent
@@ -303,25 +326,22 @@ Popup {
                                 width: chipScroll.width - 12
                                 spacing: 6
                                 Repeater {
-                                    model: Fandoms
+                                    model: fandomBox.results
                                     delegate: AbstractButton {
-                                        required property string fandomId
-                                        required property string name
-                                        readonly property bool on: dialog.fandomId === fandomId
-                                        readonly property string q: fandomSearch.text.trim().toLowerCase()
-                                        visible: on || (q.length > 0 && name.toLowerCase().indexOf(q) >= 0)
-                                        width: visible ? implicitWidth : 0
-                                        height: visible ? 32 : 0
+                                        required property var modelData
+                                        readonly property bool on: dialog.fandomId === modelData.fandomId
+                                        height: 32
                                         hoverEnabled: true
                                         padding: 0
                                         leftPadding: 12
                                         rightPadding: 12
+                                        Accessible.name: modelData.name
                                         background: Rectangle { radius: 16; color: parent.on ? Theme.c.primary : (parent.hovered ? K.glassHover : Theme.c.surfaceElevated)
                                                                 border.width: 1; border.color: parent.on ? Theme.c.primary : K.stroke }
-                                        contentItem: Text { text: parent.name; color: parent.on ? Theme.c.primaryForeground : K.text
+                                        contentItem: Text { text: parent.modelData.name; color: parent.on ? Theme.c.primaryForeground : K.text
                                                             font.family: Theme.fontFamily; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter }
                                         // A second click clears it.
-                                        onClicked: dialog.fandomId = on ? "" : fandomId
+                                        onClicked: dialog.fandomId = on ? "" : modelData.fandomId
                                     }
                                 }
                             }
