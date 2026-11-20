@@ -14,6 +14,7 @@
 #include <QJsonArray>
 #include <QRegularExpression>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QVariantMap>
 #include <cmath>
 
@@ -59,6 +60,10 @@ void RoomController::close()
     m_room = RoomRecord{};
     m_members.clear();
     m_queue.clear();
+    m_tracks.clear();
+    m_tracksBusy = false;
+    ++m_tracksVersion;
+    emit tracksChanged();
     m_invites.clear();
     m_issuedInvite.clear();
     m_moderating = false;
@@ -212,6 +217,8 @@ void RoomController::applySnapshot(const QJsonObject &body)
         if (m_queue.size() >= 300)
             break;
     }
+    if (m_room.format == QLatin1StringView("music"))
+        loadTracks();
     const QJsonObject playback = body.value(QLatin1StringView("playback")).toObject();
     const QString state = playback.value(QLatin1StringView("state")).toString();
     m_playback = state == QLatin1StringView("playing") || state == QLatin1StringView("paused") ? state : QString();
@@ -544,6 +551,76 @@ QString RoomController::allowedEmbed(const QJsonObject &player, QString *provide
     return {};
 }
 
+bool RoomController::isPlaylistLink(const QString &input)
+{
+    const QUrl url(input.trimmed(), QUrl::StrictMode);
+    if (url.scheme() != QLatin1StringView("https"))
+        return false;
+    const QString host = url.host().toLower();
+    static const QRegularExpression spotify(QStringLiteral(R"(^(?:/intl-[a-z-]+)?/(playlist|album)/[A-Za-z0-9]{22}/?$)"));
+    if (host == QLatin1StringView("open.spotify.com"))
+        return spotify.match(url.path()).hasMatch();
+    if (host == QLatin1StringView("www.youtube.com") || host == QLatin1StringView("youtube.com")
+        || host == QLatin1StringView("m.youtube.com") || host == QLatin1StringView("music.youtube.com"))
+        return url.path() == QLatin1StringView("/playlist") && QUrlQuery(url).hasQueryItem(QStringLiteral("list"));
+    static const QRegularExpression set(QStringLiteral(R"(^/[^/]+/sets/[^/]+/?$)"));
+    if (host == QLatin1StringView("soundcloud.com") || host == QLatin1StringView("www.soundcloud.com")
+        || host == QLatin1StringView("m.soundcloud.com"))
+        return set.match(url.path()).hasMatch();
+    return false;
+}
+
+bool RoomController::sourceIsPlaylist() const
+{
+    return isPlaylistLink(m_room.url);
+}
+
+void RoomController::loadTracks()
+{
+    if (m_tracksBusy || m_roomId.isEmpty() || !m_joined)
+        return;
+    // The first queue item without details yet; a window of 40 from there.
+    int first = -1;
+    for (int i = 0; i < m_queue.size(); ++i)
+        if (!m_tracks.contains(m_queue[i].toMap().value(QStringLiteral("id")).toString())) {
+            first = i;
+            break;
+        }
+    if (first < 0)
+        return;
+    m_tracksBusy = true;
+    const QString roomId = m_roomId;
+    m_api->get(QStringLiteral("/api/native/v1/rooms/%1/tracks?offset=%2&limit=40").arg(roomId).arg(first), this,
+               [this, roomId, first](const QJsonObject &body, const ApiError *error) {
+        if (roomId != m_roomId)
+            return;
+        m_tracksBusy = false;
+        if (error) {
+            // Not offered by this server (an older one) or failing: mark the
+            // window as looked up so the list shows links instead of retrying.
+            for (int i = first; i < qMin(first + 40, int(m_queue.size())); ++i)
+                m_tracks.insert(m_queue[i].toMap().value(QStringLiteral("id")).toString(), {});
+        } else {
+            for (const QJsonValue &value : body.value(QLatin1StringView("items")).toArray()) {
+                const QJsonObject item = value.toObject();
+                const QString id = item.value(QLatin1StringView("id")).toString();
+                if (!isUuid(id))
+                    continue;
+                QVariantMap details = mediaFrom(item.value(QLatin1StringView("details")).toObject());
+                m_tracks.insert(id, details);
+            }
+            // Items the answer skipped are not asked for again.
+            for (int i = first; i < qMin(first + 40, int(m_queue.size())); ++i)
+                if (!m_tracks.contains(m_queue[i].toMap().value(QStringLiteral("id")).toString()))
+                    m_tracks.insert(m_queue[i].toMap().value(QStringLiteral("id")).toString(), {});
+        }
+        ++m_tracksVersion;
+        emit tracksChanged();
+        if (!error)
+            loadTracks();
+    });
+}
+
 QVariantMap RoomController::mediaFrom(const QJsonObject &details)
 {
     const QString title = details.value(QLatin1StringView("title")).toString().simplified().left(200);
@@ -553,6 +630,7 @@ QVariantMap RoomController::mediaFrom(const QJsonObject &details)
     return {{QStringLiteral("title"), title},
             {QStringLiteral("author"), details.value(QLatin1StringView("author")).toString().simplified().left(120)},
             {QStringLiteral("provider"), details.value(QLatin1StringView("provider")).toString().left(60)},
+            {QStringLiteral("duration"), qBound(0.0, details.value(QLatin1StringView("duration")).toDouble(), 172800.0)},
             {QStringLiteral("cover"), cover.isValid() && cover.scheme() == QLatin1StringView("https") ? cover.toString() : QString()}};
 }
 

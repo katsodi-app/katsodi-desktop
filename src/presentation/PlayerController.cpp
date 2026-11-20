@@ -77,6 +77,15 @@ void PlayerController::setSurface(QWindow *window, qreal x, qreal y, qreal width
 {
     const QRect rect(qRound(x), qRound(y), qRound(width), qRound(height));
     const bool windowChanged = window != m_window;
+    if (m_audio) {
+        // Only a picture that is actually shown leaves the sound-only mode
+        // (a stage being destroyed reports an empty, hidden surface).
+        if (!visible || rect.width() <= 0 || rect.height() <= 0)
+            return;
+        // From a music room to a picture: the helper restarts in its usual mode.
+        m_audio = false;
+        stopHelper();
+    }
     if (!windowChanged && rect == m_surface && visible == m_surfaceVisible)
         return;
     if (windowChanged && m_helper)
@@ -90,10 +99,36 @@ void PlayerController::setSurface(QWindow *window, qreal x, qreal y, qreal width
     pushGeometry();
 }
 
+void PlayerController::setAudioSurface(QWindow *window)
+{
+    if (!window)
+        return;
+    if (!m_audio || window != m_window) {
+        if (m_helper)
+            stopHelper(); // restarts in music mode once it has quit
+        m_audio = true;
+        m_window = window;
+        m_sentGeometry = {};
+        m_sentVisible = false;
+    }
+    m_wantedByStage = true;
+    roomChanged();
+}
+
 void PlayerController::pushGeometry()
 {
     if (!m_helper || m_helper->state() != QProcess::Running)
         return;
+    if (m_audio) {
+        // Sound only: a small window outside the visible part of the app window.
+        if (m_sentVisible)
+            return;
+        m_sentVisible = true;
+        send({{QStringLiteral("op"), QStringLiteral("geometry")}, {QStringLiteral("x"), -400}, {QStringLiteral("y"), -400},
+              {QStringLiteral("w"), 320}, {QStringLiteral("h"), 180}});
+        send({{QStringLiteral("op"), QStringLiteral("visible")}, {QStringLiteral("value"), true}});
+        return;
+    }
     const bool show = m_surfaceVisible && !m_obscured && m_ready;
     if (show && m_surface != m_sentGeometry) {
         m_sentGeometry = m_surface;
@@ -170,6 +205,8 @@ void PlayerController::ensureHelper()
     m_helper->setProgram(m_helperPath);
     m_helper->setArguments({QStringLiteral("--origin"), m_origin.toString(QUrl::RemovePath | QUrl::StripTrailingSlash),
                             QStringLiteral("--parent"), QString::number(quintptr(m_window->winId()))});
+    if (m_audio)
+        m_helper->setArguments(m_helper->arguments() << QStringLiteral("--mode") << QStringLiteral("music"));
     m_helper->setProcessChannelMode(QProcess::SeparateChannels);
     m_helper->setStandardErrorFile(QProcess::nullDevice());
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
@@ -188,8 +225,11 @@ void PlayerController::ensureHelper()
         m_sentGeometry = {};
         m_sentVisible = false;
         emit progress();
-        if (expected)
+        if (expected) {
             setState(QStringLiteral("off"));
+            // Stopped to change mode (picture / sound only): start again if still wanted.
+            QTimer::singleShot(0, this, &PlayerController::roomChanged);
+        }
         else
             setState(QStringLiteral("error"), QStringLiteral("playerCrashed"));
     });

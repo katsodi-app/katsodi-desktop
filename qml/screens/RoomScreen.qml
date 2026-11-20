@@ -215,7 +215,7 @@ Item {
 
                     // Player or demo, one at a time, as on the website.
                     Segmented {
-                        visible: Demo.available && Room.joined && !Room.closed && !screen.stageFull
+                        visible: Demo.available && Room.joined && !Room.closed && !screen.stageFull && Room.format !== "music"
                         readonly property bool live: Room.demoStatus !== ""
                         model: [{ value: "player", label: I18n.s.stagePlayer },
                                 { value: "demo", label: I18n.s.stageScreen + (live && !Demo.browserDemo ? "  •" : "") },
@@ -254,20 +254,22 @@ Item {
                         id: playerPane
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        visible: screen.stageMode === "player"
+                        visible: screen.stageMode === "player" || Room.format === "music"
                         spacing: 16
                         // Everything in this pane but the picture, so the picture
                         // takes only what is left and the queue never spills out.
-                        readonly property real reserve: (musicHero.visible ? musicHero.implicitHeight + 16 : 0)
+                        readonly property real reserve: 0
                             + (sourceRow.visible ? sourceRow.implicitHeight + 16 : 0)
                             + 17 + queueHeading.implicitHeight + 16
                             + (queueInput.visible ? queueInput.implicitHeight + 16 : 0)
                             + 120 /* two queue rows at least */ + 64 /* the controls row */
 
-                        // A music room: the music-section header (cover, track, big play).
+                        // A music room: the Music section's player and the track list.
                         MusicRoomHero {
                             id: musicHero
                             Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: screen.narrow ? 760 : 420
                             visible: Room.format === "music" && !screen.stageFull
                         }
                         RowLayout {
@@ -349,6 +351,18 @@ Item {
                                 onClicked: Links.openExternal(Room.source)
                             }
                         }
+                        Loader {
+                            // Not created in music rooms: a hidden stage would still report
+                            // its (empty) surface and take the player back from the sound-only mode.
+                            Layout.fillWidth: true
+                            Layout.fillHeight: screen.stageFull
+                            active: Room.format !== "music"
+                            visible: active && (Room.syncKind !== "" || Room.embedUrl !== "") && Player.available
+                            Layout.preferredHeight: item ? item.implicitHeight : 0
+                            sourceComponent: stageComponent
+                        }
+                        Component {
+                            id: stageComponent
                         PlayerStage {
                             Layout.fillWidth: true
                             Layout.fillHeight: screen.stageFull
@@ -358,9 +372,10 @@ Item {
                             showControls: Room.format !== "music" || screen.stageFull
                             onFullToggled: screen.stageFull = !screen.stageFull
                         }
+                        }
                         Text {
                             Layout.fillWidth: true
-                            visible: Room.source !== "" && !((Room.syncKind !== "" || Room.embedUrl !== "") && Player.available)
+                            visible: Room.format !== "music" && Room.source !== "" && !((Room.syncKind !== "" || Room.embedUrl !== "") && Player.available)
                             text: Room.syncKind === "" ? I18n.s.playerOpenOutside : I18n.s.playerUnavailable
                             color: K.muted
                             font.family: Theme.fontFamily
@@ -368,19 +383,19 @@ Item {
                             wrapMode: Text.WordWrap
                         }
 
-                        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: K.stroke; visible: !screen.stageFull }
+                        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: K.stroke; visible: !screen.stageFull && Room.format !== "music" }
 
                         SectionTitle {
                             id: queueHeading
                             Layout.fillWidth: true
-                            visible: !screen.stageFull
+                            visible: !screen.stageFull && Room.format !== "music"
                             iconName: "queue"
                             title: I18n.s.queueTitle + (Room.queue.length ? " · " + Room.queue.length : "")
                         }
                         RowLayout {
                             id: queueInput
                             Layout.fillWidth: true
-                            visible: Room.joined && !Room.closed && !screen.stageFull
+                            visible: Room.joined && !Room.closed && !screen.stageFull && Room.format !== "music"
                             spacing: 8
                             KTextField {
                                 id: queueField
@@ -398,7 +413,7 @@ Item {
                         }
                         ListView {
                             id: queueList
-                            visible: !screen.stageFull
+                            visible: !screen.stageFull && Room.format !== "music"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.minimumHeight: 60
@@ -491,7 +506,7 @@ Item {
                         full: screen.stageFull
                         headerInset: chatTab.visible ? chatTab.width + 12 : 0
                         visible: (screen.stageMode === "demo" || screen.stageMode === "browser")
-                                 && Room.joined && !Room.closed && Demo.available
+                                 && Room.format !== "music" && Room.joined && !Room.closed && Demo.available
                         onSwitchTo: (mode) => screen.stageMode = mode
                         onFullToggled: screen.stageFull = !screen.stageFull
                     }

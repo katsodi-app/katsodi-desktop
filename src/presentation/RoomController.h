@@ -76,6 +76,10 @@ class RoomController : public QObject {
     /** The invitation just issued: { id, token, link } (link may be empty). */
     Q_PROPERTY(QVariantMap issuedInvite READ issuedInvite NOTIFY sendChanged)
     Q_PROPERTY(bool moderating READ moderating NOTIFY sendChanged)
+    /** Grows whenever more queue items got their details (track()). */
+    Q_PROPERTY(int tracksVersion READ tracksVersion NOTIFY tracksChanged)
+    /** The source is a playlist or album (Spotify, YouTube, a SoundCloud set). */
+    Q_PROPERTY(bool sourceIsPlaylist READ sourceIsPlaylist NOTIFY stateChanged)
 public:
     RoomController(ApiClient *api, Session *session, Preferences *preferences, QObject *parent = nullptr);
 
@@ -162,6 +166,14 @@ public:
     /** The stickers the website has, in its order. */
     Q_INVOKABLE QStringList stickers() const;
     Q_INVOKABLE void retry() { load(true); }
+    int tracksVersion() const { return m_tracksVersion; }
+    bool sourceIsPlaylist() const;
+    /** A queue item's details: { title, author, cover, provider, duration } or empty. */
+    Q_INVOKABLE QVariantMap track(const QString &itemId) const { return m_tracks.value(itemId); }
+    /** Adds every track of the room's playlist source to the queue. */
+    Q_INVOKABLE bool queueSourceTracks() { return addToQueue(m_room.url); }
+    /** True for a playlist, album or set link (Spotify, YouTube, SoundCloud). */
+    static bool isPlaylistLink(const QString &url);
 
     /** Applies a snapshot body (public for tests). */
     void applySnapshot(const QJsonObject &body);
@@ -176,9 +188,14 @@ signals:
     void mediaSent();
     void queued();
     void invitationAccepted(const QString &roomId);
+    void tracksChanged();
 
 private:
     void resolveEmbed();
+    void loadTracks();
+    QHash<QString, QVariantMap> m_tracks; // queue item id -> details (empty map: none found)
+    int m_tracksVersion = 0;
+    bool m_tracksBusy = false;
     bool sendImageBytes(const QByteArray &data, const QByteArray &type);
     void load(bool full);
     void schedule();

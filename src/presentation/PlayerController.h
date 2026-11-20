@@ -60,6 +60,12 @@ public:
      * Called by the stage on every frame it moves; unchanged values are free.
      */
     Q_INVOKABLE void setSurface(QWindow *window, qreal x, qreal y, qreal width, qreal height, bool visible);
+    /**
+     * A music room: only the sound is used. The helper runs in its music mode
+     * (keeps playing off screen) as a small window outside the visible part
+     * of the app window; the room draws its own player.
+     */
+    Q_INVOKABLE void setAudioSurface(QWindow *window);
     /** Host: publishes play/pause. Others: local play/pause. */
     Q_INVOKABLE void togglePlay();
     /** Host only: publishes a new position. */
@@ -113,6 +119,7 @@ private:
     QElapsedTimer m_receivedAt, m_suppress, m_sinceLastPosition, m_sinceDriftFix;
     QString m_pendingState;
     double m_pendingPosition = -1;
+    bool m_audio = false; // the helper runs in music mode, off screen
 };
 
 } // namespace katsodi
