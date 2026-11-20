@@ -43,20 +43,37 @@ Item {
             }
             BusyIndicator { visible: People.profileLoading; running: visible && !K.still }
 
+            // Banner, as on the website (3:1).
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: width / 3
+                Layout.maximumHeight: 260
+                visible: !!page.p.hasBanner
+                radius: K.rPanel
+                color: K.glass
+                clip: true
+                Image {
+                    anchors.fill: parent
+                    asynchronous: true
+                    cache: false
+                    fillMode: Image.PreserveAspectCrop
+                    source: page.p.hasBanner ? "image://profile/" + page.p.id + "/banner?v=" + (page.p.mediaVersion || "") : ""
+                    sourceSize: Qt.size(Math.ceil(parent.width * Screen.devicePixelRatio), 0)
+                }
+            }
+
             // Header.
             RowLayout {
                 Layout.fillWidth: true
                 visible: page.p.id !== undefined
                 spacing: 26
-                Rectangle {
-                    implicitWidth: page.width < 760 ? 96 : 132
-                    implicitHeight: implicitWidth
-                    radius: implicitWidth / 2
-                    color: Theme.c.selected
-                    border.width: 3
-                    border.color: Theme.c.primary
-                    Text { anchors.centerIn: parent; text: page.p.initials || "K"; color: Theme.c.accent
-                           font.family: Theme.displayFamily; font.pixelSize: parent.width * 0.38; font.weight: Font.Bold }
+                Avatar {
+                    size: page.width < 760 ? 96 : 132
+                    ringed: true
+                    userId: page.p.id || ""
+                    hasAvatar: !!page.p.hasAvatar
+                    version: page.p.mediaVersion || ""
+                    initials: page.p.initials || "K"
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -115,6 +132,12 @@ Item {
                                 font.pixelSize: 13
                                 font.weight: Font.DemiBold
                             }
+                        }
+                        KButton {
+                            visible: !!page.p.self
+                            kind: "primary"; small: true; iconName: "sliders"
+                            text: I18n.s.profileEdit
+                            onClicked: editor.openFor(page.p)
                         }
                         KButton {
                             visible: page.p.relation !== "self" && page.p.relation !== undefined
@@ -240,4 +263,7 @@ Item {
             }
         }
     }
+    EditProfileDialog { id: editor }
+    // Development capture mode (Main.captureStep "dialog:edit").
+    function captureDemo(name, id) { if (id === "edit") editor.openFor(page.p) }
 }

@@ -486,6 +486,22 @@ private slots:
         // Only message ids reach the image server.
         QVERIFY(ChatImageProvider::validId("3fd4e42d-46f8-4697-9908-b5bca40764ba"));
         QVERIFY(!ChatImageProvider::validId("../me"));
+        using K = ChatImageProvider::Kind;
+        QCOMPARE(ChatImageProvider::pathFor(K::Profile, "3fd4e42d-46f8-4697-9908-b5bca40764ba/avatar?v=2026"),
+                 QStringLiteral("/api/native/v1/profile-media/3fd4e42d-46f8-4697-9908-b5bca40764ba/avatar"));
+        QVERIFY(ChatImageProvider::pathFor(K::Profile, "3fd4e42d-46f8-4697-9908-b5bca40764ba/secret").isEmpty());
+        QVERIFY(ChatImageProvider::pathFor(K::Profile, "3fd4e42d-46f8-4697-9908-b5bca40764ba/avatar/x").isEmpty());
+        QVERIFY(ChatImageProvider::pathFor(K::Chat, "3fd4e42d-46f8-4697-9908-b5bca40764ba/avatar").isEmpty());
+        // Avatars come out round: transparent corners, the picture inside.
+        QImage square(40, 30, QImage::Format_RGB32);
+        square.fill(Qt::red);
+        const QImage round = ChatImageProvider::round(square);
+        QCOMPARE(round.size(), QSize(30, 30));
+        QCOMPARE(qAlpha(round.pixel(0, 0)), 0);
+        QCOMPARE(round.pixelColor(15, 15).red(), 255);
+        // The middle crop the website's cropper would send: 1:1 and 3:1.
+        QCOMPARE(PeopleController::centredCrop({400, 200}, 1.0), QRectF(0.25, 0, 0.5, 1));
+        QCOMPARE(PeopleController::centredCrop({300, 300}, 3.0), QRectF(0, 1.0 / 3, 1, 1.0 / 3));
     }
 
     void drawingRules()

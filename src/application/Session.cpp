@@ -185,10 +185,11 @@ void Session::loadProfile()
             return;
         const QJsonObject profile = body.value(QLatin1StringView("profile")).toObject();
         const QString name = profile.value(QLatin1StringView("displayName")).toString().left(120);
-        if (!name.isEmpty()) {
+        if (!name.isEmpty())
             m_displayName = name;
-            emit changed();
-        }
+        m_username = profile.value(QLatin1StringView("username")).toString().left(24);
+        m_hasAvatar = profile.value(QLatin1StringView("hasAvatar")).toBool();
+        emit changed();
     });
 }
 
@@ -281,6 +282,8 @@ void Session::clear()
     m_expiresAt = {};
     m_userId.clear();
     m_displayName.clear();
+    m_username.clear();
+    m_hasAvatar = false;
     m_email.clear();
     m_credentials.remove();
     finishRefresh(false);

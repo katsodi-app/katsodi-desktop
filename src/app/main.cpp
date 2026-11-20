@@ -203,6 +203,7 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     // Chat images: fetched with the account token, kept in memory only.
     engine.addImageProvider(QStringLiteral("chat"), new ChatImageProvider(&api));
+    engine.addImageProvider(QStringLiteral("profile"), new ChatImageProvider(&api, ChatImageProvider::Kind::Profile));
     engine.addImageProvider(QStringLiteral("poster"),
                             new PosterImageProvider(QCoreApplication::applicationDirPath() + QStringLiteral("/artwork")));
     engine.rootContext()->setContextProperty(QStringLiteral("appVersion"), QString::fromLatin1(build::version));

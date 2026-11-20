@@ -34,6 +34,9 @@ class Session : public QObject, public TokenSource {
     Q_PROPERTY(bool signedIn READ signedIn NOTIFY changed)
     Q_PROPERTY(QString userId READ userId NOTIFY changed)
     Q_PROPERTY(QString displayName READ displayName NOTIFY changed)
+    /** @username and whether there is an avatar (for the own profile and the rail). */
+    Q_PROPERTY(QString username READ username NOTIFY changed)
+    Q_PROPERTY(bool hasAvatar READ hasAvatar NOTIFY changed)
     Q_PROPERTY(QString email READ email NOTIFY changed)
     Q_PROPERTY(QString errorKey READ errorKey NOTIFY changed)
     Q_PROPERTY(bool persistent READ persistent CONSTANT)
@@ -45,6 +48,10 @@ public:
     bool signedIn() const { return m_state == QLatin1StringView("signedIn"); }
     QString userId() const { return m_userId; }
     QString displayName() const { return m_displayName; }
+    QString username() const { return m_username; }
+    bool hasAvatar() const { return m_hasAvatar; }
+    /** Reads the profile again (after it was edited). */
+    Q_INVOKABLE void reloadProfile() { loadProfile(); }
     QString email() const { return m_email; }
     QString errorKey() const { return m_errorKey; }
     bool persistent() const { return m_credentials.available(); }
@@ -86,7 +93,8 @@ private:
     QString m_accessToken;
     QString m_refreshToken;
     QDateTime m_expiresAt;
-    QString m_userId, m_displayName, m_email;
+    QString m_userId, m_displayName, m_email, m_username;
+    bool m_hasAvatar = false;
     bool m_refreshing = false;
     std::vector<std::pair<QPointer<QObject>, std::function<void(const QString &)>>> m_waiting;
     QTimer m_refreshTimer;

@@ -3,6 +3,8 @@
 #include "infrastructure/api/ApiClient.h"
 
 #include <QCoreApplication>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPointer>
 #include <QQuickTextureFactory>
 #include <QRegularExpression>
@@ -12,9 +14,14 @@ namespace katsodi {
 
 class ChatImageResponse : public QQuickImageResponse {
 public:
-    ChatImageResponse(ChatImageProvider *provider, const QString &id, QSize size)
+    ChatImageResponse(ChatImageProvider *provider, const QString &id, const QString &path, QSize size)
         : m_provider(provider), m_id(id), m_size(size)
     {
+        if (path.isEmpty()) {
+            m_error = QStringLiteral("invalid");
+            QMetaObject::invokeMethod(this, [this] { emit finished(); }, Qt::QueuedConnection);
+            return;
+        }
         {
             QMutexLocker lock(&provider->m_mutex);
             if (const QImage *cached = provider->m_cache.object(id)) {
@@ -24,10 +31,10 @@ public:
         }
         // The client lives on the GUI thread: the request starts there.
         QPointer<ChatImageResponse> self(this);
-        QMetaObject::invokeMethod(qApp, [self, provider, id] {
+        QMetaObject::invokeMethod(qApp, [self, provider, id, path] {
             if (!self)
                 return;
-            provider->m_api->getBytes(QStringLiteral("/api/native/v1/chat-images/%1").arg(id), self,
+            provider->m_api->getBytes(path, self,
                                       [self, provider, id](const QByteArray &data, const ApiError *error) {
                 if (!self)
                     return;
@@ -65,6 +72,9 @@ private:
         m_image = m_size.isValid() && !m_size.isEmpty() && (image.width() > m_size.width() || image.height() > m_size.height())
                       ? image.scaled(m_size, Qt::KeepAspectRatio, Qt::SmoothTransformation)
                       : image;
+        // Avatars are round everywhere: the circle is part of the picture.
+        if (m_id.section(u'?', 0, 0).endsWith(QLatin1StringView("/avatar")))
+            m_image = ChatImageProvider::round(m_image);
         emit finished();
     }
 
@@ -75,9 +85,27 @@ private:
     QString m_error;
 };
 
-ChatImageProvider::ChatImageProvider(ApiClient *api) : m_api(api)
+ChatImageProvider::ChatImageProvider(ApiClient *api, Kind kind) : m_api(api), m_kind(kind)
 {
     m_cache.setMaxCost(64 * 1024); // about 64 MiB of decoded pictures
+}
+
+QImage ChatImageProvider::round(const QImage &image)
+{
+    const int side = std::min(image.width(), image.height());
+    if (side <= 0)
+        return image;
+    QImage out(side, side, QImage::Format_ARGB32_Premultiplied);
+    out.fill(Qt::transparent);
+    QPainter painter(&out);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    QPainterPath circle;
+    circle.addEllipse(QRectF(0, 0, side, side));
+    painter.setClipPath(circle);
+    painter.drawImage(QRect(0, 0, side, side), image,
+                      QRect((image.width() - side) / 2, (image.height() - side) / 2, side, side));
+    return out;
 }
 
 bool ChatImageProvider::validId(const QString &id)
@@ -86,14 +114,22 @@ bool ChatImageProvider::validId(const QString &id)
     return uuid.match(id).hasMatch();
 }
 
+QString ChatImageProvider::pathFor(Kind kind, const QString &id)
+{
+    const QString bare = id.section(u'?', 0, 0).toLower();
+    if (kind == Kind::Chat)
+        return validId(bare) ? QStringLiteral("/api/native/v1/chat-images/%1").arg(bare) : QString();
+    const QString user = bare.section(u'/', 0, 0), media = bare.section(u'/', 1, 1);
+    if (!validId(user) || bare.count(u'/') != 1
+        || (media != QLatin1StringView("avatar") && media != QLatin1StringView("banner")))
+        return {};
+    return QStringLiteral("/api/native/v1/profile-media/%1/%2").arg(user, media);
+}
+
 QQuickImageResponse *ChatImageProvider::requestImageResponse(const QString &id, const QSize &requestedSize)
 {
-    const QString messageId = id.section(u'?', 0, 0).toLower();
-    if (!validId(messageId)) {
-        auto *failed = new ChatImageResponse(this, QString(), requestedSize);
-        return failed;
-    }
-    return new ChatImageResponse(this, messageId, requestedSize);
+    // The cache key keeps the version, so a new avatar is fetched again.
+    return new ChatImageResponse(this, id.toLower(), pathFor(m_kind, id), requestedSize);
 }
 
 } // namespace katsodi

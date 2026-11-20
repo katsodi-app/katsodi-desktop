@@ -1,4 +1,7 @@
 #include "presentation/PeopleController.h"
+#include <QImageReader>
+#include <QFile>
+#include <QBuffer>
 
 #include "domain/Text.h"
 #include "infrastructure/api/ApiClient.h"
@@ -199,6 +202,117 @@ void PeopleController::openProfile(const QString &username)
     reload(); // the relation (friend, asked, blocked) comes from the overview
 }
 
+QRectF PeopleController::centredCrop(QSize image, double aspect)
+{
+    if (image.isEmpty() || aspect <= 0)
+        return {};
+    const double ratio = double(image.width()) / image.height();
+    // The largest box of that aspect in the middle of the picture.
+    if (ratio > aspect) {
+        const double width = aspect / ratio;
+        return QRectF((1 - width) / 2, 0, width, 1);
+    }
+    const double height = ratio / aspect;
+    return QRectF(0, (1 - height) / 2, 1, height);
+}
+
+void PeopleController::saveProfile(const QString &displayName, const QString &username, const QString &bio,
+                                   const QStringList &fandoms)
+{
+    if (m_busy)
+        return;
+    QJsonArray ids;
+    for (const QString &id : fandoms)
+        if (ids.size() < 30 && !id.isEmpty() && id.size() <= 40)
+            ids.append(id);
+    m_busy = true;
+    emit changed();
+    const QString name = username.trimmed().toLower();
+    m_api->post(QStringLiteral("/api/native/v1/me/profile"),
+                QJsonObject{{QStringLiteral("displayName"), displayName.trimmed()}, {QStringLiteral("username"), name},
+                            {QStringLiteral("bio"), bio.trimmed()}, {QStringLiteral("fandoms"), ids}},
+                this, [this, name](const QJsonObject &, const ApiError *error) {
+        m_busy = false;
+        if (error) {
+            m_outcome = error->code == QLatin1StringView("invalid_request") ? QStringLiteral("profileInvalid")
+                        : error->code == QLatin1StringView("conflict")      ? QStringLiteral("profileTaken")
+                                                                           : error->messageKey;
+            emit changed();
+            return;
+        }
+        m_outcome = QStringLiteral("profileSaved");
+        emit changed();
+        emit profileSaved();
+        openProfile(name);
+    });
+}
+
+void PeopleController::uploadMedia(const QString &kind, const QUrl &file)
+{
+    if (m_busy || (kind != QLatin1StringView("avatar") && kind != QLatin1StringView("banner")))
+        return;
+    QFile input(file.toLocalFile());
+    if (input.size() <= 0 || input.size() > 40 * 1024 * 1024 || !input.open(QIODevice::ReadOnly))
+        return;
+    QImageReader reader(&input);
+    reader.setAutoTransform(true); // the crop is of the upright picture
+    QImage image = reader.read();
+    if (image.isNull()) {
+        m_outcome = QStringLiteral("chatImageInvalid");
+        emit changed();
+        return;
+    }
+    // Within the website's limit (5 MiB): a PNG, or a JPEG for large photos.
+    if (std::max(image.width(), image.height()) > 3000)
+        image = image.scaled(3000, 3000, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    QByteArray data, type = "image/png";
+    {
+        QBuffer buffer(&data);
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "PNG");
+    }
+    if (data.size() > 4 * 1024 * 1024) {
+        data.clear();
+        QBuffer buffer(&data);
+        buffer.open(QIODevice::WriteOnly);
+        image.convertToFormat(QImage::Format_RGB32).save(&buffer, "JPG", 88);
+        type = "image/jpeg";
+    }
+    const QRectF crop = centredCrop(image.size(), kind == QLatin1StringView("avatar") ? 1.0 : 3.0);
+    const QString path = QStringLiteral("/api/native/v1/me/media/%1?x=%2&y=%3&width=%4&height=%5")
+                             .arg(kind)
+                             .arg(crop.x(), 0, 'f', 6)
+                             .arg(crop.y(), 0, 'f', 6)
+                             .arg(crop.width(), 0, 'f', 6)
+                             .arg(crop.height(), 0, 'f', 6);
+    m_busy = true;
+    emit changed();
+    m_api->postBytes(path, data, type, this, [this](const QJsonObject &, const ApiError *error) {
+        m_busy = false;
+        m_outcome = error ? (error->code == QLatin1StringView("invalid_request") ? QStringLiteral("chatImageInvalid")
+                                                                                 : error->messageKey)
+                          : QStringLiteral("profileSaved");
+        emit changed();
+        if (!error && m_profile.contains(QStringLiteral("username")))
+            openProfile(m_profile.value(QStringLiteral("username")).toString());
+    });
+}
+
+void PeopleController::removeMedia(const QString &kind)
+{
+    if (m_busy || (kind != QLatin1StringView("avatar") && kind != QLatin1StringView("banner")))
+        return;
+    m_busy = true;
+    emit changed();
+    m_api->del(QStringLiteral("/api/native/v1/me/media/%1").arg(kind), this, [this](const QJsonObject &, const ApiError *error) {
+        m_busy = false;
+        m_outcome = error ? error->messageKey : QStringLiteral("profileSaved");
+        emit changed();
+        if (!error && m_profile.contains(QStringLiteral("username")))
+            openProfile(m_profile.value(QStringLiteral("username")).toString());
+    });
+}
+
 void PeopleController::applyProfile(const QJsonObject &body)
 {
     const QString id = body.value(QLatin1StringView("id")).toString().toLower();
@@ -215,7 +329,11 @@ void PeopleController::applyProfile(const QJsonObject &body)
                         {QStringLiteral("initials"), initials(name.isEmpty() ? username : name)},
                         {QStringLiteral("bio"), body.value(QLatin1StringView("bio")).toString().left(1000)},
                         {QStringLiteral("createdAt"), body.value(QLatin1StringView("created_at")).toString().left(10)},
-                        {QStringLiteral("self"), body.value(QLatin1StringView("self")).toBool()}};
+                        {QStringLiteral("self"), body.value(QLatin1StringView("self")).toBool()},
+                        {QStringLiteral("hasAvatar"), body.value(QLatin1StringView("hasAvatar")).toBool()},
+                        {QStringLiteral("hasBanner"), body.value(QLatin1StringView("hasBanner")).toBool()},
+                        {QStringLiteral("mediaVersion"),
+                         QString::fromLatin1(QUrl::toPercentEncoding(body.value(QLatin1StringView("mediaVersion")).toString().left(40)))}};
     QStringList fandoms;
     for (const QJsonValue &f : body.value(QLatin1StringView("fandoms")).toArray())
         if (fandoms.size() < 100)

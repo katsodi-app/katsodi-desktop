@@ -173,6 +173,7 @@ qt_add_qml_module(katsodi
     qml/controls/KTextField.qml
     qml/controls/Segmented.qml
     qml/controls/Scrub.qml
+    qml/controls/Avatar.qml
     qml/controls/PlayButton.qml
     qml/controls/PageHero.qml
     qml/controls/SectionTitle.qml
@@ -201,6 +202,7 @@ qt_add_qml_module(katsodi
     qml/screens/PlayerStage.qml
     qml/screens/DemoPanel.qml
     qml/screens/DrawOverlay.qml
+    qml/screens/EditProfileDialog.qml
     qml/screens/SharePicker.qml
     qml/screens/BrowserDisclaimer.qml
     qml/screens/BrowserAccess.qml

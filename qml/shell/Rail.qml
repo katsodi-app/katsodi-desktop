@@ -10,7 +10,7 @@ import Katsodi.Ui
 Glass {
     id: rail
     property string current: "home"
-    signal navigate(string name)
+    signal navigate(string name, string id)
     signal searchRequested()
     implicitWidth: 64
     radius: 28
@@ -61,7 +61,7 @@ Glass {
             Layout.bottomMargin: 14
             implicitWidth: 44; implicitHeight: 44
             hoverEnabled: true
-            onClicked: rail.navigate("home")
+            onClicked: rail.navigate("home", "")
             Accessible.name: "Katsodi"
             contentItem: Logo { size: 40; scale: parent.hovered ? 1.06 : 1; Behavior on scale { NumberAnimation { duration: K.fast } } }
             background: Item {}
@@ -76,7 +76,7 @@ Glass {
                 iconName: modelData.icon
                 tip: modelData.label
                 on: rail.section === modelData.name
-                onClicked: rail.navigate(modelData.name)
+                onClicked: rail.navigate(modelData.name, "")
             }
         }
         RailButton {
@@ -94,7 +94,7 @@ Glass {
             iconName: "settings"
             tip: I18n.s.navSettings
             on: rail.section === "settings"
-            onClicked: rail.navigate("settings")
+            onClicked: rail.navigate("settings", "")
         }
         AbstractButton {
             id: account
@@ -107,21 +107,23 @@ Glass {
             ToolTip.visible: hovered
             ToolTip.delay: 450
             ToolTip.text: Account.signedIn ? Account.displayName : I18n.s.signIn
-            onClicked: rail.navigate(Account.signedIn ? "settings" : "signin")
+            // Your own profile (the settings are the slider icon above).
+            onClicked: Account.signedIn && Account.username ? rail.navigate("profile", Account.username)
+                                                            : rail.navigate(Account.signedIn ? "settings" : "signin", "")
             background: Rectangle {
                 radius: 22
                 color: Theme.c.selected
                 border.width: account.visualFocus ? 2 : (account.hovered ? 1 : 0)
                 border.color: account.visualFocus ? Theme.c.focusRing : K.strokeStrong
             }
-            contentItem: Text {
-                text: Account.signedIn && Account.displayName ? Account.displayName.charAt(0).toUpperCase() : "K"
-                color: Theme.c.accent
-                font.family: Theme.displayFamily
-                font.pixelSize: 18
-                font.weight: Font.Bold
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
+            contentItem: Item {
+                Avatar {
+                    anchors.centerIn: parent
+                    size: 44
+                    userId: Account.userId
+                    hasAvatar: Account.signedIn && Account.hasAvatar
+                    initials: Account.signedIn && Account.displayName ? Account.displayName.charAt(0).toUpperCase() : "K"
+                }
             }
             // Connection dot.
             Rectangle {

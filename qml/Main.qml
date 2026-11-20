@@ -64,6 +64,9 @@ ApplicationWindow {
             Music.shelf = "popular"
             if (id === "full") nowPlaying.open()
             else Tune.playList(Music.tracks, 0, false)
+        } else if (name === "profile" && id === "me") {
+            // Development capture only: your own profile.
+            navigate("profile", Account.username)
         } else if (name === "create") {
             create.open()
         } else {
@@ -103,7 +106,7 @@ ApplicationWindow {
         anchors.bottom: parent.bottom
         anchors.margins: 14
         current: window.route.name
-        onNavigate: (name) => window.navigate(name)
+        onNavigate: (name, id) => window.navigate(name, id || "")
         onSearchRequested: search.open()
     }
 

@@ -2,6 +2,8 @@
 
 #include <QJsonObject>
 #include <QObject>
+#include <QRectF>
+#include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -55,6 +57,14 @@ public:
     /** "remove", "block" or "unblock". */
     Q_INVOKABLE void change(const QString &userId, const QString &operation);
     Q_INVOKABLE void openProfile(const QString &username);
+    /** Your own profile: name, @username, bio (280) and fandom ids. */
+    Q_INVOKABLE void saveProfile(const QString &displayName, const QString &username, const QString &bio,
+                                 const QStringList &fandoms);
+    /** A new avatar or banner from a picture file, cropped to the middle (1:1 / 3:1). */
+    Q_INVOKABLE void uploadMedia(const QString &kind, const QUrl &file);
+    Q_INVOKABLE void removeMedia(const QString &kind);
+    /** The centred crop for a picture of this size (fractions), as the website's cropper sends. */
+    static QRectF centredCrop(QSize image, double aspect);
 
     /** Applies a friends overview (public for tests). */
     void applyOverview(const QJsonObject &body);
@@ -66,6 +76,8 @@ public:
 signals:
     void changed();
     void profileChanged();
+    /** Your profile was saved (the editor closes). */
+    void profileSaved();
 
 private:
     void act(const QByteArray &verb, const QString &path, const QJsonObject &body);
