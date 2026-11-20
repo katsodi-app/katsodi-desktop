@@ -151,6 +151,8 @@ public:
     Q_INVOKABLE bool setPlayback(const QString &state, double position);
     /** Adds a link to the queue; false when the link is not acceptable. */
     Q_INVOKABLE bool addToQueue(const QString &url);
+    /** Host: makes a link the room's source now (it passes through the queue). */
+    Q_INVOKABLE bool playNow(const QString &url);
 
     Q_INVOKABLE void open(const QString &roomId);
     Q_INVOKABLE void close();
@@ -223,6 +225,7 @@ private:
     void queueAction(const QString &path, bool remove);
     QString m_embedUrl, m_embedProvider, m_embedFor; // m_embedFor: the source it was resolved for
     QVariantMap m_media;
+    QString m_playNow; // a link queued by playNow, played once it is in the queue
     bool m_loading = false, m_joined = false, m_sending = false, m_joining = false, m_inFlight = false;
     quint64 m_generation = 0;
 };

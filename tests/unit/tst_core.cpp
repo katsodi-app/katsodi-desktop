@@ -413,6 +413,10 @@ private slots:
         QCOMPARE(syncSource(QStringLiteral("https://soundcloud.com/forss/flickermood")), QStringLiteral("soundcloud"));
         QCOMPARE(syncSource(QStringLiteral("https:" "//open.spotify.com/track/4HCOHRCSQelz2GPX8iTamO")), QStringLiteral("spotify"));
         QCOMPARE(syncSource(QStringLiteral("https:" "//open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")), QString());
+        QCOMPARE(syncSource(QStringLiteral("https:" "//www.netflix.com/watch/81234567")), QStringLiteral("service"));
+        QCOMPARE(streamingService(QStringLiteral("https:" "//play.hbomax.com/video/watch/a/b")), QStringLiteral("hbomax"));
+        QCOMPARE(streamingService(QStringLiteral("https:" "//netflix.com.evil.org/watch/1")), QString());
+        QCOMPARE(streamingService(QStringLiteral("http:" "//www.netflix.com/browse")), QString());
         // VK Video syncs like the website (its player API).
         QCOMPARE(syncSource(QStringLiteral("https://vkvideo.ru/video-218668913_456242265")), QStringLiteral("vk"));
         QCOMPARE(syncSource(QStringLiteral("https://vk.com/video-1_2")), QStringLiteral("vk"));

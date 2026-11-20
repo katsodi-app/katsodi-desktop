@@ -148,6 +148,29 @@ Scroller {
             }
         }
 
+        // Sign-ins to subscription services and Spotify, kept on this computer.
+        Card {
+            id: servicesCard
+            property string result: ""
+            title: I18n.s.stageServices
+            hint: I18n.s.settingsServicesHint
+            KButton {
+                kind: "ghost"
+                iconName: "leave"
+                text: I18n.s.settingsServicesForget
+                onClicked: servicesCard.result = Links.forgetServiceSignIns() ? I18n.s.settingsServicesForgotten : I18n.s.settingsServicesBusy
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: servicesCard.result !== ""
+                text: servicesCard.result
+                color: K.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+            }
+        }
+
         Card {
             title: I18n.s.account
             hint: Account.signedIn ? I18n.format("accountSignedIn", "name", Account.displayName) : I18n.s.accountSignedOut

@@ -88,6 +88,28 @@ Glass {
 
         Item { Layout.fillHeight: true }
 
+        // The Katsodi Discord (opens in the browser).
+        AbstractButton {
+            Layout.alignment: Qt.AlignHCenter
+            implicitWidth: 44; implicitHeight: 44
+            hoverEnabled: true
+            focusPolicy: Qt.StrongFocus
+            Accessible.name: I18n.s.freeWatchJoin
+            ToolTip.visible: hovered
+            ToolTip.delay: 450
+            ToolTip.text: I18n.s.freeWatchTip
+            onClicked: Links.openExternal(Links.discord)
+            background: Rectangle {
+                radius: 22
+                color: parent.hovered ? "#5865F2" : "transparent"
+                border.width: parent.visualFocus ? 2 : 0
+                border.color: Theme.c.focusRing
+                Behavior on color { ColorAnimation { duration: K.fast } }
+            }
+            contentItem: Item {
+                BrandMark { anchors.centerIn: parent; name: "discord"; size: 22; tint: parent.parent.hovered ? "#ffffff" : "#8C96F8" }
+            }
+        }
         RailButton {
             id: settingsButton
             Layout.alignment: Qt.AlignHCenter

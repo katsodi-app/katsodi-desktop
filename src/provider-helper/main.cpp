@@ -14,6 +14,14 @@
 // - IPC is the anonymous stdin/stdout pipe pair the client created: no
 //   named endpoint another process could connect to. One JSON object per
 //   line, at most 16 KiB, allow-listed commands only.
+// Service mode (--mode service): a subscription service (Netflix, HBO Max,
+// Prime Video, Disney+, Crunchyroll) as the top document, signed in to the
+// person's own account. Its profile lives on this computer (the sign-in
+// stays; Settings removes it). A document-created script finds the page's main
+// <video> (in a child frame too, relayed by postMessage) and answers the same
+// katsodi.poll()/play()/pause()/seek() calls as the player page, so the room
+// keeps it on the shared timeline. Nothing is restreamed: everyone plays
+// their own copy.
 // Browser mode (--mode browser): the room's shared browser. The same
 // isolation, but any http(s) site may load (never the host's own network:
 // loopback, private and link-local addresses, .local names); the page is
@@ -197,6 +205,93 @@ bool privateHost(QString host)
     }
     return false;
 }
+
+// Service mode's page script (see the header). Runs in every frame; the top
+// frame answers the helper, child frames report their video to it.
+const wchar_t *const serviceScript = LR"JS((() => {
+  if (window.__katsodiService) return;
+  window.__katsodiService = true;
+  const isTop = window.top === window;
+  let video = null, events = [], child = null;
+  function find() {
+    let best = null, area = 0;
+    for (const v of document.querySelectorAll("video")) {
+      const r = v.getBoundingClientRect(), a = r.width * r.height;
+      // The largest one with media; a zero-sized one still counts when alone.
+      if ((best === null || a > area) && (v.readyState > 0 || v.duration > 0)) { best = v; area = a; }
+    }
+    return best;
+  }
+  function attach(v) {
+    if (v === video) return;
+    video = v;
+    if (!v) return;
+    for (const [name, ev] of [["play", "play"], ["pause", "pause"], ["ended", "ended"], ["seeked", "seek"]])
+      v.addEventListener(name, () => { if (video === v) events.push(ev); });
+  }
+  function netflixPlayer() {
+    try {
+      const vp = window.netflix.appContext.state.playerApp.getAPI().videoPlayer;
+      const ids = vp.getAllPlayerSessionIds();
+      return ids.length ? vp.getVideoPlayerBySessionId(ids[ids.length - 1]) : null;
+    } catch { return null; }
+  }
+  function command(op, value) {
+    if (!video) return false;
+    if (op === "play") { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
+    else if (op === "pause") video.pause();
+    else if (op === "seek") {
+      // Netflix stops with an error when currentTime is set; its own player seeks.
+      const nf = /(^|\.)netflix\.com$/.test(location.hostname) ? netflixPlayer() : null;
+      if (nf) nf.seek(Math.round(value * 1000)); else video.currentTime = value;
+    } else if (op === "volume") video.volume = Math.max(0, Math.min(1, value / 100));
+    return true;
+  }
+  const state = (v) => ({ playing: !v.paused && !v.ended, position: v.currentTime || 0,
+                          duration: isFinite(v.duration) ? v.duration : 0 });
+  setInterval(() => attach(find()), 500);
+  if (!isTop) {
+    setInterval(() => {
+      if (video) window.top.postMessage({ katsodiFrame: Object.assign(state(video), { events: events.splice(0) }) }, "*");
+    }, 500);
+    window.addEventListener("message", (e) => {
+      const c = e.source === window.top && e.data && e.data.katsodiCommand;
+      if (c && typeof c.op === "string") command(c.op, Number(c.value) || 0);
+    });
+    return;
+  }
+  window.addEventListener("message", (e) => {
+    const s = e.data && e.data.katsodiFrame;
+    if (!s || typeof s !== "object") return;
+    child = { source: e.source, playing: !!s.playing, position: Number(s.position) || 0,
+              duration: Number(s.duration) || 0, at: Date.now() };
+    if (Array.isArray(s.events))
+      for (const ev of s.events.slice(0, 8))
+        if (["play", "pause", "ended", "seek"].includes(ev)) events.push(ev);
+  });
+  const childAlive = () => child && Date.now() - child.at < 3000;
+  function send(op, value) {
+    if (command(op, value)) return;
+    if (childAlive()) try { child.source.postMessage({ katsodiCommand: { op, value } }, "*"); } catch {}
+  }
+  window.katsodi = Object.freeze({
+    play() { send("play", 0); },
+    pause() { send("pause", 0); },
+    seek(s) { s = Number(s); if (isFinite(s) && s >= 0 && s <= 172800) send("seek", s); },
+    volume(v) { v = Number(v); if (isFinite(v)) send("volume", v); },
+    unload() {},
+    poll() {
+      const out = video ? Object.assign({ ready: true }, state(video))
+        : childAlive() ? { ready: true, playing: child.playing, position: child.position, duration: child.duration }
+        : { ready: false, playing: false, position: 0, duration: 0 };
+      out.events = events.splice(0);
+      out.error = "";
+      out.url = location.href.slice(0, 2048);
+      out.title = String(document.title || "").slice(0, 200);
+      return JSON.stringify(out);
+    },
+  });
+})();)JS";
 
 bool browsable(const QUrl &url)
 {
@@ -424,6 +519,8 @@ struct Player {
     // Browser mode.
     bool browser = false;
     bool background = false; // --mode music: plays audio while kept off screen
+    bool service = false; // --mode service: a subscription service as the top document
+    qint64 serviceGeneration = 0;
     double cssWidth = 0, cssHeight = 0;
     int frameInterval = 33; // ms between screencast frames (30 fps)
     int maxWidth = 1920, maxHeight = 1080;
@@ -587,6 +684,19 @@ struct Player {
     {
         const QString kind = command.value(QLatin1StringView("kind")).toString();
         const QString source = command.value(QLatin1StringView("source")).toString();
+        if (service) {
+            const QUrl url(source, QUrl::StrictMode);
+            if (kind != QLatin1StringView("service") || source.size() > 2048 || url.scheme() != QLatin1StringView("https")
+                || !browsable(url) || !view)
+                return;
+            serviceGeneration = qint64(command.value(QLatin1StringView("generation")).toDouble());
+            LPWSTR current = nullptr;
+            view->get_Source(&current);
+            // Already there (the host chose what they were watching): no reload.
+            if (QUrl(take(current)).adjusted(QUrl::RemoveFragment) != url.adjusted(QUrl::RemoveFragment))
+                view->Navigate(reinterpret_cast<LPCWSTR>(url.toString().utf16()));
+            return;
+        }
         static const QStringList kinds{QStringLiteral("youtube"), QStringLiteral("vimeo"), QStringLiteral("soundcloud"),
                                         QStringLiteral("spotify"), QStringLiteral("embed"),
                                         QStringLiteral("vk")};
@@ -656,6 +766,10 @@ struct Player {
         EventRegistrationToken token;
         if (browser) {
             configureBrowser();
+            return;
+        }
+        if (service) {
+            configureService();
             return;
         }
         // Only the provider-only page may be the top document.
@@ -741,6 +855,97 @@ struct Player {
             LPWSTR uri = nullptr;
             request->get_Uri(&uri);
             if (isPage(take(uri)))
+                return S_OK;
+            ComPtr<ICoreWebView2WebResourceResponse> response;
+            environment->CreateWebResourceResponse(nullptr, 403, L"Blocked", L"", &response);
+            args->put_Response(response.Get());
+            return S_OK;
+        }).Get(), &token);
+    }
+
+    void configureService()
+    {
+        EventRegistrationToken token;
+        view->AddScriptToExecuteOnDocumentCreated(serviceScript, nullptr);
+        // Any public https page may be the top document (the services sign in
+        // through their own and partner domains); never this computer's network.
+        view->add_NavigationStarting(Callback<ICoreWebView2NavigationStartingEventHandler>(
+            [](ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args) -> HRESULT {
+            LPWSTR uri = nullptr;
+            args->get_Uri(&uri);
+            const QUrl url(take(uri));
+            if (url.scheme() != QLatin1StringView("https") || !browsable(url))
+                args->put_Cancel(TRUE);
+            return S_OK;
+        }).Get(), &token);
+        view->add_FrameNavigationStarting(Callback<ICoreWebView2NavigationStartingEventHandler>(
+            [](ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args) -> HRESULT {
+            LPWSTR uri = nullptr;
+            args->get_Uri(&uri);
+            const QUrl url(take(uri));
+            const QString scheme = url.scheme();
+            if (!((scheme == QLatin1StringView("https") && browsable(url)) || scheme == QLatin1StringView("about")
+                  || scheme == QLatin1StringView("data") || scheme == QLatin1StringView("blob")))
+                args->put_Cancel(TRUE);
+            return S_OK;
+        }).Get(), &token);
+        // Sign-in and "open in a new window" links stay in this view.
+        view->add_NewWindowRequested(Callback<ICoreWebView2NewWindowRequestedEventHandler>(
+            [this](ICoreWebView2 *, ICoreWebView2NewWindowRequestedEventArgs *args) -> HRESULT {
+            args->put_Handled(TRUE);
+            LPWSTR uri = nullptr;
+            args->get_Uri(&uri);
+            BOOL user = FALSE;
+            args->get_IsUserInitiated(&user);
+            const QUrl url(take(uri));
+            if (user && url.scheme() == QLatin1StringView("https") && browsable(url) && url.toString().size() <= 2048)
+                view->Navigate(reinterpret_cast<LPCWSTR>(url.toString().utf16()));
+            return S_OK;
+        }).Get(), &token);
+        view->add_ContainsFullScreenElementChanged(Callback<ICoreWebView2ContainsFullScreenElementChangedEventHandler>(
+            [](ICoreWebView2 *sender, IUnknown *) -> HRESULT {
+            BOOL full = FALSE;
+            sender->get_ContainsFullScreenElement(&full);
+            emitLine({{"ev", "fullscreen"}, {"value", bool(full)}});
+            return S_OK;
+        }).Get(), &token);
+        view->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>(
+            [this](ICoreWebView2 *, ICoreWebView2NavigationCompletedEventArgs *) -> HRESULT {
+            pageReady = true;
+            emitLine({{QStringLiteral("ev"), QStringLiteral("page")}});
+            return S_OK;
+        }).Get(), &token);
+        view->add_PermissionRequested(Callback<ICoreWebView2PermissionRequestedEventHandler>(
+            [](ICoreWebView2 *, ICoreWebView2PermissionRequestedEventArgs *args) -> HRESULT {
+            args->put_State(COREWEBVIEW2_PERMISSION_STATE_DENY);
+            return S_OK;
+        }).Get(), &token);
+        view->add_ProcessFailed(Callback<ICoreWebView2ProcessFailedEventHandler>(
+            [](ICoreWebView2 *, ICoreWebView2ProcessFailedEventArgs *) -> HRESULT {
+            emitError(QStringLiteral("renderer"));
+            return S_OK;
+        }).Get(), &token);
+        ComPtr<ICoreWebView2_4> view4;
+        if (SUCCEEDED(view.As(&view4)))
+            view4->add_DownloadStarting(Callback<ICoreWebView2DownloadStartingEventHandler>(
+                [](ICoreWebView2 *, ICoreWebView2DownloadStartingEventArgs *args) -> HRESULT {
+                args->put_Cancel(TRUE);
+                args->put_Handled(TRUE);
+                return S_OK;
+            }).Get(), &token);
+        // Requests to this computer's network are refused (only those are
+        // filtered, so the video's own requests are not slowed down).
+        for (const wchar_t *filter : {L"http://*", L"*://localhost*", L"*://127.*", L"*://10.*", L"*://192.168.*",
+                                      L"*://172.*", L"*://169.254.*", L"*://[*", L"*.local/*", L"*.lan/*", L"*.internal/*"})
+            view->AddWebResourceRequestedFilter(filter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+        view->add_WebResourceRequested(Callback<ICoreWebView2WebResourceRequestedEventHandler>(
+            [this](ICoreWebView2 *, ICoreWebView2WebResourceRequestedEventArgs *args) -> HRESULT {
+            ComPtr<ICoreWebView2WebResourceRequest> request;
+            args->get_Request(&request);
+            LPWSTR uri = nullptr;
+            request->get_Uri(&uri);
+            const QUrl url(take(uri));
+            if (url.scheme() == QLatin1StringView("https") && !privateHost(url.host()))
                 return S_OK;
             ComPtr<ICoreWebView2WebResourceResponse> response;
             environment->CreateWebResourceResponse(nullptr, 403, L"Blocked", L"", &response);
@@ -901,6 +1106,7 @@ int main(int argc, char *argv[])
         {
             player.browser = args[i + 1] == QLatin1StringView("browser");
             player.background = args[i + 1] == QLatin1StringView("music");
+            player.service = args[i + 1] == QLatin1StringView("service");
         }
     }
     if (!acceptableOrigin(origin) || !player.parent || !IsWindow(player.parent)) {
@@ -928,8 +1134,14 @@ int main(int argc, char *argv[])
         return 3;
     }
 
-    // A throwaway folder: nothing of the provider's session survives the process.
-    const QString dataFolder = QDir::tempPath() + QStringLiteral("/katsodi-player-%1").arg(GetCurrentProcessId());
+    // A throwaway folder: nothing of the provider's session survives the
+    // process. Service mode keeps one folder: the person's own sign-ins
+    // (Netflix and the like) stay on this computer until Settings removes them.
+    const bool keepProfile = player.service;
+    const QString accounts = QDir(qEnvironmentVariable("LOCALAPPDATA")).filePath(QStringLiteral("Katsodi/accounts"));
+    const QString dataFolder = keepProfile && !qEnvironmentVariable("LOCALAPPDATA").isEmpty()
+        ? accounts
+        : QDir::tempPath() + QStringLiteral("/katsodi-player-%1").arg(GetCurrentProcessId());
     // Profiles of helpers that were killed (not closed) are swept here.
     for (const QFileInfo &stale : QDir(QDir::tempPath()).entryInfoList({QStringLiteral("katsodi-player-*")}, QDir::Dirs)) {
         bool ok = false;
@@ -950,7 +1162,7 @@ int main(int argc, char *argv[])
         flags += QStringLiteral(" --renderer-process-limit=1");
     // The shared browser keeps painting for the others while its window is
     // off screen (the host is on another screen of the app).
-    if (player.browser || player.background)
+    if (player.browser || player.background || player.service)
         flags += QStringLiteral(" --disable-features=CalculateNativeWinOcclusion --disable-renderer-backgrounding"
                                 " --disable-background-timer-throttling");
     options->put_AdditionalBrowserArguments(reinterpret_cast<LPCWSTR>(flags.utf16()));
@@ -1009,7 +1221,14 @@ int main(int argc, char *argv[])
                                               ? L"about:blank"
                                               : reinterpret_cast<LPCWSTR>(player.pendingUrl.utf16()));
                 });
-            else
+            else if (player.service) {
+                // No player page: the first load names the service's own page.
+                player.pageReady = true;
+                if (!player.pendingLoad.isEmpty()) {
+                    player.load(player.pendingLoad);
+                    player.pendingLoad = {};
+                }
+            } else
                 player.view->Navigate(reinterpret_cast<LPCWSTR>(player.page.toString().utf16()));
             emitLine({{QStringLiteral("ev"), QStringLiteral("started")}});
             return S_OK;
@@ -1059,6 +1278,8 @@ int main(int argc, char *argv[])
             player.lastState = text;
             QJsonObject out = state;
             out.insert(QStringLiteral("ev"), QStringLiteral("state"));
+            if (player.service)
+                out.insert(QStringLiteral("generation"), double(player.serviceGeneration));
             emitLine(out);
         });
     });
@@ -1110,9 +1331,9 @@ int main(int argc, char *argv[])
             player.selectTab(command.value(QLatin1StringView("id")).toInt());
         } else if (player.browser && op == QLatin1StringView("closeTab")) {
             player.closeTab(command.value(QLatin1StringView("id")).toInt());
-        } else if (player.browser && op == QLatin1StringView("back")) {
+        } else if ((player.browser || player.service) && op == QLatin1StringView("back") && player.view) {
             player.view->GoBack();
-        } else if (player.browser && op == QLatin1StringView("forward")) {
+        } else if ((player.browser || player.service) && op == QLatin1StringView("forward") && player.view) {
             player.view->GoForward();
         } else if (player.browser && op == QLatin1StringView("reload")) {
             player.view->Reload();
@@ -1147,7 +1368,7 @@ int main(int argc, char *argv[])
     ShowWindow(player.host, SW_HIDE);
     CoUninitialize();
     // The browser processes release the folder shortly after Close().
-    for (int attempt = 0; attempt < 10 && QDir(dataFolder).exists(); ++attempt) {
+    for (int attempt = 0; !keepProfile && attempt < 10 && QDir(dataFolder).exists(); ++attempt) {
         if (QDir(dataFolder).removeRecursively())
             break;
         Sleep(100);

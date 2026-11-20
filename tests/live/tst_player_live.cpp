@@ -255,6 +255,63 @@ private slots:
         if (!music.waitForFinished(5000))
             music.kill();
     }
+    // Service mode (--mode service): a public page with a <video> stands in for
+    // a subscription service. The page script finds the video and answers
+    // poll/play/seek/pause like the player page, with the load's generation.
+    void serviceMode()
+    {
+        QProcess service;
+        service.setProgram(QCoreApplication::applicationDirPath() + "/katsodi-player.exe");
+        service.setArguments({"--origin", qEnvironmentVariable("KATSODI_API_ORIGIN", "http://127.0.0.1:8787"), "--parent",
+                              QString::number(quintptr(m_window.winId())), "--mode", "service"});
+        service.start();
+        QVERIFY(service.waitForStarted(5000));
+        auto command = [&](const QJsonObject &c) { service.write(QJsonDocument(c).toJson(QJsonDocument::Compact) + '\n'); };
+        command({{"op", "geometry"}, {"x", 0}, {"y", 0}, {"w", 480}, {"h", 270}, {"radius", 13}});
+        command({{"op", "visible"}, {"value", true}});
+        command({{"op", "load"}, {"generation", 7.0}, {"kind", "service"},
+                 {"source", "https:" "//interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"}});
+        QByteArray buffer;
+        QJsonObject last;
+        QStringList seen;
+        auto waitUntil = [&](const std::function<bool()> &condition, int ms) {
+            QElapsedTimer timer;
+            timer.start();
+            while (timer.elapsed() < ms) {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+                service.waitForReadyRead(50);
+                buffer += service.readAllStandardOutput();
+                qsizetype end;
+                while ((end = buffer.indexOf('\n')) >= 0) {
+                    const QJsonObject event = QJsonDocument::fromJson(buffer.left(end)).object();
+                    buffer.remove(0, end + 1);
+                    seen.append(event.value("ev").toString());
+                    if (event.value("ev").toString() == "state")
+                        last = event;
+                }
+                if (condition())
+                    return true;
+            }
+            return false;
+        };
+        QVERIFY2(waitUntil([&] { return seen.contains("page"); }, 30000), "service mode: page did not load");
+        QVERIFY2(waitUntil([&] { return last.value("ready").toBool(); }, 20000), "service mode: no video found");
+        QCOMPARE(qint64(last.value("generation").toDouble()), 7);
+        QVERIFY(last.value("url").toString().startsWith("https:" "//interactive-examples.mdn.mozilla.net/"));
+        command({{"op", "volume"}, {"value", 0}});
+        command({{"op", "play"}});
+        QVERIFY2(waitUntil([&] { return last.value("playing").toBool() && last.value("position").toDouble() > 0.5; }, 15000),
+                 "service mode: did not play");
+        command({{"op", "seek"}, {"position", 3.0}});
+        command({{"op", "pause"}});
+        QVERIFY2(waitUntil([&] { return !last.value("playing").toBool() && std::abs(last.value("position").toDouble() - 3.0) < 1.0; }, 10000),
+                 qPrintable("service mode: seek/pause failed: " + QJsonDocument(last).toJson(QJsonDocument::Compact)));
+        qInfo("service mode: events %s; last %s", qPrintable(seen.mid(0, 10).join(',')),
+              QJsonDocument(last).toJson(QJsonDocument::Compact).left(300).constData());
+        service.closeWriteChannel();
+        if (!service.waitForFinished(5000))
+            service.kill();
+    }
     // The shared browser (--mode browser): a real site streams JPEG frames,
     // a member's keys reach the page, the host's own network is refused and
     // the page keeps painting while its window is off screen.

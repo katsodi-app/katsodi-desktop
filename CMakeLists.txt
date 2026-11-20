@@ -170,6 +170,8 @@ qt_add_qml_module(katsodi
     qml/theme/K.qml
     qml/controls/Glass.qml
     qml/controls/Icon.qml
+    qml/controls/BrandMark.qml
+    qml/controls/ServiceLogo.qml
     qml/controls/IconButton.qml
     qml/controls/KButton.qml
     qml/controls/KTextField.qml
@@ -206,6 +208,9 @@ qt_add_qml_module(katsodi
     qml/screens/DrawOverlay.qml
     qml/screens/EditProfileDialog.qml
     qml/screens/MusicRoomHero.qml
+    qml/screens/ServicesPanel.qml
+    qml/screens/ServiceStrip.qml
+    qml/screens/DiscordCard.qml
     qml/screens/SharePicker.qml
     qml/screens/BrowserDisclaimer.qml
     qml/screens/BrowserAccess.qml

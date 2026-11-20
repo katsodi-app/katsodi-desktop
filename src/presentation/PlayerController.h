@@ -39,6 +39,9 @@ class PlayerController : public QObject {
     Q_PROPERTY(int volume READ volume WRITE setVolume NOTIFY volumeChanged)
     /** True while a popup covers the stage: the helper window hides. */
     Q_PROPERTY(bool obscured READ obscured WRITE setObscured NOTIFY changed)
+    /** A subscription service page (Netflix and the like): where it is now. */
+    Q_PROPERTY(QString pageUrl READ pageUrl NOTIFY progress)
+    Q_PROPERTY(QString pageTitle READ pageTitle NOTIFY progress)
 public:
     PlayerController(RoomController *room, Preferences *preferences, QUrl origin, QString helperPath,
                      QObject *parent = nullptr);
@@ -71,6 +74,10 @@ public:
     /** Host only: publishes a new position. */
     Q_INVOKABLE void seek(double seconds);
     Q_INVOKABLE void retry();
+    QString pageUrl() const { return m_pageUrl; }
+    QString pageTitle() const { return m_pageTitle; }
+    /** A service page: one step back in its own history. */
+    Q_INVOKABLE void back();
     /** Stops the helper now (client exit). */
     void shutdown();
 
@@ -120,6 +127,10 @@ private:
     QString m_pendingState;
     double m_pendingPosition = -1;
     bool m_audio = false; // the helper runs in music mode, off screen
+    QString m_helperMode; // "", "music" or "service": the running helper's mode
+    QString wantedMode() const;
+    bool m_servicePage = false; // service mode: a page is loaded (shown even without a video)
+    QString m_pageUrl, m_pageTitle;
 };
 
 } // namespace katsodi

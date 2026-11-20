@@ -1,5 +1,6 @@
 #include "domain/Text.h"
 
+#include <QHash>
 #include <QRegularExpression>
 #include <QUrl>
 #include <QUrlQuery>
@@ -101,6 +102,22 @@ QString youtubeVideoId(const QString &input)
     return valid.match(id).hasMatch() ? id : QString();
 }
 
+QString streamingService(const QString &input)
+{
+    const QUrl url(input.trimmed(), QUrl::StrictMode);
+    if (url.scheme() != QLatin1StringView("https") || !url.userInfo().isEmpty())
+        return {};
+    static const QHash<QString, QString> hosts{
+        {QStringLiteral("netflix.com"), QStringLiteral("netflix")}, {QStringLiteral("www.netflix.com"), QStringLiteral("netflix")},
+        {QStringLiteral("hbomax.com"), QStringLiteral("hbomax")}, {QStringLiteral("www.hbomax.com"), QStringLiteral("hbomax")},
+        {QStringLiteral("play.hbomax.com"), QStringLiteral("hbomax")}, {QStringLiteral("max.com"), QStringLiteral("hbomax")},
+        {QStringLiteral("www.max.com"), QStringLiteral("hbomax")}, {QStringLiteral("play.max.com"), QStringLiteral("hbomax")},
+        {QStringLiteral("primevideo.com"), QStringLiteral("primevideo")}, {QStringLiteral("www.primevideo.com"), QStringLiteral("primevideo")},
+        {QStringLiteral("disneyplus.com"), QStringLiteral("disneyplus")}, {QStringLiteral("www.disneyplus.com"), QStringLiteral("disneyplus")},
+        {QStringLiteral("crunchyroll.com"), QStringLiteral("crunchyroll")}, {QStringLiteral("www.crunchyroll.com"), QStringLiteral("crunchyroll")}};
+    return hosts.value(url.host().toLower());
+}
+
 QString syncSource(const QString &input)
 {
     if (!youtubeVideoId(input).isEmpty())
@@ -121,6 +138,9 @@ QString syncSource(const QString &input)
             || (url.path() == QLatin1StringView("/video_ext.php") && QUrlQuery(url).hasQueryItem(QStringLiteral("oid"))
                 && QUrlQuery(url).hasQueryItem(QStringLiteral("id")) && QUrlQuery(url).hasQueryItem(QStringLiteral("hash")))))
         return QStringLiteral("vk");
+    // A subscription service: each person plays it signed in to their own account.
+    if (!streamingService(input).isEmpty())
+        return QStringLiteral("service");
     // A Spotify track: its iFrame API plays, pauses and seeks (the website plays it per person).
     static const QRegularExpression spotifyTrack(QStringLiteral(R"(^(?:/intl-[a-z-]+)?/track/[A-Za-z0-9]{22}/?$)"));
     if (host == QLatin1StringView("open.spotify.com") && spotifyTrack.match(url.path()).hasMatch())

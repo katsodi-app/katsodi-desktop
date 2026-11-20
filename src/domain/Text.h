@@ -39,6 +39,12 @@ QString youtubeVideoId(const QString &url);
  * playback). Mirrors syncSource() in src/lib/playback.ts.
  */
 QString syncSource(const QString &url);
+/**
+ * The subscription service an https link belongs to ("netflix", "hbomax",
+ * "primevideo", "disneyplus", "crunchyroll"), by exact host; empty otherwise.
+ * As streamingService in src/lib/providers.ts.
+ */
+QString streamingService(const QString &url);
 
 /** Replaces {key} placeholders. Unknown keys stay as written. */
 QString formatText(QString text, const QString &key, const QString &value);

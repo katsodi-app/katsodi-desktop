@@ -215,11 +215,14 @@ Item {
 
                     // Player or demo, one at a time, as on the website.
                     Segmented {
-                        visible: Demo.available && Room.joined && !Room.closed && !screen.stageFull && Room.format !== "music"
+                        visible: Room.joined && !Room.closed && !screen.stageFull && Room.format !== "music"
                         readonly property bool live: Room.demoStatus !== ""
                         model: [{ value: "player", label: I18n.s.stagePlayer },
-                                { value: "demo", label: I18n.s.stageScreen + (live && !Demo.browserDemo ? "  •" : "") },
-                                { value: "browser", label: I18n.s.browserStart + (live && Demo.browserDemo ? "  •" : "") }]
+                                { value: "services", label: I18n.s.stageServices }]
+                               .concat(Demo.available
+                                   ? [{ value: "demo", label: I18n.s.stageScreen + (live && !Demo.browserDemo ? "  •" : "") },
+                                      { value: "browser", label: I18n.s.browserStart + (live && Demo.browserDemo ? "  •" : "") }]
+                                   : [])
                         current: screen.stageMode
                         onSelected: (value) => screen.stageMode = value
                         Accessible.name: I18n.s.stageSwitch
@@ -234,19 +237,36 @@ Item {
                             Layout.alignment: Qt.AlignTop
                             Layout.topMargin: 1
                             size: 16
-                            name: screen.stageMode === "browser" ? "globe" : screen.stageMode === "demo" ? "monitor" : (Room.format === "music" ? "music" : "video")
+                            name: screen.stageMode === "browser" ? "globe" : screen.stageMode === "demo" ? "monitor" : screen.stageMode === "services" && Room.format !== "music" ? "star" : (Room.format === "music" ? "music" : "video")
                             color: Theme.c.accent
                         }
                         Text {
                             Layout.fillWidth: true
                             text: screen.stageMode === "browser" ? I18n.s.stageAboutBrowser
                                   : screen.stageMode === "demo" ? I18n.s.stageAboutScreen
+                                  : screen.stageMode === "services" && Room.format !== "music" ? I18n.s.stageAboutServices
                                   : Room.format === "music" ? I18n.s.stageAboutMusic : I18n.s.stageAboutPlayer
                             color: K.muted
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
                             lineHeight: 1.15
                             wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    // Subscription services: each person with their own account, one timeline.
+                    Flickable {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        visible: screen.stageMode === "services" && Room.format !== "music" && Room.joined && !Room.closed
+                        clip: true
+                        contentWidth: width
+                        contentHeight: servicesPanel.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        ServicesPanel {
+                            id: servicesPanel
+                            width: parent.width
+                            onOpened: screen.stageMode = "player"
                         }
                     }
 
@@ -295,7 +315,8 @@ Item {
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: Room.source ? Links.host(Room.source) : I18n.s.stageNoSource
+                                    text: Room.syncKind === "service" && Player.pageTitle ? Player.pageTitle
+                                          : Room.source ? Links.host(Room.source) : I18n.s.stageNoSource
                                     color: K.text
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 20
@@ -337,15 +358,31 @@ Item {
                                     }
                                 }
                             }
+                            // A service page: one step back, and (host) "watch this together".
+                            IconButton {
+                                visible: Room.syncKind === "service"
+                                iconName: "back"
+                                tip: I18n.s.back
+                                onClicked: Player.back()
+                            }
                             KButton {
-                                visible: Room.source !== "" && stage.width >= 620
+                                visible: Room.syncKind === "service" && Room.canControl && Player.pageUrl !== ""
+                                         && Player.pageUrl !== Room.source && Links.service(Player.pageUrl) !== ""
+                                kind: "accent"; small: true
+                                iconName: "rooms"
+                                text: I18n.s.servicesTogether
+                                enabled: !Room.queueing
+                                onClicked: Room.playNow(Player.pageUrl)
+                            }
+                            KButton {
+                                visible: Room.source !== "" && stage.width >= 620 && Room.syncKind !== "service"
                                 kind: "ghost"; small: true
                                 iconName: "link"
                                 text: I18n.s.stageOpenSource
                                 onClicked: Links.openExternal(Room.source)
                             }
                             IconButton {
-                                visible: Room.source !== "" && stage.width < 620
+                                visible: Room.source !== "" && stage.width < 620 && Room.syncKind !== "service"
                                 iconName: "link"
                                 tip: I18n.s.stageOpenSource
                                 onClicked: Links.openExternal(Room.source)

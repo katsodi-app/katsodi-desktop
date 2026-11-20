@@ -1,0 +1,133 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Katsodi.App
+import Katsodi.Ui
+
+// A video room's subscription services, watched together the way Rave does
+// it: everyone signs in to their own account in the room's player (the
+// sign-in stays on this computer) and the room keeps play, pause and the
+// position shared. Nothing is restreamed; each person needs a subscription.
+Item {
+    id: panel
+    signal opened()
+
+    readonly property var services: [
+        { id: "netflix", name: "Netflix", start: "https://www.netflix.com/browse" },
+        { id: "hbomax", name: "HBO Max", start: "https://play.hbomax.com/" },
+        { id: "primevideo", name: "Prime Video", start: "https://www.primevideo.com/" },
+        { id: "disneyplus", name: "Disney+", start: "https://www.disneyplus.com/" },
+        { id: "crunchyroll", name: "Crunchyroll", start: "https://www.crunchyroll.com/" }
+    ]
+    readonly property string current: Room.source ? Links.service(Room.source) : ""
+    implicitHeight: content.implicitHeight
+
+    ColumnLayout {
+        id: content
+        anchors.left: parent.left
+        anchors.right: parent.right
+        spacing: 16
+
+        // How it works, in three short steps.
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            Repeater {
+                model: [I18n.s.servicesStep1, I18n.s.servicesStep2, I18n.s.servicesStep3]
+                delegate: Rectangle {
+                    required property string modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: step.implicitHeight + 24
+                    radius: 14
+                    color: K.glass
+                    border.width: 1
+                    border.color: K.stroke
+                    RowLayout {
+                        id: step
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 10
+                        Rectangle {
+                            Layout.alignment: Qt.AlignTop
+                            implicitWidth: 26; implicitHeight: 26; radius: 13
+                            color: Theme.c.selected
+                            Text { anchors.centerIn: parent; text: index + 1; color: Theme.c.accent
+                                   font.family: Theme.fontFamily; font.pixelSize: 13; font.weight: Font.Bold }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData
+                            color: K.text
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+            }
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: Math.max(2, Math.min(5, Math.floor(panel.width / 170)))
+            columnSpacing: 10
+            rowSpacing: 10
+            Repeater {
+                model: panel.services
+                delegate: AbstractButton {
+                    id: tile
+                    required property var modelData
+                    readonly property bool live: panel.current === modelData.id
+                    Layout.fillWidth: true
+                    implicitHeight: 118
+                    hoverEnabled: true
+                    enabled: Room.canControl && !Room.queueing
+                    Accessible.name: modelData.name
+                    ToolTip.visible: hovered && !Room.canControl
+                    ToolTip.delay: 400
+                    ToolTip.text: I18n.s.servicesHostOnly
+                    background: Rectangle {
+                        radius: 18
+                        color: tile.live ? Qt.alpha(Theme.c.primary, 0.12) : tile.hovered ? K.glassHover : K.glass
+                        border.width: tile.live ? 2 : 1
+                        border.color: tile.live ? Theme.c.primary : (tile.visualFocus ? Theme.c.focusRing : K.stroke)
+                        Behavior on color { ColorAnimation { duration: K.fast } }
+                    }
+                    contentItem: ColumnLayout {
+                        spacing: 8
+                        opacity: Room.canControl ? 1 : 0.75
+                        ServiceLogo {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.topMargin: 6
+                            service: tile.modelData.id
+                            height: 34
+                        }
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: tile.live ? I18n.s.servicesNow : tile.modelData.name
+                            color: tile.live ? Theme.c.accent : K.muted
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                    onClicked: {
+                        if (Room.playNow(modelData.start))
+                            panel.opened()
+                    }
+                }
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: Room.canControl ? I18n.s.servicesNoteHost : I18n.s.servicesNoteMember
+            color: K.muted
+            font.family: Theme.fontFamily
+            font.pixelSize: 12
+            wrapMode: Text.WordWrap
+        }
+    }
+}

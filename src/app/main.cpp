@@ -1,5 +1,6 @@
 // Katsodi desktop client: application-owned Qt Quick interface. It renders
 // no website pages; shared data comes from /api/native/v1 on the server.
+#include "domain/Text.h"
 #include "BuildConfig.h"
 #include "application/Session.h"
 #include "infrastructure/api/ApiClient.h"
@@ -71,7 +72,10 @@ QUrl apiOrigin()
 /** Opens only http(s) addresses in the system browser. */
 class Links : public QObject {
     Q_OBJECT
+    /** The Katsodi Discord invitation. */
+    Q_PROPERTY(QString discord READ discord CONSTANT)
 public:
+    QString discord() const { return QStringLiteral("https://discord.gg/hDpZq49wCU"); }
     using QObject::QObject;
     Q_INVOKABLE bool openExternal(const QString &address) const
     {
@@ -82,6 +86,21 @@ public:
         return QDesktopServices::openUrl(url);
     }
     Q_INVOKABLE QString host(const QString &address) const { return QUrl(address).host(); }
+    /**
+     * Removes the sign-ins of the service and music players (the helper's
+     * kept profile). False while a player still uses it (a room or music is
+     * open): those files are locked.
+     */
+    Q_INVOKABLE bool forgetServiceSignIns() const
+    {
+        const QString base = qEnvironmentVariable("LOCALAPPDATA");
+        if (base.isEmpty())
+            return false;
+        QDir folder(QDir(base).filePath(QStringLiteral("Katsodi/accounts")));
+        return !folder.exists() || folder.removeRecursively();
+    }
+    /** "netflix", "hbomax", "primevideo", "disneyplus", "crunchyroll" or "". */
+    Q_INVOKABLE QString service(const QString &address) const { return katsodi::streamingService(address); }
 };
 
 void restoreGeometry(QQuickWindow *window, const Preferences &preferences)

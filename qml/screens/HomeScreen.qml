@@ -16,21 +16,41 @@ Scroller {
     ColumnLayout {
         id: column
         width: page.width
-        spacing: 34
+        spacing: 24
 
         PageHero {
             Layout.fillWidth: true
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
-            Layout.topMargin: Math.max(40, page.height * 0.12)
-            Layout.bottomMargin: 18
+            Layout.topMargin: Math.max(28, page.height * 0.05)
             badge: I18n.s.homeBadge
             title: I18n.s.homeDisplay
             accent: I18n.s.homeAccent
             lead: I18n.s.homeIntro
-            size: Math.max(48, Math.min(104, page.width * 0.085))
+            size: Math.max(44, Math.min(84, page.width * 0.062))
             KButton { text: I18n.s.homeOpenRooms; iconName: "rooms"; onClicked: page.navigate("rooms", "") }
             KButton { kind: "ghost"; text: I18n.s.homeCreate; iconName: "plus"; onClicked: page.createRequested() }
+        }
+
+        // What plays together (logos) and, beside it, the Discord invitation.
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: page.side
+            Layout.rightMargin: page.side
+            columns: page.width >= 1180 ? 2 : 1
+            columnSpacing: 18
+            rowSpacing: 18
+            ServiceStrip {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
+                onPicked: (service) => service === "spotify" || service === "soundcloud"
+                                       ? page.navigate("music", "") : page.createRequested()
+            }
+            DiscordCard {
+                Layout.fillWidth: page.width < 1180
+                Layout.preferredWidth: page.width >= 1180 ? 400 : -1
+                Layout.alignment: Qt.AlignTop
+            }
         }
 
         SectionTitle {

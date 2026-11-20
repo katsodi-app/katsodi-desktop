@@ -115,6 +115,19 @@ void PlayerController::setAudioSurface(QWindow *window)
     roomChanged();
 }
 
+QString PlayerController::wantedMode() const
+{
+    if (m_audio)
+        return QStringLiteral("music");
+    return m_room->syncKind() == QLatin1StringView("service") ? QStringLiteral("service") : QString();
+}
+
+void PlayerController::back()
+{
+    if (m_helperMode == QLatin1StringView("service"))
+        send({{QStringLiteral("op"), QStringLiteral("back")}});
+}
+
 void PlayerController::pushGeometry()
 {
     if (!m_helper || m_helper->state() != QProcess::Running)
@@ -129,7 +142,9 @@ void PlayerController::pushGeometry()
         send({{QStringLiteral("op"), QStringLiteral("visible")}, {QStringLiteral("value"), true}});
         return;
     }
-    const bool show = m_surfaceVisible && !m_obscured && m_ready;
+    // A service page shows as soon as it has loaded (sign-in, browsing), not
+    // only once it has a video.
+    const bool show = m_surfaceVisible && !m_obscured && (m_ready || m_servicePage);
     if (show && m_surface != m_sentGeometry) {
         m_sentGeometry = m_surface;
         send({{QStringLiteral("op"), QStringLiteral("geometry")},
@@ -169,6 +184,13 @@ void PlayerController::roomChanged()
     m_idle.stop();
     if (!available() || !m_wantedByStage || !m_window)
         return;
+    // A helper of another mode (picture, sound only, service) quits first;
+    // the finished handler comes back here.
+    if (m_helper && m_helperMode != wantedMode()) {
+        if (!m_helper->property("stopping").toBool())
+            stopHelper();
+        return;
+    }
     ensureHelper();
     if (source != m_loadedSource) {
         m_loadedSource = source;
@@ -205,8 +227,9 @@ void PlayerController::ensureHelper()
     m_helper->setProgram(m_helperPath);
     m_helper->setArguments({QStringLiteral("--origin"), m_origin.toString(QUrl::RemovePath | QUrl::StripTrailingSlash),
                             QStringLiteral("--parent"), QString::number(quintptr(m_window->winId()))});
-    if (m_audio)
-        m_helper->setArguments(m_helper->arguments() << QStringLiteral("--mode") << QStringLiteral("music"));
+    m_helperMode = wantedMode();
+    if (!m_helperMode.isEmpty())
+        m_helper->setArguments(m_helper->arguments() << QStringLiteral("--mode") << m_helperMode);
     m_helper->setProcessChannelMode(QProcess::SeparateChannels);
     m_helper->setStandardErrorFile(QProcess::nullDevice());
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
@@ -225,6 +248,9 @@ void PlayerController::ensureHelper()
         m_sentGeometry = {};
         m_sentVisible = false;
         emit progress();
+        m_servicePage = false;
+        m_pageUrl.clear();
+        m_pageTitle.clear();
         if (expected) {
             setState(QStringLiteral("off"));
             // Stopped to change mode (picture / sound only): start again if still wanted.
@@ -322,6 +348,13 @@ void PlayerController::handle(const QJsonObject &event)
         setState(QStringLiteral("error"), QStringLiteral("playerFailed"));
         return;
     }
+    if (kind == QLatin1StringView("page") && m_helperMode == QLatin1StringView("service")) {
+        m_servicePage = true;
+        if (m_state == QLatin1StringView("loading"))
+            setState(QStringLiteral("ready"));
+        pushGeometry();
+        return;
+    }
     if (kind != QLatin1StringView("state"))
         return;
     // Answers about an earlier source are dropped.
@@ -334,6 +367,11 @@ void PlayerController::handle(const QJsonObject &event)
                                                                                       : QStringLiteral("playerFailed"));
         pushGeometry();
         return;
+    }
+    if (m_helperMode == QLatin1StringView("service")) {
+        const QUrl page(event.value(QLatin1StringView("url")).toString().left(2048));
+        m_pageUrl = page.scheme() == QLatin1StringView("https") && page.userInfo().isEmpty() ? page.toString() : QString();
+        m_pageTitle = event.value(QLatin1StringView("title")).toString().simplified().left(200);
     }
     const bool wasReady = m_ready;
     m_ready = event.value(QLatin1StringView("ready")).toBool();

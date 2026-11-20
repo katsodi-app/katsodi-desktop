@@ -17,6 +17,7 @@
 #include <QUrlQuery>
 #include <QVariantMap>
 #include <cmath>
+#include <utility>
 
 namespace katsodi {
 
@@ -219,6 +220,18 @@ void RoomController::applySnapshot(const QJsonObject &body)
     }
     if (m_room.format == QLatin1StringView("music"))
         loadTracks();
+    if (!m_playNow.isEmpty()) {
+        const QString wanted = std::exchange(m_playNow, QString());
+        // The server may tidy the link; then it is the newest item.
+        QString id;
+        for (qsizetype i = m_queue.size() - 1; i >= 0 && id.isEmpty(); --i)
+            if (m_queue[i].toMap().value(QStringLiteral("url")).toString() == wanted)
+                id = m_queue[i].toMap().value(QStringLiteral("id")).toString();
+        if (id.isEmpty() && !m_queue.isEmpty())
+            id = m_queue.last().toMap().value(QStringLiteral("id")).toString();
+        if (!id.isEmpty())
+            QTimer::singleShot(0, this, [this, id] { playFromQueue(id); });
+    }
     const QJsonObject playback = body.value(QLatin1StringView("playback")).toObject();
     const QString state = playback.value(QLatin1StringView("state")).toString();
     m_playback = state == QLatin1StringView("playing") || state == QLatin1StringView("paused") ? state : QString();
@@ -487,6 +500,14 @@ bool RoomController::setPlayback(const QString &state, double position)
         emit sendChanged();
         load(false);
     });
+    return true;
+}
+
+bool RoomController::playNow(const QString &url)
+{
+    if (!canControl() || !addToQueue(url))
+        return false;
+    m_playNow = url.trimmed();
     return true;
 }
 
