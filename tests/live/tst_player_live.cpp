@@ -147,6 +147,35 @@ private slots:
     }
     void youtube() { exercise("youtube", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"); }
     void vimeo() { exercise("vimeo", "https://vimeo.com/22439234"); }
+    // Spotify and VK embeds (no shared timeline): their own player in the
+    // frame; other hosts are refused by the page.
+    void embedOnly_data()
+    {
+        QTest::addColumn<QString>("source");
+        QTest::addColumn<bool>("accepted");
+        QTest::newRow("spotify album") << "https://open.spotify.com/embed/album/4aawyAB9vmqN3uQ7FjRGTy" << true;
+        QTest::newRow("vk video") << "https://vk.com/video_ext.php?oid=-22822305&id=456242090&hash=4cdcc5a8fd7f0d3d" << true;
+        QTest::newRow("other host") << "https://www.youtube.com/embed/aqz-KE-bpKQ" << false;
+    }
+    void embedOnly()
+    {
+        QFETCH(QString, source);
+        QFETCH(bool, accepted);
+        ++m_generation;
+        m_last = {};
+        send({{"op", "load"}, {"generation", double(m_generation)}, {"kind", "embed"}, {"source", source}, {"controls", false}});
+        QVERIFY2(waitFor([&] { return m_last.value("ready").toBool() || !m_last.value("error").toString().isEmpty(); }, 20000),
+                 "no answer");
+        QCOMPARE(m_last.value("ready").toBool(), accepted);
+        if (accepted) {
+            QTest::qWait(6000); // the provider's own player draws
+            if (!qEnvironmentVariableIsEmpty("KATSODI_PLAYER_SHOTS"))
+                ownWindowImage().save(qEnvironmentVariable("KATSODI_PLAYER_SHOTS") + "/embed-" + QString(QTest::currentDataTag()).replace(u' ', u'-') + ".png");
+        } else {
+            QCOMPARE(m_last.value("error").toString(), QStringLiteral("unsupported"));
+        }
+        send({{"op", "unload"}});
+    }
     void soundcloud() { exercise("soundcloud", "https://soundcloud.com/forss/flickermood"); }
     // The app's music player (--mode music): the helper sits outside the
     // window's visible area, as MusicPlayerController places it, muted.

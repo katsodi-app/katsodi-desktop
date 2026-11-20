@@ -110,7 +110,8 @@ void PlayerController::pushGeometry()
 void PlayerController::roomChanged()
 {
     const bool open = !m_room->roomId().isEmpty() && !m_room->closed();
-    const QString source = open && !m_room->syncKind().isEmpty() ? m_room->source() : QString();
+    const bool synced = !m_room->syncKind().isEmpty();
+    const QString source = !open ? QString() : synced ? m_room->source() : m_room->embedUrl();
     if (source.isEmpty()) {
         m_wantedByStage = m_wantedByStage && open;
         if (!m_loadedSource.isEmpty()) {
@@ -143,7 +144,7 @@ void PlayerController::roomChanged()
         pushGeometry();
         send({{QStringLiteral("op"), QStringLiteral("load")},
               {QStringLiteral("generation"), double(m_generation)},
-              {QStringLiteral("kind"), m_room->syncKind()},
+              {QStringLiteral("kind"), synced ? m_room->syncKind() : QStringLiteral("embed")},
               {QStringLiteral("source"), source},
               {QStringLiteral("controls"), m_room->canControl()}});
     }
@@ -153,7 +154,8 @@ void PlayerController::roomChanged()
         m_serverPosition = m_room->playbackPosition();
         m_receivedAt.start();
     }
-    if (m_room->playbackStamp() != m_appliedStamp)
+    // An embed has no shared timeline.
+    if (synced && m_room->playbackStamp() != m_appliedStamp)
         applyServer();
 }
 

@@ -328,12 +328,12 @@ Item {
                         }
                         PlayerStage {
                             Layout.fillWidth: true
-                            visible: Room.syncKind !== "" && Player.available
+                            visible: (Room.syncKind !== "" || Room.embedUrl !== "") && Player.available
                             maxVideoHeight: Math.max(180, stage.height * 0.5)
                         }
                         Text {
                             Layout.fillWidth: true
-                            visible: Room.source !== "" && !(Room.syncKind !== "" && Player.available)
+                            visible: Room.source !== "" && !((Room.syncKind !== "" || Room.embedUrl !== "") && Player.available)
                             text: Room.syncKind === "" ? I18n.s.playerOpenOutside : I18n.s.playerUnavailable
                             color: K.muted
                             font.family: Theme.fontFamily

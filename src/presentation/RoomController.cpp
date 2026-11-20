@@ -137,6 +137,7 @@ void RoomController::applySnapshot(const QJsonObject &body)
     m_room = *room;
     m_errorKey = room->closed ? QStringLiteral("roomClosed") : QString();
     m_joined = body.value(QLatin1StringView("joined")).toBool(false);
+    resolveEmbed();
 
     QHash<QString, QString> names;
     m_usernames.clear();
@@ -504,6 +505,54 @@ bool RoomController::addToQueue(const QString &url)
         }
     });
     return true;
+}
+
+QString RoomController::allowedEmbed(const QJsonObject &player, QString *provider)
+{
+    if (player.value(QLatin1StringView("kind")).toString() != QLatin1StringView("iframe"))
+        return {};
+    const QString src = player.value(QLatin1StringView("src")).toString();
+    const QUrl url(src, QUrl::StrictMode);
+    if (src.size() > 2048 || url.scheme() != QLatin1StringView("https") || !url.userInfo().isEmpty())
+        return {};
+    const QString host = url.host().toLower();
+    static const QRegularExpression spotify(QStringLiteral(R"(^/embed/(track|album|playlist|episode|show|artist)/[A-Za-z0-9]{22}/?$)"));
+    if (host == QLatin1StringView("open.spotify.com") && spotify.match(url.path()).hasMatch()) {
+        *provider = QStringLiteral("Spotify");
+        return src;
+    }
+    if ((host == QLatin1StringView("vk.com") || host == QLatin1StringView("vk.ru") || host == QLatin1StringView("vkvideo.ru"))
+        && url.path() == QLatin1StringView("/video_ext.php")) {
+        *provider = QStringLiteral("VK");
+        return src;
+    }
+    return {};
+}
+
+void RoomController::resolveEmbed()
+{
+    // Synchronized sources play in the shared player; others may embed.
+    const QString source = m_joined && !m_room.closed && syncKind().isEmpty() ? m_room.url : QString();
+    if (source == m_embedFor)
+        return;
+    m_embedFor = source;
+    m_embedUrl.clear();
+    m_embedProvider.clear();
+    if (source.isEmpty())
+        return;
+    const QString roomId = m_roomId;
+    m_api->get(QStringLiteral("/api/native/v1/rooms/%1/player").arg(roomId), this,
+               [this, roomId, source](const QJsonObject &body, const ApiError *error) {
+        if (error || roomId != m_roomId || source != m_embedFor)
+            return;
+        QString provider;
+        const QString url = allowedEmbed(body.value(QLatin1StringView("player")).toObject(), &provider);
+        if (url.isEmpty())
+            return;
+        m_embedUrl = url;
+        m_embedProvider = provider;
+        emit stateChanged();
+    });
 }
 
 QStringList RoomController::stickers() const

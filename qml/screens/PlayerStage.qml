@@ -13,6 +13,8 @@ ColumnLayout {
     spacing: 10
     property real maxVideoHeight: 560
     property bool music: Room.format === "music" || Room.syncKind === "soundcloud"
+    /** Spotify or VK: their own player in the frame, played by each person (no shared timeline). */
+    readonly property bool embedOnly: Room.syncKind === "" && Room.embedUrl !== ""
 
     function clock(seconds) {
         const s = Math.max(0, Math.floor(seconds))
@@ -105,9 +107,10 @@ ColumnLayout {
         }
     }
 
-    // Native controls.
+    // Native controls (an embed has its own, inside the frame).
     RowLayout {
         Layout.fillWidth: true
+        visible: !box.embedOnly
         spacing: 10
         enabled: Player.state === "ready"
         opacity: enabled ? 1 : 0.5
@@ -188,8 +191,8 @@ ColumnLayout {
     }
     Text {
         Layout.fillWidth: true
-        visible: Room.playback === "" && Player.state === "ready"
-        text: I18n.s.playerIndependent
+        visible: box.embedOnly || (Room.playback === "" && Player.state === "ready")
+        text: box.embedOnly ? I18n.s.playerEmbedOwn.replace("{provider}", Room.embedProvider) : I18n.s.playerIndependent
         color: K.muted
         font.family: Theme.fontFamily
         font.pixelSize: 12

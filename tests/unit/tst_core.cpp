@@ -504,6 +504,22 @@ private slots:
         QCOMPARE(PeopleController::centredCrop({300, 300}, 3.0), QRectF(0, 1.0 / 3, 1, 1.0 / 3));
     }
 
+    void embedPlayers()
+    {
+        // Only Spotify and VK embeds become the app's embed-only player.
+        const auto iframe = [](const char *src) { return QJsonObject{{"kind", "iframe"}, {"src", src}}; };
+        QString provider;
+        QCOMPARE(RoomController::allowedEmbed(iframe("https://open.spotify.com/embed/track/0VjIjW4GlUZAMYd2vXMi3b?utm_source=x"), &provider),
+                 QStringLiteral("https://open.spotify.com/embed/track/0VjIjW4GlUZAMYd2vXMi3b?utm_source=x"));
+        QCOMPARE(provider, QStringLiteral("Spotify"));
+        QVERIFY(!RoomController::allowedEmbed(iframe("https://vk.com/video_ext.php?oid=-1&id=2&hash=abc"), &provider).isEmpty());
+        QCOMPARE(provider, QStringLiteral("VK"));
+        QVERIFY(RoomController::allowedEmbed(iframe("https://evil.example/video_ext.php"), &provider).isEmpty());
+        QVERIFY(RoomController::allowedEmbed(iframe("http://open.spotify.com/embed/track/0VjIjW4GlUZAMYd2vXMi3b"), &provider).isEmpty());
+        QVERIFY(RoomController::allowedEmbed(iframe("https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b"), &provider).isEmpty());
+        QVERIFY(RoomController::allowedEmbed(QJsonObject{{"kind", "external"}}, &provider).isEmpty());
+    }
+
     void drawingRules()
     {
         namespace a = annotations;

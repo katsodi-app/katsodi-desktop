@@ -587,7 +587,7 @@ struct Player {
         const QString kind = command.value(QLatin1StringView("kind")).toString();
         const QString source = command.value(QLatin1StringView("source")).toString();
         static const QStringList kinds{QStringLiteral("youtube"), QStringLiteral("vimeo"), QStringLiteral("soundcloud"),
-                                        QStringLiteral("spotify")};
+                                        QStringLiteral("spotify"), QStringLiteral("embed")};
         if (!kinds.contains(kind) || source.size() > 2048)
             return;
         run(QStringLiteral("katsodi.load(%1, %2, %3, %4)")

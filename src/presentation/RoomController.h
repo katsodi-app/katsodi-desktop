@@ -51,6 +51,9 @@ class RoomController : public QObject {
     Q_PROPERTY(bool canControl READ canControl NOTIFY stateChanged)
     /** "youtube", "vimeo", "soundcloud" or "" for the current source. */
     Q_PROPERTY(QString syncKind READ syncKind NOTIFY stateChanged)
+    /** A source that only embeds (Spotify, VK): its player address, played by each person on their own. */
+    Q_PROPERTY(QString embedUrl READ embedUrl NOTIFY stateChanged)
+    Q_PROPERTY(QString embedProvider READ embedProvider NOTIFY stateChanged)
     /** Server time of the last timeline change, ms since epoch (0 = none). */
     Q_PROPERTY(qint64 playbackStamp READ playbackStamp NOTIFY stateChanged)
     Q_PROPERTY(bool steering READ steering NOTIFY sendChanged)
@@ -97,6 +100,10 @@ public:
     bool queueing() const { return m_queueing; }
     bool canControl() const;
     QString syncKind() const;
+    QString embedUrl() const { return m_embedUrl; }
+    QString embedProvider() const { return m_embedProvider; }
+    /** The embed a player resolution allows in the app (Spotify, VK), or empty. */
+    static QString allowedEmbed(const QJsonObject &player, QString *provider);
     qint64 playbackStamp() const { return m_playbackStamp; }
     bool steering() const { return m_steering; }
     QString demoStatus() const { return m_demoStatus; }
@@ -166,6 +173,7 @@ signals:
     void invitationAccepted(const QString &roomId);
 
 private:
+    void resolveEmbed();
     bool sendImageBytes(const QByteArray &data, const QByteArray &type);
     void load(bool full);
     void schedule();
@@ -191,6 +199,7 @@ private:
     bool m_demoChannelOpen = false;
     QHash<QString, QString> m_usernames; // profile id -> username
     void queueAction(const QString &path, bool remove);
+    QString m_embedUrl, m_embedProvider, m_embedFor; // m_embedFor: the source it was resolved for
     bool m_loading = false, m_joined = false, m_sending = false, m_joining = false, m_inFlight = false;
     quint64 m_generation = 0;
 };
