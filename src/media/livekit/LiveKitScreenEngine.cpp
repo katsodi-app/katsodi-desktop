@@ -34,7 +34,10 @@ constexpr const char *kScreenTrack = "demo";
 constexpr const char *kAudioTrack = "demo-audio";
 // The website's drawing uses topic "demo"; the shared browser has its own.
 constexpr const char *kBrowserTopic = "katsodi-cobrowse";
+constexpr const char *kDrawTopic = "demo";
 constexpr std::size_t kMaxMessage = 4096;
+// Strokes carry up to 400 points; LiveKit's reliable packets stop near 15 KiB.
+constexpr std::size_t kMaxDrawMessage = 15000;
 } // namespace
 
 /** One connection to the demo SFU room. */
@@ -212,7 +215,9 @@ struct LiveKitScreenEngine::Session : livekit::RoomDelegate {
     }
     void onUserPacketReceived(livekit::Room &, const livekit::UserDataPacketEvent &event) override
     {
-        if (!event.participant || event.topic != kBrowserTopic || event.data.empty() || event.data.size() > kMaxMessage)
+        const bool browser = event.topic == kBrowserTopic, draw = event.topic == kDrawTopic;
+        if (!event.participant || !(browser || draw) || event.data.empty()
+            || event.data.size() > (draw ? kMaxDrawMessage : kMaxMessage))
             return;
         {
             std::lock_guard lock(mutex);
@@ -220,7 +225,18 @@ struct LiveKitScreenEngine::Session : livekit::RoomDelegate {
                 return;
         }
         emit engine->dataReceived(QString::fromStdString(event.participant->identity()),
-                                  QByteArray(reinterpret_cast<const char *>(event.data.data()), qsizetype(event.data.size())));
+                                  QByteArray(reinterpret_cast<const char *>(event.data.data()), qsizetype(event.data.size())),
+                                  QString::fromStdString(event.topic));
+    }
+    void onParticipantConnected(livekit::Room &, const livekit::ParticipantConnectedEvent &event) override
+    {
+        {
+            std::lock_guard lock(mutex);
+            if (closing)
+                return;
+        }
+        if (event.participant)
+            emit engine->participantJoined(QString::fromStdString(event.participant->identity()));
     }
     void onDisconnected(livekit::Room &, const livekit::DisconnectedEvent &event) override
     {
@@ -492,11 +508,14 @@ void LiveKitScreenEngine::stopPublishing()
     });
 }
 
-void LiveKitScreenEngine::publishData(const QByteArray &payload, bool reliable, const QString &destination)
+void LiveKitScreenEngine::publishData(const QByteArray &payload, bool reliable, const QString &destination,
+                                      const QString &topic)
 {
-    if (payload.isEmpty() || payload.size() > qsizetype(kMaxMessage))
+    const bool draw = topic == QLatin1StringView(kDrawTopic);
+    if (payload.isEmpty() || payload.size() > qsizetype(draw ? kMaxDrawMessage : kMaxMessage)
+        || !(draw || topic == QLatin1StringView(kBrowserTopic)))
         return;
-    onWorker([this, payload, reliable, destination = destination.toStdString()] {
+    onWorker([this, payload, reliable, destination = destination.toStdString(), topic = topic.toStdString()] {
         auto session = m_session;
         if (!session || !session->room)
             return;
@@ -507,7 +526,7 @@ void LiveKitScreenEngine::publishData(const QByteArray &payload, bool reliable, 
         std::vector<std::string> to;
         if (!destination.empty())
             to.push_back(destination);
-        local->publishData(bytes, reliable, to, kBrowserTopic);
+        local->publishData(bytes, reliable, to, topic);
     });
 }
 

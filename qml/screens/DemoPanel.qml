@@ -562,6 +562,13 @@ ColumnLayout {
                 Demo.sendInput({ type: "mouse", action: "wheel", x: p.x, y: p.y, dx: -wheel.angleDelta.x, dy: -wheel.angleDelta.y })
             }
         }
+        // Drawing over the share: everyone sees it; tools for those allowed.
+        DrawOverlay {
+            anchors.fill: parent
+            anchors.margins: 1
+            picture: Demo.sharing ? selfVideo : remoteVideo
+            visible: panel.running && (Demo.sharing || Demo.remote)
+        }
         Item {
             id: keys
             anchors.fill: remoteInput

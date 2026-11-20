@@ -12,6 +12,7 @@
 #include <QScreenCapture>
 #include <QTimer>
 #include <QHash>
+#include <QJsonArray>
 #include <QStringList>
 #include <QVariantList>
 #include <QVideoSink>
@@ -80,6 +81,14 @@ class ScreenController : public QObject {
     /** Viewer: the presenter's sound is being played. */
     Q_PROPERTY(bool remoteAudio READ remoteAudio NOTIFY audioChanged)
     Q_PROPERTY(bool remoteAudioMuted READ remoteAudioMuted WRITE setRemoteAudioMuted NOTIFY audioChanged)
+    // Drawing over a screen share (the website's protocol, domain/Annotations.h).
+    /** Marks on the share: {kind, id, author, tool|stamp|text, points|x,y}. */
+    Q_PROPERTY(QVariantList marks READ marks NOTIFY marksChanged)
+    /** Hosts and the presenter always; others while a host opened drawing. */
+    Q_PROPERTY(bool canDraw READ canDraw NOTIFY changed)
+    /** Hosts and the presenter: clear everyone's marks, open drawing to all. */
+    Q_PROPERTY(bool canModerateDrawing READ canModerateDrawing NOTIFY changed)
+    Q_PROPERTY(bool drawingOpen READ drawingOpen NOTIFY changed)
 public:
     ScreenController(ApiClient *api, RoomController *room, Preferences *preferences, ScreenEngine *engine,
                      class BrowserController *browser, QObject *parent = nullptr);
@@ -122,6 +131,16 @@ public:
     Q_INVOKABLE void setControlAll(bool allowed);
     /** Viewer with control: a click, wheel or key on the shared page. */
     Q_INVOKABLE void sendInput(const QVariantMap &event);
+    /** One drawing message from this person (stroke, stamp, text, hint, pointer, erase, clear). */
+    Q_INVOKABLE void draw(const QVariantMap &signal);
+    /** Hosts: let every member draw (the demo's data channel). */
+    Q_INVOKABLE void setDrawingOpen(bool open);
+    /** The colour of a person's marks, the same as on the website. */
+    Q_INVOKABLE QString drawColor(const QString &author) const;
+    QVariantList marks() const { return m_marks.toVariantList(); }
+    bool canDraw() const;
+    bool canModerateDrawing() const;
+    bool drawingOpen() const;
     /** Where the presenter sees their own shared picture (may be null). */
     Q_INVOKABLE void setPreviewSink(QVideoSink *sink);
 
@@ -152,6 +171,9 @@ public:
     int effectiveQuality() const;
 
 signals:
+    void marksChanged();
+    /** Someone's live spotlight pointer (0..1 of the picture). */
+    void pointerMoved(const QString &author, qreal x, qreal y);
     void changed();
     void sourcesChanged();
     void qualityChanged();
@@ -170,7 +192,10 @@ private:
     void publishSources();
     void pushImage(const QImage &image);
     void beginBrowser();
-    void onData(const QString &identity, const QByteArray &payload);
+    void onData(const QString &identity, const QByteArray &payload, const QString &topic);
+    void onDrawing(const QString &author, const QByteArray &payload);
+    bool trustedAuthor(const QString &identity) const;
+    void setMarks(const QJsonArray &marks);
     void announceControl();
     void syncChannel();
     void startSound();
@@ -211,6 +236,8 @@ private:
     bool m_controlAll = false, m_canControl = false, m_lastChannelOpen = false;
     QTimer m_announce;
     QHash<QString, QPair<qint64, int>> m_rate; // identity -> (second, messages)
+    QJsonArray m_marks;
+    bool m_drawingOpen = false; // a host opened drawing to everyone
     QElapsedTimer m_clock;
     // Shared sound.
     ProcessAudio m_audio;

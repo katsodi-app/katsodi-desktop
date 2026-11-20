@@ -8,6 +8,7 @@
 // Qt Multimedia), never the screen or another application.
 
 #include "media/livekit/LiveKitScreenEngine.h"
+#include "domain/Annotations.h"
 #include "platform/ProcessAudio.h"
 #include "platform/ShareSources.h"
 #include "presentation/BrowserController.h"
@@ -191,7 +192,13 @@ private slots:
 
         // Input arrives at the presenter only from a viewer with the data grant.
         QStringList senders;
-        connect(&presenter, &ScreenEngine::dataReceived, this, [&](const QString &identity, const QByteArray &payload) {
+        QList<QPair<QString, QByteArray>> drawings; // (sender, message) on the "demo" topic
+        connect(&presenter, &ScreenEngine::dataReceived, this,
+                [&](const QString &identity, const QByteArray &payload, const QString &topic) {
+            if (topic == QLatin1StringView("demo")) {
+                drawings.append({identity, payload});
+                return;
+            }
             senders.append(identity);
             browser.input(QJsonDocument::fromJson(payload).object());
         });
@@ -210,6 +217,21 @@ private slots:
         qInfo("viewer keys reached the presenter's browser in %lld ms (now %s); senders %s", timer.elapsed(),
               qPrintable(QUrl(browser.url()).host()), qPrintable(senders.join(',')));
         QVERIFY(senders.size() == 4 && senders.first() == QStringLiteral("native-viewer-open"));
+
+        // Drawing (the website's protocol, topic "demo"): a stroke of 400
+        // points (the largest the protocol allows) reaches the presenter whole.
+        QJsonArray points;
+        for (int i = 0; i < 400; ++i)
+            points.append(QJsonArray{0.1 + i * 0.002, 0.5});
+        const QByteArray stroke = QJsonDocument(QJsonObject{{"t", "stroke"}, {"id", "s1"}, {"tool", "pen"}, {"points", points}})
+                                      .toJson(QJsonDocument::Compact);
+        timer.restart();
+        viewer.publishData(stroke, true, {}, QStringLiteral("demo"));
+        QVERIFY2(waitFor([&] { return !drawings.isEmpty(); }, 10000), "the stroke did not reach the presenter");
+        qInfo("drawing: a %lld-byte stroke arrived in %lld ms from %s", qint64(stroke.size()), timer.elapsed(),
+              qPrintable(drawings.first().first));
+        QCOMPARE(drawings.first().second, stroke);
+        QVERIFY(!annotations::validSignal(QJsonDocument::fromJson(drawings.first().second).object()).isEmpty());
 
         browser.stop();
         presenter.disconnectRoom();

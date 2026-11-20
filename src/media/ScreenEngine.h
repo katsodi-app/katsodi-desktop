@@ -41,11 +41,13 @@ public:
     /** Where the presenter's received screen is shown (may be null). */
     virtual void setVideoSink(QVideoSink *sink) = 0;
     /**
-     * A small message on the shared-browser channel (topic
-     * "katsodi-cobrowse", at most 4 KiB), to one participant or, with an
-     * empty destination, to everyone. The token must allow data.
+     * A small message to one participant or, with an empty destination, to
+     * everyone. Topics: "katsodi-cobrowse" (the shared browser, at most
+     * 4 KiB) and "demo" (drawing, the website's protocol, at most 15 KiB).
+     * The token must allow data.
      */
-    virtual void publishData(const QByteArray &payload, bool reliable, const QString &destination) = 0;
+    virtual void publishData(const QByteArray &payload, bool reliable, const QString &destination,
+                             const QString &topic = QStringLiteral("katsodi-cobrowse")) = 0;
     /** Publishes the shared window's or browser's sound (48 kHz stereo). */
     virtual void startAudio() = 0;
     /** 20 ms of 48 kHz stereo 16-bit PCM; thread-safe. */
@@ -62,8 +64,10 @@ signals:
     void remoteScreenChanged(bool present, QSize size);
     void publishingChanged(bool publishing);
     void publishFailed();
-    /** A message on the shared-browser channel from a participant. */
-    void dataReceived(const QString &identity, const QByteArray &payload);
+    /** A message from a participant on one of the two topics above. */
+    void dataReceived(const QString &identity, const QByteArray &payload, const QString &topic);
+    /** Someone joined the demo room (the presenter sends them the drawing). */
+    void participantJoined(const QString &identity);
     /** Whether the presenter's sound is being received and played. */
     void remoteAudioChanged(bool present);
 };
@@ -81,7 +85,7 @@ public:
     void setPaused(bool) override {}
     void stopPublishing() override {}
     void setVideoSink(QVideoSink *) override {}
-    void publishData(const QByteArray &, bool, const QString &) override {}
+    void publishData(const QByteArray &, bool, const QString &, const QString &) override {}
     void startAudio() override {}
     void pushAudio(std::vector<std::int16_t> &&) override {}
     void stopAudio() override {}

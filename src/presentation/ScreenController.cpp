@@ -4,6 +4,7 @@
 #include "infrastructure/api/ApiClient.h"
 #include "presentation/Preferences.h"
 #include "presentation/BrowserController.h"
+#include "domain/Annotations.h"
 #include "presentation/RoomController.h"
 
 #include "platform/ShareSources.h"
@@ -38,6 +39,13 @@ ScreenController::ScreenController(ApiClient *api, RoomController *room, Prefere
     m_announce.setInterval(5000); // late joiners learn who may control
     connect(&m_announce, &QTimer::timeout, this, &ScreenController::announceControl);
     connect(m_engine, &ScreenEngine::dataReceived, this, &ScreenController::onData);
+    // Someone who joins the share gets the current drawing from the presenter.
+    connect(m_engine, &ScreenEngine::participantJoined, this, [this](const QString &identity) {
+        if (!m_sharing || m_marks.isEmpty())
+            return;
+        const QJsonObject snapshot{{QStringLiteral("t"), QStringLiteral("snapshot")}, {QStringLiteral("marks"), m_marks}};
+        m_engine->publishData(QJsonDocument(snapshot).toJson(QJsonDocument::Compact), true, identity, QStringLiteral("demo"));
+    });
     connect(m_engine, &ScreenEngine::remoteAudioChanged, this, [this](bool present) {
         m_remoteAudio = present;
         emit audioChanged();
@@ -237,6 +245,8 @@ void ScreenController::roomChanged()
             m_pendingBrowser.clear();
         m_canControl = false;
         m_remoteBrowser = false;
+        m_drawingOpen = false;
+        setMarks({}); // the drawing ends with its demo
         if (!m_roomId.isEmpty())
             disconnectDemo();
         m_beat.stop();
@@ -628,7 +638,7 @@ void ScreenController::syncChannel()
 {
     // Members who are not hosts may send data only while a host opened the
     // demo channel; open it while any of them has control, close it after.
-    bool needed = m_controlAll;
+    bool needed = m_controlAll || m_drawingOpen;
     for (const QVariant &member : m_room->members()) {
         const QVariantMap entry = member.toMap();
         const QString role = entry.value(QStringLiteral("role")).toString();
@@ -671,8 +681,12 @@ void ScreenController::sendInput(const QVariantMap &event)
     m_engine->publishData(payload, reliable, m_room->demoUserId());
 }
 
-void ScreenController::onData(const QString &identity, const QByteArray &payload)
+void ScreenController::onData(const QString &identity, const QByteArray &payload, const QString &topic)
 {
+    if (topic == QLatin1StringView("demo")) {
+        onDrawing(identity.toLower(), payload);
+        return;
+    }
     const QJsonObject message = QJsonDocument::fromJson(payload).object();
     const QString kind = message.value(QLatin1StringView("t")).toString();
     const QString sender = identity.toLower();
@@ -704,6 +718,91 @@ void ScreenController::onData(const QString &identity, const QByteArray &payload
     if (++rate.second > 80)
         return;
     m_browser->input(message);
+}
+
+bool ScreenController::trustedAuthor(const QString &identity) const
+{
+    const QString id = identity.toLower();
+    if (id == m_room->demoUserId())
+        return true;
+    for (const QVariant &member : m_room->members()) {
+        const QVariantMap entry = member.toMap();
+        if (entry.value(QStringLiteral("id")).toString().toLower() == id) {
+            const QString role = entry.value(QStringLiteral("role")).toString();
+            return role == QLatin1StringView("owner") || role == QLatin1StringView("moderator");
+        }
+    }
+    return false;
+}
+
+bool ScreenController::canModerateDrawing() const
+{
+    return running(m_room->demoStatus()) && (presenter() || m_room->canControl());
+}
+
+bool ScreenController::canDraw() const
+{
+    return running(m_room->demoStatus()) && (canModerateDrawing() || m_room->demoChannelOpen());
+}
+
+bool ScreenController::drawingOpen() const { return m_room->demoChannelOpen(); }
+
+QString ScreenController::drawColor(const QString &author) const { return annotations::authorColor(author.toLower()); }
+
+void ScreenController::setMarks(const QJsonArray &marks)
+{
+    if (marks == m_marks)
+        return;
+    m_marks = marks;
+    emit marksChanged();
+}
+
+void ScreenController::setDrawingOpen(bool open)
+{
+    if (!m_room->canControl())
+        return;
+    m_drawingOpen = open;
+    syncChannel();
+}
+
+void ScreenController::onDrawing(const QString &author, const QByteArray &payload)
+{
+    // At most 60 drawing messages a second from one member.
+    const qint64 second = m_clock.elapsed() / 1000;
+    auto &rate = m_rate[QStringLiteral("draw:") + author];
+    if (rate.first != second)
+        rate = {second, 0};
+    if (++rate.second > 60)
+        return;
+    const QJsonObject signal = annotations::validSignal(QJsonDocument::fromJson(payload).object());
+    if (signal.isEmpty())
+        return;
+    if (signal.value(QLatin1StringView("t")).toString() == QLatin1StringView("pointer")) {
+        emit pointerMoved(author, signal.value(QLatin1StringView("x")).toDouble(), signal.value(QLatin1StringView("y")).toDouble());
+        return;
+    }
+    setMarks(annotations::apply(m_marks, signal, author, trustedAuthor(author)));
+}
+
+void ScreenController::draw(const QVariantMap &message)
+{
+    if (!canDraw() || !m_connected)
+        return;
+    const QJsonObject signal = annotations::validSignal(QJsonObject::fromVariantMap(message));
+    if (signal.isEmpty())
+        return;
+    const QString me = m_room->viewerId();
+    const QString kind = signal.value(QLatin1StringView("t")).toString();
+    if (kind == QLatin1StringView("clear") && signal.value(QLatin1StringView("scope")).toString() == QLatin1StringView("all")
+        && !canModerateDrawing())
+        return;
+    if (kind == QLatin1StringView("pointer"))
+        emit pointerMoved(me, signal.value(QLatin1StringView("x")).toDouble(), signal.value(QLatin1StringView("y")).toDouble());
+    else
+        setMarks(annotations::apply(m_marks, signal, me, canModerateDrawing()));
+    // The pointer may be lost on the way; marks must arrive.
+    m_engine->publishData(QJsonDocument(signal).toJson(QJsonDocument::Compact), kind != QLatin1StringView("pointer"), {},
+                          QStringLiteral("demo"));
 }
 
 void ScreenController::setShareAudio(bool value)

@@ -18,6 +18,7 @@
 #include "presentation/ScreenController.h"
 #include "presentation/BrowserController.h"
 #include "presentation/DiscordPresence.h"
+#include "domain/Annotations.h"
 #include "presentation/PeopleController.h"
 #include "presentation/MusicController.h"
 #include "presentation/MusicPlayerController.h"
@@ -461,6 +462,45 @@ private slots:
         QCOMPARE(BrowserController::resolve(QStringLiteral("https://intranet")), QStringLiteral("https://intranet"));
     }
 
+    void drawingRules()
+    {
+        namespace a = annotations;
+        const auto json = [](const char *text) { return QJsonDocument::fromJson(text).object(); };
+        // Broken messages are refused.
+        QVERIFY(a::validSignal(json(R"({"t":"stroke","id":"s1","tool":"laser","points":[[0.1,0.1]]})")).isEmpty());
+        QVERIFY(a::validSignal(json(R"({"t":"hint","id":"h1","x":1.5,"y":0.2})")).isEmpty());
+        QVERIFY(a::validSignal(json(R"({"t":"text","id":"t1","text":"   ","x":0.1,"y":0.2})")).isEmpty());
+        QVERIFY(a::validSignal(json(R"({"t":"clear","scope":"everything"})")).isEmpty());
+        // A stroke arrives repeatedly; the newest copy replaces it.
+        QJsonArray marks;
+        marks = a::apply(marks, a::validSignal(json(R"({"t":"stroke","id":"s1","tool":"pen","points":[[0.1,0.1]]})")), "ann", false);
+        marks = a::apply(marks, a::validSignal(json(R"({"t":"stroke","id":"s1","tool":"pen","points":[[0.1,0.1],[0.2,0.2]]})")), "ann", false);
+        QCOMPARE(marks.size(), 1);
+        QCOMPARE(marks.at(0).toObject().value("points").toArray().size(), 2);
+        QCOMPARE(marks.at(0).toObject().value("author").toString(), QStringLiteral("ann"));
+        // Nobody changes someone else's stroke, erases it or clears it as "mine".
+        marks = a::apply(marks, a::validSignal(json(R"({"t":"stroke","id":"s1","tool":"pen","points":[[0.9,0.9]]})")), "bob", false);
+        QCOMPARE(marks.at(0).toObject().value("author").toString(), QStringLiteral("ann"));
+        marks = a::apply(marks, a::validSignal(json(R"({"t":"erase","ids":["s1"]})")), "bob", false);
+        QCOMPARE(marks.size(), 1);
+        marks = a::apply(marks, a::validSignal(json(R"({"t":"hint","id":"h1","x":0.5,"y":0.5})")), "bob", false);
+        marks = a::apply(marks, a::validSignal(json(R"({"t":"clear","scope":"mine"})")), "bob", false);
+        QCOMPARE(marks.size(), 1);
+        // "Clear all" and snapshots only from hosts or the presenter.
+        QCOMPARE(a::apply(marks, a::validSignal(json(R"({"t":"clear","scope":"all"})")), "bob", false).size(), 1);
+        QCOMPARE(a::apply(marks, a::validSignal(json(R"({"t":"clear","scope":"all"})")), "host", true).size(), 0);
+        const QJsonObject snapshot = a::validSignal(
+            json(R"({"t":"snapshot","marks":[{"kind":"stamp","id":"m1","author":"x","stamp":"star","x":0.3,"y":0.3}]})"));
+        QVERIFY(!snapshot.isEmpty());
+        QCOMPARE(a::apply({}, snapshot, "bob", false).size(), 0);
+        QCOMPARE(a::apply({}, snapshot, "host", true).size(), 1);
+        // The website's colours: the same author, the same colour.
+        QCOMPARE(a::authorColor("abc"), a::authorColor("abc"));
+        // Values computed by the website's authorColor().
+        QCOMPARE(a::authorColor("x"), QStringLiteral("#d4ef8b"));
+        QCOMPARE(a::authorColor("3fd4e42d-46f8-4697-9908-b5bca40764ba"), QStringLiteral("#ff8fc7"));
+    }
+
     void discordActivity()
     {
         using S = DiscordPresence::Snapshot;
@@ -568,16 +608,16 @@ private slots:
             return QJsonDocument(QJsonObject{{"t", "control"}, {"all", all}, {"ids", QJsonArray{}}}).toJson(QJsonDocument::Compact);
         };
         // Anyone but the presenter announcing control is ignored.
-        emit engine.dataReceived(stranger, control(true));
+        emit engine.dataReceived(stranger, control(true), QStringLiteral("katsodi-cobrowse"));
         QVERIFY(!screen.canControl());
-        emit engine.dataReceived(presenter.toUpper(), control(true));
+        emit engine.dataReceived(presenter.toUpper(), control(true), QStringLiteral("katsodi-cobrowse"));
         QVERIFY(screen.canControl());
-        emit engine.dataReceived(presenter, QByteArray("not json"));
+        emit engine.dataReceived(presenter, QByteArray("not json"), QStringLiteral("katsodi-cobrowse"));
         QVERIFY(screen.canControl());
-        emit engine.dataReceived(presenter, control(false));
+        emit engine.dataReceived(presenter, control(false), QStringLiteral("katsodi-cobrowse"));
         QVERIFY(!screen.canControl());
         // Without a shared browser running here, input from others does nothing.
-        emit engine.dataReceived(stranger, QByteArray(R"({"t":"input","type":"text","text":"x"})"));
+        emit engine.dataReceived(stranger, QByteArray(R"({"t":"input","type":"text","text":"x"})"), QStringLiteral("katsodi-cobrowse"));
         QVERIFY(!screen.browserSession());
         // Only hosts may open a shared browser; this viewer is a member.
         QVERIFY(!screen.startBrowser(QStringLiteral("https://example.org/")));

@@ -53,6 +53,7 @@ endfunction()
 qt_add_library(katsodi_core STATIC
   src/domain/Text.h src/domain/Text.cpp
   src/domain/Records.h src/domain/Records.cpp
+  src/domain/Annotations.h src/domain/Annotations.cpp
   src/infrastructure/api/ApiClient.h src/infrastructure/api/ApiClient.cpp
   src/infrastructure/credentials/CredentialStore.h src/infrastructure/credentials/CredentialStore.cpp
   src/application/Session.h src/application/Session.cpp
@@ -190,6 +191,7 @@ qt_add_qml_module(katsodi
     qml/screens/VoiceStrip.qml
     qml/screens/PlayerStage.qml
     qml/screens/DemoPanel.qml
+    qml/screens/DrawOverlay.qml
     qml/screens/SharePicker.qml
     qml/screens/BrowserDisclaimer.qml
     qml/screens/BrowserAccess.qml

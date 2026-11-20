@@ -36,7 +36,8 @@ public:
     void setPaused(bool paused) override;
     void stopPublishing() override;
     void setVideoSink(QVideoSink *sink) override;
-    void publishData(const QByteArray &payload, bool reliable, const QString &destination) override;
+    void publishData(const QByteArray &payload, bool reliable, const QString &destination,
+                     const QString &topic = QStringLiteral("katsodi-cobrowse")) override;
     void startAudio() override;
     void pushAudio(std::vector<std::int16_t> &&chunk) override;
     void stopAudio() override;
