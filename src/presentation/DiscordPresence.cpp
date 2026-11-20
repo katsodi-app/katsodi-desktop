@@ -151,8 +151,15 @@ QJsonObject DiscordPresence::activity(const Snapshot &s, const Texts &t, qint64 
         out.insert(QStringLiteral("type"), 3); // Watching
         // A private room says only that: no name, fandom, picture or link.
         out.insert(QStringLiteral("details"), clip(s.privateRoom ? t.privateRoom : s.title, 128));
+        // Second line: the company, then what the room is about (a private
+        // room shows only how many are there).
+        QStringList state;
+        if (!s.people.isEmpty())
+            state << s.people;
         if (!s.privateRoom && !s.subtitle.isEmpty())
-            out.insert(QStringLiteral("state"), clip(s.subtitle, 128));
+            state << s.subtitle;
+        if (!state.isEmpty())
+            out.insert(QStringLiteral("state"), clip(state.join(QStringLiteral(" · ")), 128));
         const QString cover = !s.privateRoom && https(s.cover) ? s.cover : t.roomCover;
         if (https(cover)) {
             assets.insert(QStringLiteral("large_image"), cover);
@@ -175,6 +182,13 @@ QJsonObject DiscordPresence::activity(const Snapshot &s, const Texts &t, qint64 
     if (!buttons.isEmpty())
         out.insert(QStringLiteral("buttons"), buttons);
     return out;
+}
+
+QString DiscordPresence::friendsText(int count, const QString &locale, const QString &one, const QString &many)
+{
+    // Russian: 1, 21, 31… "другом"; otherwise "друзьями". English: 1 "friend".
+    const bool singular = locale == QLatin1StringView("ru") ? count % 10 == 1 && count % 100 != 11 : count == 1;
+    return QString(singular ? one : many).replace(QStringLiteral("{n}"), QString::number(count));
 }
 
 DiscordPresence::Snapshot DiscordPresence::snapshot() const
@@ -208,8 +222,18 @@ DiscordPresence::Snapshot DiscordPresence::snapshot() const
         s.kind = QStringLiteral("room");
         s.privateRoom = m_room->visibility() != QLatin1StringView("public");
         s.title = m_room->name();
+        // Everyone else who is in the room.
+        int others = 0;
+        for (const QVariant &member : m_room->members())
+            if (member.toMap().value(QStringLiteral("id")).toString().toLower() != m_room->viewerId())
+                ++others;
+        if (others > 0)
+            s.people = friendsText(others, m_strings->locale(), m_strings->text(QStringLiteral("discordFriendsOne")),
+                                   m_strings->text(QStringLiteral("discordFriendsMany")));
+        s.subtitle = m_room->description().simplified();
         if (!m_room->fandomId().isEmpty()) {
-            s.subtitle = m_fandoms->nameOf(m_room->fandomId());
+            if (s.subtitle.isEmpty())
+                s.subtitle = m_fandoms->nameOf(m_room->fandomId());
             // The fandom's art as the website serves it (images/fandoms/...).
             const QString art = m_fandoms->artOf(m_room->fandomId());
             if (!art.isEmpty())

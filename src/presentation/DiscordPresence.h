@@ -43,7 +43,8 @@ public:
     struct Snapshot {
         QString kind;        // "music", "room" or ""
         QString title;       // track title or room name
-        QString subtitle;    // artists, or the fandom / source of a room
+        QString subtitle;    // artists, or the room's description, fandom or source
+        QString people;      // "Hanging out with 3 friends" (rooms; empty when alone)
         QString cover;       // https picture: the track's cover or the fandom's art
         QString link;        // https page of the track or the room (first button)
         QString linkLabel;   // that button's text
@@ -66,6 +67,8 @@ public:
     static QJsonObject activity(const Snapshot &snapshot, const Texts &texts, qint64 nowMs, qint64 roomSinceMs);
     /** One IPC frame: opcode, little-endian length, JSON. */
     static QByteArray frame(int opcode, const QJsonObject &body);
+    /** "with n friends" in the language's plural form ({n} filled in). */
+    static QString friendsText(int count, const QString &locale, const QString &one, const QString &many);
 
 signals:
     void connectedChanged();

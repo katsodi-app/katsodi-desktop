@@ -494,6 +494,14 @@ private slots:
         QCOMPARE(buttons.size(), 2);
         QCOMPARE(buttons.at(0).toObject().value("url").toString(), room.link);
         QCOMPARE(buttons.at(1).toObject().value("label").toString(), QStringLiteral("Open Katsodi"));
+        // The company comes first on the second line.
+        room.people = DiscordPresence::friendsText(3, "ru", "Проводит время с {n} другом", "Проводит время с {n} друзьями");
+        a = DiscordPresence::activity(room, texts, now, 0);
+        QCOMPARE(a.value("state").toString(), QStringLiteral("Проводит время с 3 друзьями · Bleach"));
+        QCOMPARE(DiscordPresence::friendsText(21, "ru", "с {n} другом", "с {n} друзьями"), QStringLiteral("с 21 другом"));
+        QCOMPARE(DiscordPresence::friendsText(11, "ru", "с {n} другом", "с {n} друзьями"), QStringLiteral("с 11 друзьями"));
+        QCOMPARE(DiscordPresence::friendsText(1, "en", "with {n} friend", "with {n} friends"), QStringLiteral("with 1 friend"));
+        QCOMPARE(DiscordPresence::friendsText(21, "en", "with {n} friend", "with {n} friends"), QStringLiteral("with 21 friends"));
         // Without a fandom: the Katsodi room cover.
         room.cover.clear();
         a = DiscordPresence::activity(room, texts, now, 0);
@@ -503,7 +511,8 @@ private slots:
         room.privateRoom = true;
         a = DiscordPresence::activity(room, texts, now, 0);
         QCOMPARE(a.value("details").toString(), QStringLiteral("Private room"));
-        QVERIFY(!a.contains("state"));
+        // Only how many are there: not what the room is about.
+        QCOMPARE(a.value("state").toString(), room.people);
         const QByteArray json = QJsonDocument(a).toJson();
         QVERIFY(!json.contains("Friday") && !json.contains("anime-2") && !json.contains("/room/"));
         QCOMPARE(a.value("assets").toObject().value("large_image").toString(), texts.roomCover);
