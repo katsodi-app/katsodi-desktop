@@ -10,9 +10,9 @@ Scroller {
     signal navigate(string name, string id)
     signal createRequested()
 
-    // Publishing a draft: one click when it is complete; a public draft
-    // without a fandom opens the create dialog with its fields to pick one.
-    // The draft goes away only once the server made the room, which opens.
+    // Publishing a draft in one click (a fandom is optional; without one the
+    // room is tagged "Other"). The draft goes away only once the server made
+    // the room, which then opens.
     property string publishing: ""
     property string publishError: ""
     signal publishDraft(string id)
@@ -20,10 +20,6 @@ Scroller {
         const d = Library.draft(id)
         if (!d.name || publishing !== "")
             return
-        if (d.visibility === "public" && !d.fandomId) {
-            page.publishDraft(id)
-            return
-        }
         publishError = ""
         publishing = id
         Rooms.createShared({ name: d.name, description: d.description || "", url: d.url || "", format: d.format,

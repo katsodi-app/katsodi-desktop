@@ -174,29 +174,50 @@ Popup {
                 Text { text: I18n.s.profileFandoms + "  ·  " + dialog.chosen.length + "/30"; color: K.muted
                        font.family: Theme.fontFamily; font.pixelSize: 12 }
                 KTextField { id: search; Layout.fillWidth: true; iconName: "search"; placeholderText: I18n.s.profileFandomSearch }
-                Flow {
+                // The list scrolls in its own box (about four rows), so Save stays in reach.
+                Rectangle {
                     Layout.fillWidth: true
-                    spacing: 6
-                    Repeater {
-                        model: Fandoms
-                        delegate: AbstractButton {
-                            required property string fandomId
-                            required property string name
-                            readonly property bool on: dialog.chosen.indexOf(fandomId) >= 0
-                            readonly property string q: search.text.trim().toLowerCase()
-                            // Chosen ones always show; the rest by the search.
-                            visible: on || (q.length > 0 && name.toLowerCase().indexOf(q) >= 0)
-                            width: visible ? implicitWidth : 0
-                            height: visible ? 32 : 0
-                            hoverEnabled: true
-                            padding: 0
-                            leftPadding: 12
-                            rightPadding: 12
-                            background: Rectangle { radius: 16; color: parent.on ? Theme.c.primary : (parent.hovered ? K.glassHover : K.glass)
-                                                    border.width: 1; border.color: parent.on ? Theme.c.primary : K.stroke }
-                            contentItem: Text { text: parent.name; color: parent.on ? Theme.c.primaryForeground : K.text
-                                                font.family: Theme.fontFamily; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter }
-                            onClicked: dialog.toggle(fandomId)
+                    Layout.preferredHeight: Math.min(176, profileChips.implicitHeight + 16)
+                    visible: profileChips.implicitHeight > 0
+                    radius: 14
+                    color: K.glass
+                    border.width: 1
+                    border.color: K.stroke
+                    Flickable {
+                        id: profileChipScroll
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        clip: true
+                        contentWidth: width
+                        contentHeight: profileChips.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: ScrollBar { policy: profileChipScroll.contentHeight > profileChipScroll.height ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
+                        Flow {
+                            id: profileChips
+                            width: profileChipScroll.width - 12
+                            spacing: 6
+                            Repeater {
+                                model: Fandoms
+                                delegate: AbstractButton {
+                                    required property string fandomId
+                                    required property string name
+                                    readonly property bool on: dialog.chosen.indexOf(fandomId) >= 0
+                                    readonly property string q: search.text.trim().toLowerCase()
+                                    // Chosen ones always show; the rest by the search.
+                                    visible: on || (q.length > 0 && name.toLowerCase().indexOf(q) >= 0)
+                                    width: visible ? implicitWidth : 0
+                                    height: visible ? 32 : 0
+                                    hoverEnabled: true
+                                    padding: 0
+                                    leftPadding: 12
+                                    rightPadding: 12
+                                    background: Rectangle { radius: 16; color: parent.on ? Theme.c.primary : (parent.hovered ? K.glassHover : K.glass)
+                                                            border.width: 1; border.color: parent.on ? Theme.c.primary : K.stroke }
+                                    contentItem: Text { text: parent.name; color: parent.on ? Theme.c.primaryForeground : K.text
+                                                        font.family: Theme.fontFamily; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter }
+                                    onClicked: dialog.toggle(fandomId)
+                                }
+                            }
                         }
                     }
                 }

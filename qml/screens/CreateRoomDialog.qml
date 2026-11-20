@@ -4,8 +4,11 @@ import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// New room: a shared room on the server (signed-in accounts, same rules as
-// the website) or a draft kept on this device only.
+// New room, laid out like the website's room studio: the form on the left
+// (it scrolls), a live preview of the room's card on the right, the buttons
+// always at the bottom. A shared room lives on the server (signed-in
+// accounts, the website's rules); a draft stays on this device. The fandom
+// is optional: without one the room is tagged "Other".
 Popup {
     id: dialog
     signal createdShared(string roomId)
@@ -13,46 +16,53 @@ Popup {
     modal: true
     focus: true
     padding: 0
-    x: (parent.width - width) / 2
-    y: Math.max(24, (parent.height - height) / 2)
-    width: Math.min(560, parent.width - 32)
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    parent: Overlay.overlay
+    width: Math.min(1000, parent.width - 48)
+    height: Math.min(760, parent.height - 48)
+    x: Math.round((parent.width - width) / 2)
+    y: Math.round((parent.height - height) / 2)
+    closePolicy: Popup.CloseOnEscape
 
     property string kind: Account.signedIn ? "shared" : "draft"
     property string format: "video"
     property string visibility: "public"
     property string errorKey: ""
     property bool working: false
-    /** The room's fandom (required for a public room, as on the website). */
     property string fandomId: ""
+    property string art: "orbit"
     /** Set when a draft is being published: removed once the room exists. */
     property string fromDraft: ""
     property var draftFields: null
+    readonly property bool wide: width >= 820
 
     onOpened: {
         errorKey = ""
         working = false
         fandomSearch.text = ""
+        form.contentY = 0
         if (draftFields) {
             // Publishing a draft: its fields, as a shared room.
             kind = "shared"
-            name.text = draftFields.name || ""
-            description.text = draftFields.description || ""
+            nameField.text = draftFields.name || ""
+            descriptionField.text = draftFields.description || ""
             url.text = draftFields.url || ""
             format = draftFields.format || "video"
             visibility = draftFields.visibility || "public"
             fandomId = draftFields.fandomId || ""
+            art = draftFields.art || "orbit"
             draftFields = null
-            fandomSearch.forceActiveFocus()
             return
         }
         fromDraft = ""
         kind = Account.signedIn ? "shared" : "draft"
-        name.text = ""
-        description.text = ""
+        nameField.text = ""
+        descriptionField.text = ""
         url.text = ""
         fandomId = ""
-        name.forceActiveFocus()
+        format = "video"
+        visibility = "public"
+        art = ["orbit", "wave", "moon", "sun"][Math.floor(Math.random() * 4)]
+        nameField.forceActiveFocus()
     }
     /** Opens with a draft's fields, to publish it as a shared room. */
     function publishDraft(id) {
@@ -63,9 +73,8 @@ Popup {
 
     function submit() {
         errorKey = ""
-        const input = { name: name.text, description: description.text, url: url.text,
-                        format: format, visibility: visibility, fandomId: fandomId,
-                        art: ["orbit", "wave", "moon", "sun"][Math.floor(Math.random() * 4)] }
+        const input = { name: nameField.text, description: descriptionField.text, url: url.text,
+                        format: format, visibility: visibility, fandomId: fandomId, art: art }
         if (kind === "draft") {
             const error = Library.createDraft(input)
             if (error) { errorKey = error; return }
@@ -75,9 +84,8 @@ Popup {
         }
         if (!Account.signedIn) { errorKey = "createSignIn"; return }
         // Same checks as the server, for an immediate answer.
-        const local = name.text.trim().length
+        const local = nameField.text.trim().length
         if (local < 3 || local > 80) { errorKey = "createNameInvalid"; return }
-        if (visibility === "public" && !fandomId) { errorKey = "draftNeedsFandom"; return }
         working = true
         Rooms.createShared(input)
     }
@@ -107,152 +115,276 @@ Popup {
     enter: Transition {
         ParallelAnimation {
             NumberAnimation { property: "opacity"; from: 0; to: 1; duration: K.base }
-            NumberAnimation { property: "scale"; from: K.still ? 1 : 0.96; to: 1; duration: K.base; easing.type: K.easing }
+            NumberAnimation { property: "scale"; from: K.still ? 1 : 0.97; to: 1; duration: K.base; easing.type: K.easing }
         }
     }
     exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: K.fast } }
     background: Glass { solid: true; radius: K.rPanel }
 
+    // A choice drawn as a card: icon, title, one line, a check when chosen.
+    component ChoiceCard: AbstractButton {
+        id: choice
+        property string iconName
+        property string title
+        property string hint
+        property bool selected: false
+        Layout.fillWidth: true
+        implicitHeight: Math.max(74, contentItem.implicitHeight + 20)
+        hoverEnabled: true
+        background: Rectangle {
+            radius: 16
+            color: choice.selected ? Qt.alpha(Theme.c.primary, 0.12) : (choice.hovered ? K.glassHover : K.glass)
+            border.width: choice.selected ? 2 : 1
+            border.color: choice.selected ? Theme.c.primary : (choice.visualFocus ? Theme.c.focusRing : K.stroke)
+            Behavior on color { ColorAnimation { duration: K.fast } }
+        }
+        contentItem: RowLayout {
+            spacing: 12
+            Rectangle {
+                Layout.leftMargin: 14
+                implicitWidth: 40; implicitHeight: 40; radius: 12
+                color: choice.selected ? Theme.c.primary : Theme.c.selected
+                Icon { anchors.centerIn: parent; name: choice.iconName; size: 19
+                       color: choice.selected ? Theme.c.primaryForeground : Theme.c.accent }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text { Layout.fillWidth: true; text: choice.title; color: K.text; font.family: Theme.fontFamily
+                       font.pixelSize: 15; font.weight: Font.Bold; elide: Text.ElideRight }
+                Text { Layout.fillWidth: true; text: choice.hint; color: K.muted; font.family: Theme.fontFamily
+                       font.pixelSize: 12; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
+            }
+            Icon { Layout.rightMargin: 14; visible: choice.selected; name: "check"; size: 18; color: Theme.c.primary }
+        }
+    }
+    component FieldLabel: Text {
+        color: K.muted
+        font.family: Theme.fontFamily
+        font.pixelSize: 11
+        font.weight: Font.Bold
+        font.letterSpacing: 1.2
+    }
+
     contentItem: ColumnLayout {
-        spacing: 14
+        spacing: 0
+        // Heading.
         RowLayout {
             Layout.fillWidth: true
-            Layout.margins: 24
-            Layout.bottomMargin: 0
-            Text {
-                Layout.fillWidth: true
-                text: I18n.s.createTitle
-                color: K.text
-                font.family: Theme.displayFamily
-                font.pixelSize: 34
-                font.weight: Font.Bold
-                Accessible.role: Accessible.Heading
-            }
-            IconButton { iconName: "close"; tip: I18n.s.close; onClicked: dialog.close() }
-        }
-        Segmented {
-            Layout.leftMargin: 24
-            model: [{ value: "shared", label: I18n.s.createShared }, { value: "draft", label: I18n.s.createDraft }]
-            current: dialog.kind
-            onSelected: (value) => { dialog.kind = value; dialog.errorKey = "" }
-        }
-        Text {
-            Layout.fillWidth: true
-            Layout.leftMargin: 24
-            Layout.rightMargin: 24
-            text: dialog.kind === "shared" ? (Account.signedIn ? I18n.s.createSharedHint : I18n.s.createSignIn) : I18n.s.createDraftHint
-            color: dialog.kind === "shared" && !Account.signedIn ? Theme.c.warning : K.muted
-            font.family: Theme.fontFamily
-            font.pixelSize: 12
-            wrapMode: Text.WordWrap
-        }
-        KTextField {
-            id: name
-            Layout.fillWidth: true
-            Layout.leftMargin: 24
-            Layout.rightMargin: 24
-            placeholderText: I18n.s.createName
-            maximumLength: 80
-        }
-        KTextField {
-            id: description
-            Layout.fillWidth: true
-            Layout.leftMargin: 24
-            Layout.rightMargin: 24
-            placeholderText: I18n.s.createDescription
-            maximumLength: 500
-        }
-        KTextField {
-            id: url
-            Layout.fillWidth: true
-            Layout.leftMargin: 24
-            Layout.rightMargin: 24
-            iconName: "link"
-            placeholderText: I18n.s.createUrl
-            maximumLength: 2048
-        }
-        Flow {
-            Layout.fillWidth: true
-            Layout.leftMargin: 24
-            Layout.rightMargin: 24
-            spacing: 10
-            Segmented {
-                model: [{ value: "video", label: I18n.s.roomVideo }, { value: "music", label: I18n.s.roomMusic }]
-                current: dialog.format
-                onSelected: (value) => dialog.format = value
-                Accessible.name: I18n.s.createFormat
-            }
-            Segmented {
-                model: [{ value: "public", label: I18n.s.roomPublic }, { value: "private", label: I18n.s.roomPrivate }]
-                current: dialog.visibility
-                onSelected: (value) => dialog.visibility = value
-                Accessible.name: I18n.s.createVisibility
-            }
-        }
-        // Fandom: search, then pick one (a second click clears it).
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: 24
-            Layout.rightMargin: 24
-            spacing: 8
-            Text {
-                text: I18n.s.createFandom + (dialog.fandomId ? ": " + Fandoms.nameOf(dialog.fandomId)
-                                                             : dialog.visibility === "public" ? " · " + I18n.s.createFandomRequired : "")
-                color: dialog.visibility === "public" && !dialog.fandomId ? Theme.c.warning : K.muted
-                font.family: Theme.fontFamily
-                font.pixelSize: 12
-            }
-            KTextField { id: fandomSearch; Layout.fillWidth: true; iconName: "search"; placeholderText: I18n.s.profileFandomSearch }
-            Flow {
+            Layout.margins: 28
+            Layout.bottomMargin: 14
+            ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                Repeater {
-                    model: Fandoms
-                    delegate: AbstractButton {
-                        required property string fandomId
-                        required property string name
-                        readonly property bool on: dialog.fandomId === fandomId
-                        readonly property string q: fandomSearch.text.trim().toLowerCase()
-                        // The chosen one, and up to the search's matches.
-                        visible: on || (q.length > 0 && name.toLowerCase().indexOf(q) >= 0)
-                        width: visible ? implicitWidth : 0
-                        height: visible ? 32 : 0
-                        hoverEnabled: true
-                        padding: 0
-                        leftPadding: 12
-                        rightPadding: 12
-                        background: Rectangle { radius: 16; color: parent.on ? Theme.c.primary : (parent.hovered ? K.glassHover : K.glass)
-                                                border.width: 1; border.color: parent.on ? Theme.c.primary : K.stroke }
-                        contentItem: Text { text: parent.name; color: parent.on ? Theme.c.primaryForeground : K.text
-                                            font.family: Theme.fontFamily; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter }
-                        onClicked: dialog.fandomId = on ? "" : fandomId
+                FieldLabel { text: I18n.s.createEyebrow; color: Theme.c.accent }
+                Text {
+                    Layout.fillWidth: true
+                    text: I18n.s.createTitle
+                    color: K.text
+                    font.family: Theme.displayFamily
+                    font.pixelSize: 38
+                    font.weight: Font.Bold
+                    Accessible.role: Accessible.Heading
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: I18n.s.createHint
+                    color: K.muted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 14
+                    wrapMode: Text.WordWrap
+                }
+            }
+            IconButton { Layout.alignment: Qt.AlignTop; iconName: "close"; tip: I18n.s.close; onClicked: dialog.close() }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+
+            // The form: scrolls on its own, so nothing is ever out of reach.
+            Flickable {
+                id: form
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                contentWidth: width
+                contentHeight: fields.implicitHeight + 24
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: form.contentHeight > form.height ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
+                ColumnLayout {
+                    id: fields
+                    x: 28
+                    width: form.width - 56
+                    spacing: 14
+
+                    Segmented {
+                        model: [{ value: "shared", label: I18n.s.createShared }, { value: "draft", label: I18n.s.createDraft }]
+                        current: dialog.kind
+                        onSelected: (value) => { dialog.kind = value; dialog.errorKey = "" }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: dialog.kind === "shared" ? (Account.signedIn ? I18n.s.createSharedHint : I18n.s.createSignIn) : I18n.s.createDraftHint
+                        color: dialog.kind === "shared" && !Account.signedIn ? Theme.c.warning : K.muted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        wrapMode: Text.WordWrap
+                    }
+
+                    FieldLabel { Layout.topMargin: 6; text: I18n.s.createDetails }
+                    KTextField { id: nameField; Layout.fillWidth: true; placeholderText: I18n.s.createName; maximumLength: 80 }
+                    KTextField { id: descriptionField; Layout.fillWidth: true; placeholderText: I18n.s.createDescription; maximumLength: 500 }
+
+                    FieldLabel { Layout.topMargin: 6; text: I18n.s.createFormat.toUpperCase() }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: dialog.wide ? 2 : 1
+                        columnSpacing: 10
+                        rowSpacing: 10
+                        ChoiceCard { iconName: "video"; title: I18n.s.roomVideo; hint: I18n.s.createVideoHint
+                                     selected: dialog.format === "video"; onClicked: dialog.format = "video" }
+                        ChoiceCard { iconName: "music"; title: I18n.s.roomMusic; hint: I18n.s.createMusicHint
+                                     selected: dialog.format === "music"; onClicked: dialog.format = "music" }
+                    }
+                    KTextField {
+                        id: url
+                        Layout.fillWidth: true
+                        iconName: "link"
+                        placeholderText: dialog.format === "music" ? I18n.s.createMusicSource : I18n.s.createUrl
+                        maximumLength: 2048
+                    }
+
+                    FieldLabel { Layout.topMargin: 6; text: I18n.s.createAccess }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: dialog.wide ? 2 : 1
+                        columnSpacing: 10
+                        rowSpacing: 10
+                        ChoiceCard { iconName: "globe"; title: I18n.s.roomPublic; hint: I18n.s.createPublicHint
+                                     selected: dialog.visibility === "public"; onClicked: dialog.visibility = "public" }
+                        ChoiceCard { iconName: "lock"; title: I18n.s.roomPrivate; hint: I18n.s.createPrivateHint
+                                     selected: dialog.visibility === "private"; onClicked: dialog.visibility = "private" }
+                    }
+
+                    // Fandom: optional; the chosen one stays visible, the list scrolls in its own box.
+                    FieldLabel { Layout.topMargin: 6; text: I18n.s.createFandom }
+                    Text {
+                        Layout.fillWidth: true
+                        text: dialog.fandomId ? Fandoms.nameOf(dialog.fandomId) + "  ·  " + I18n.s.createFandomClear
+                                              : I18n.s.createFandomOptional
+                        color: K.muted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        wrapMode: Text.WordWrap
+                    }
+                    KTextField { id: fandomSearch; Layout.fillWidth: true; iconName: "search"; placeholderText: I18n.s.profileFandomSearch }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        // Up to about four rows of chips; more scroll inside.
+                        Layout.preferredHeight: Math.min(176, chips.implicitHeight + 16)
+                        visible: chips.implicitHeight > 0
+                        radius: 14
+                        color: K.glass
+                        border.width: 1
+                        border.color: K.stroke
+                        Flickable {
+                            id: chipScroll
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            clip: true
+                            contentWidth: width
+                            contentHeight: chips.implicitHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            ScrollBar.vertical: ScrollBar { policy: chipScroll.contentHeight > chipScroll.height ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
+                            Flow {
+                                id: chips
+                                width: chipScroll.width - 12
+                                spacing: 6
+                                Repeater {
+                                    model: Fandoms
+                                    delegate: AbstractButton {
+                                        required property string fandomId
+                                        required property string name
+                                        readonly property bool on: dialog.fandomId === fandomId
+                                        readonly property string q: fandomSearch.text.trim().toLowerCase()
+                                        visible: on || (q.length > 0 && name.toLowerCase().indexOf(q) >= 0)
+                                        width: visible ? implicitWidth : 0
+                                        height: visible ? 32 : 0
+                                        hoverEnabled: true
+                                        padding: 0
+                                        leftPadding: 12
+                                        rightPadding: 12
+                                        background: Rectangle { radius: 16; color: parent.on ? Theme.c.primary : (parent.hovered ? K.glassHover : Theme.c.surfaceElevated)
+                                                                border.width: 1; border.color: parent.on ? Theme.c.primary : K.stroke }
+                                        contentItem: Text { text: parent.name; color: parent.on ? Theme.c.primaryForeground : K.text
+                                                            font.family: Theme.fontFamily; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter }
+                                        // A second click clears it.
+                                        onClicked: dialog.fandomId = on ? "" : fandomId
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
+
+            // Live preview: the card the room will have in the lists.
+            Rectangle {
+                visible: dialog.wide
+                Layout.fillHeight: true
+                Layout.preferredWidth: 300
+                Layout.rightMargin: 28
+                Layout.bottomMargin: 8
+                radius: 20
+                color: K.glass
+                border.width: 1
+                border.color: K.stroke
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 22
+                    spacing: 14
+                    FieldLabel { text: I18n.s.createPreview }
+                    RoomCard {
+                        Layout.alignment: Qt.AlignHCenter
+                        tile: 236
+                        enabled: false
+                        name: nameField.text.trim() || I18n.s.createUntitled
+                        description: descriptionField.text.trim() || (dialog.fandomId ? "" : I18n.s.createOther)
+                        format: dialog.format
+                        visibility: dialog.visibility
+                        art: dialog.art
+                        fandomId: dialog.fandomId
+                        draft: dialog.kind === "draft"
+                    }
+                    Item { Layout.fillHeight: true }
+                }
+            }
         }
-        Text {
-            Layout.fillWidth: true
-            Layout.leftMargin: 24
-            Layout.rightMargin: 24
-            visible: dialog.errorKey !== ""
-            text: I18n.s[dialog.errorKey] || I18n.s.errorServer
-            color: Theme.c.danger
-            font.family: Theme.fontFamily
-            font.pixelSize: 13
-            wrapMode: Text.WordWrap
-            Accessible.role: Accessible.AlertMessage
-        }
+
+        // Always reachable: the error and the buttons.
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: K.stroke }
         RowLayout {
             Layout.fillWidth: true
-            Layout.margins: 24
-            Layout.topMargin: 6
+            Layout.margins: 20
+            Layout.leftMargin: 28
+            Layout.rightMargin: 28
             spacing: 10
-            Item { Layout.fillWidth: true }
+            Text {
+                Layout.fillWidth: true
+                text: dialog.errorKey !== "" ? (I18n.s[dialog.errorKey] || I18n.s.errorServer) : ""
+                color: Theme.c.danger
+                font.family: Theme.fontFamily
+                font.pixelSize: 13
+                wrapMode: Text.WordWrap
+                Accessible.role: Accessible.AlertMessage
+            }
             KButton { kind: "ghost"; text: I18n.s.cancel; onClicked: dialog.close() }
             KButton {
                 kind: "accent"
                 text: dialog.working ? I18n.s.createWorking : I18n.s.createSubmit
-                enabled: !dialog.working && name.text.trim().length > 0 && (dialog.kind === "draft" || Account.signedIn)
+                enabled: !dialog.working && nameField.text.trim().length > 0 && (dialog.kind === "draft" || Account.signedIn)
                 onClicked: dialog.submit()
             }
         }
