@@ -24,8 +24,8 @@
 //
 // - It receives no Katsodi token, secret or file access. The browser profile
 //   lives in a temporary folder deleted on exit (provider cookies end with
-//   the process); it is InPrivate too, except in the shared browser, whose
-//   blocker extension would not run in InPrivate pages. Only the provider-only page of the API origin may
+//   the process); not InPrivate, which would block the shared browser's
+//   blocker and embedded players' third-party cookies. Only the provider-only page of the API origin may
 //   load as the top document; new windows become an "external" event the
 //   client may open in the system browser; every permission is denied;
 //   downloads are cancelled; plain-http requests other than the page are
@@ -913,8 +913,7 @@ int main(int argc, char *argv[])
         return 3;
     }
 
-    // InPrivate in a throwaway folder: nothing of the provider's session
-    // survives the process.
+    // A throwaway folder: nothing of the provider's session survives the process.
     const QString dataFolder = QDir::tempPath() + QStringLiteral("/katsodi-player-%1").arg(GetCurrentProcessId());
     // Profiles of helpers that were killed (not closed) are swept here.
     for (const QFileInfo &stale : QDir(QDir::tempPath()).entryInfoList({QStringLiteral("katsodi-player-*")}, QDir::Dirs)) {
@@ -961,10 +960,12 @@ int main(int argc, char *argv[])
         ComPtr<ICoreWebView2ControllerOptions> controllerOptions;
         if (SUCCEEDED(player.environment.As(&environment10))
             && SUCCEEDED(environment10->CreateCoreWebView2ControllerOptions(&controllerOptions)))
-            // Extensions do not run in InPrivate pages, so the shared browser
-            // (whose blocker is one) uses an ordinary profile; it still lives
-            // in the throwaway folder above, deleted when the helper exits.
-            controllerOptions->put_IsInPrivateModeEnabled(player.browser ? FALSE : TRUE);
+            // An ordinary profile, never InPrivate: InPrivate pages run no
+            // extensions (the shared browser's blocker) and refuse third-party
+            // cookies, which VK's embedded player needs for its robot check (it
+            // otherwise checks forever). Privacy is the throwaway folder above,
+            // deleted when the helper exits: nothing outlives the process.
+            controllerOptions->put_IsInPrivateModeEnabled(FALSE);
         player.tabOptions = controllerOptions;
         auto done = Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
             [&player](HRESULT result, ICoreWebView2Controller *controller) -> HRESULT {

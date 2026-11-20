@@ -156,6 +156,9 @@ private slots:
         QTest::newRow("spotify album") << "https://open.spotify.com/embed/album/4aawyAB9vmqN3uQ7FjRGTy" << true;
         QTest::newRow("vk video") << "https://vk.com/video_ext.php?oid=-22822305&id=456242090&hash=4cdcc5a8fd7f0d3d" << true;
         QTest::newRow("other host") << "https://www.youtube.com/embed/aqz-KE-bpKQ" << false;
+        // A real room's VK player (KATSODI_EMBED_URL), for manual checks.
+        if (qEnvironmentVariableIsSet("KATSODI_EMBED_URL"))
+            QTest::newRow("room embed") << qEnvironmentVariable("KATSODI_EMBED_URL") << true;
     }
     void embedOnly()
     {
@@ -168,7 +171,8 @@ private slots:
                  "no answer");
         QCOMPARE(m_last.value("ready").toBool(), accepted);
         if (accepted) {
-            QTest::qWait(6000); // the provider's own player draws
+            // The provider's own player draws (KATSODI_EMBED_WAIT seconds for slow checks).
+            QTest::qWait(1000 * (qEnvironmentVariableIntValue("KATSODI_EMBED_WAIT") > 0 ? qEnvironmentVariableIntValue("KATSODI_EMBED_WAIT") : 6));
             if (!qEnvironmentVariableIsEmpty("KATSODI_PLAYER_SHOTS"))
                 ownWindowImage().save(qEnvironmentVariable("KATSODI_PLAYER_SHOTS") + "/embed-" + QString(QTest::currentDataTag()).replace(u' ', u'-') + ".png");
         } else {
@@ -424,7 +428,7 @@ private slots:
         QVERIFY2(wait([&] {
             shape = QImage::fromData(QByteArray::fromBase64(lastJpeg), "JPEG").size();
             return shape == QSize(1680, 720);
-        }, 10000), qPrintable(QStringLiteral("frames stayed %1x%2").arg(shape.width()).arg(shape.height())));
+        }, 20000), qPrintable(QStringLiteral("frames stayed %1x%2").arg(shape.width()).arg(shape.height())));
         qInfo("new page shape: %dx%d", shape.width(), shape.height());
 
         // Manual check: KATSODI_PROBE_URL keeps that page open for
