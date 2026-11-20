@@ -238,6 +238,7 @@ private:
     QHash<QString, QPair<qint64, int>> m_rate; // identity -> (second, messages)
     QJsonArray m_marks;
     bool m_drawingOpen = false; // a host opened drawing to everyone
+    bool m_republishing = false; // the browser changed shape: a new track, same share
     QElapsedTimer m_clock;
     // Shared sound.
     ProcessAudio m_audio;

@@ -12,6 +12,7 @@
 #include <QRect>
 #include <QUrl>
 #include <QVariantList>
+#include <QTimer>
 #include <QWindow>
 
 namespace katsodi {
@@ -61,6 +62,13 @@ public:
     // What the address field means: an address, a Google search, or Google.
     static QString resolve(const QString &text);
     Q_INVOKABLE void navigate(const QString &url);
+    /**
+     * The page's shape follows the host's stage (aspect 5:4 to 21:9) at the
+     * chosen number of lines; changes settle for a moment before applying.
+     */
+    Q_INVOKABLE void fitViewport(qreal width, qreal height);
+    /** The page size for an area of that shape at that many lines (≤ 1920 wide). */
+    static QSize viewportFor(qreal width, qreal height, int lines);
     Q_INVOKABLE void back();
     Q_INVOKABLE void forward();
     Q_INVOKABLE void reload();
@@ -74,6 +82,8 @@ public:
 signals:
     void changed();
     void navigated();
+    /** The page was resized: what is published must follow. */
+    void viewportChanged(QSize size);
     void tabsChanged();
     void frame(const QImage &image);
     /** The helper ended without being asked (crash or missing runtime). */
@@ -87,6 +97,9 @@ private:
     QUrl m_origin;
     QString m_helperPath;
     QProcess *m_helper = nullptr;
+    QSize m_viewport, m_wantedViewport;
+    int m_lines = 720, m_fps = 30;
+    QTimer *m_viewportTimer = nullptr;
     QByteArray m_buffer;
     QVariantList m_tabs;
     // JPEG frames are decoded on a pool thread, newest first: one slot, a

@@ -185,10 +185,12 @@ Item {
                 id: stage
                 Layout.fillWidth: true
                 Layout.fillHeight: !screen.narrow || screen.stageFull
-                Layout.preferredHeight: screen.narrow && !screen.stageFull ? 420 : -1
+                // Narrow: as tall as its content needs (at least 420), never cut.
+                Layout.preferredHeight: screen.narrow && !screen.stageFull ? Math.max(420, stageColumn.implicitHeight + 44) : -1
                 Layout.minimumHeight: 260
                 radius: K.rPanel
                 KButton {
+                    id: chatTab
                     visible: screen.stageFull && !screen.fullChat
                     z: 5
                     anchors.right: parent.right
@@ -202,6 +204,7 @@ Item {
                     onClicked: screen.fullChat = true
                 }
                 ColumnLayout {
+                    id: stageColumn
                     anchors.fill: parent
                     anchors.margins: screen.stageFull ? 10 : 22
                     spacing: 16
@@ -458,6 +461,7 @@ Item {
                         Layout.fillHeight: true
                         mode: screen.stageMode === "browser" ? "browser" : "demo"
                         full: screen.stageFull
+                        headerInset: chatTab.visible ? chatTab.width + 12 : 0
                         visible: (screen.stageMode === "demo" || screen.stageMode === "browser")
                                  && Room.joined && !Room.closed && Demo.available
                         onSwitchTo: (mode) => screen.stageMode = mode

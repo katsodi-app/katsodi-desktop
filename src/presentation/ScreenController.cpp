@@ -72,6 +72,13 @@ ScreenController::ScreenController(ApiClient *api, RoomController *room, Prefere
             if (m_previewSink)
                 m_previewSink->setVideoFrame(QVideoFrame(image));
         });
+        connect(m_browser, &BrowserController::viewportChanged, this, [this](QSize) {
+            if (m_browserSession && m_publishStarted) {
+                m_republishing = true;
+                m_engine->stopPublishing();
+                m_publishStarted = false; // the next frame publishes in the new shape
+            }
+        });
         connect(m_browser, &BrowserController::failed, this, [this] {
             if (m_browserSession)
                 stopSharing();
@@ -119,6 +126,11 @@ ScreenController::ScreenController(ApiClient *api, RoomController *room, Prefere
         emit changed();
     });
     connect(m_engine, &ScreenEngine::publishingChanged, this, [this](bool publishing) {
+        // A new page shape republishes on purpose: that is not the end of sharing.
+        if (!publishing && m_republishing) {
+            m_republishing = false;
+            return;
+        }
         if (!publishing && m_sharing)
             stopCapture();
     });
@@ -150,7 +162,8 @@ QSize ScreenController::publishedSize(QSize captured, int boxHeight)
 {
     if (captured.width() <= 0 || captured.height() <= 0)
         return {};
-    const QSize box = boxHeight >= 1080 ? QSize(1920, 1080) : QSize(1280, 720);
+    // 720 lines may be as wide as 21:9 (a wide stage or window keeps its lines).
+    const QSize box = boxHeight >= 1080 ? QSize(1920, 1080) : QSize(1680, 720);
     QSize size = captured.width() > box.width() || captured.height() > box.height()
                      ? captured.scaled(box, Qt::KeepAspectRatio)
                      : captured;

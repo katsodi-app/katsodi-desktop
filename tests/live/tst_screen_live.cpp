@@ -233,6 +233,24 @@ private slots:
         QCOMPARE(drawings.first().second, stroke);
         QVERIFY(!annotations::validSignal(QJsonDocument::fromJson(drawings.first().second).object()).isEmpty());
 
+        // A new page shape: the presenter republishes; the viewer follows.
+        QSize seenSize;
+        connect(&sink, &QVideoSink::videoFrameChanged, this, [&](const QVideoFrame &f) { seenSize = f.size(); });
+        presenter.stopPublishing();
+        QTest::qWait(500);
+        const QSize wide = ScreenController::publishedSize({1680, 720}, 720);
+        presenter.startPublishing(wide, 15, 1'500'000, false);
+        QImage wideFrame(1680, 720, QImage::Format_RGB32);
+        timer.restart();
+        const bool reshaped = waitFor([&] {
+            wideFrame.fill(QColor::fromHsv(int(timer.elapsed() / 10) % 360, 200, 200));
+            presenter.pushFrame(wideFrame);
+            return seenSize == wide;
+        }, 20000);
+        qInfo("republished %dx%d; viewer sees %dx%d after %lld ms", wide.width(), wide.height(), seenSize.width(),
+              seenSize.height(), timer.elapsed());
+        QVERIFY2(reshaped, "the viewer did not get the new shape");
+
         browser.stop();
         presenter.disconnectRoom();
         viewer.disconnectRoom();

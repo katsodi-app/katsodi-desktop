@@ -452,6 +452,13 @@ private slots:
         QCOMPARE(ScreenController::publishedSize({3840, 2160}, 1080), QSize(1920, 1080));
         QCOMPARE(ScreenController::publishedSize({1444, 822}, 720), QSize(1264, 720));
         QCOMPARE(ScreenController::publishedSize({}, 1080), QSize());
+        QCOMPARE(ScreenController::publishedSize({1680, 720}, 720), QSize(1680, 720));
+        // The shared browser takes the stage's shape: 5:4 to 21:9, at most 1920 wide.
+        QCOMPARE(BrowserController::viewportFor(1600, 900, 720), QSize(1280, 720));
+        QCOMPARE(BrowserController::viewportFor(2100, 900, 720), QSize(1680, 720));
+        QCOMPARE(BrowserController::viewportFor(4000, 900, 720), QSize(1680, 720));
+        QCOMPARE(BrowserController::viewportFor(800, 900, 720), QSize(900, 720));
+        QCOMPARE(BrowserController::viewportFor(2100, 900, 1080), QSize(1920, 822));
         QCOMPARE(ScreenController::bitrateFor(720, 15), 2'000'000);
         QCOMPARE(ScreenController::bitrateFor(1080, 30), 5'000'000);
         // The shared browser's address field: Google when empty, a search

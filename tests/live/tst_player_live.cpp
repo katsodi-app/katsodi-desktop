@@ -418,6 +418,15 @@ private slots:
         QVERIFY2(wait([&] { return frames > framesBefore + 1; }, 15000), "no frames while off screen");
         qInfo("frames while off screen: %d", frames - framesBefore);
 
+        // The page takes a new shape (the host's stage): frames follow.
+        command({{"op", "screencast"}, {"fps", 15}, {"maxWidth", 1680}, {"maxHeight", 720}, {"fixed", true}});
+        QSize shape;
+        QVERIFY2(wait([&] {
+            shape = QImage::fromData(QByteArray::fromBase64(lastJpeg), "JPEG").size();
+            return shape == QSize(1680, 720);
+        }, 10000), qPrintable(QStringLiteral("frames stayed %1x%2").arg(shape.width()).arg(shape.height())));
+        qInfo("new page shape: %dx%d", shape.width(), shape.height());
+
         // Manual check: KATSODI_PROBE_URL keeps that page open for
         // KATSODI_PROBE_SECONDS (default 60), e.g. to inspect it through
         // DevTools on the port in KATSODI_PROBE_DEVTOOLS.

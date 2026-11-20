@@ -262,6 +262,9 @@ Item {
         width: toolRow.implicitWidth + 16
         height: 48
         radius: 16
+        // Never wider than the picture: a narrow stage gets a smaller bar.
+        scale: Math.min(1, (overlay.width - 24) / width)
+        transformOrigin: Item.Bottom
         color: Qt.alpha(Theme.c.background, 0.88)
         border.width: 1
         border.color: K.stroke
@@ -310,7 +313,9 @@ Item {
                 small: true
                 kind: Demo.drawingOpen ? "primary" : "ghost"
                 iconName: "friends"
-                text: Demo.drawingOpen ? I18n.s.drawOpenOn : I18n.s.drawOpenOff
+                text: overlay.width < 900 ? "" : (Demo.drawingOpen ? I18n.s.drawOpenOn : I18n.s.drawOpenOff)
+                ToolTip.visible: hovered && text === ""
+                ToolTip.text: Demo.drawingOpen ? I18n.s.drawOpenOn : I18n.s.drawOpenOff
                 onClicked: Demo.setDrawingOpen(!Demo.drawingOpen)
             }
         }

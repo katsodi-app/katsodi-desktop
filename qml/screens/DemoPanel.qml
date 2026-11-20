@@ -18,6 +18,8 @@ ColumnLayout {
     property string mode: "demo"
     /** The stage fills the window. */
     property bool full: false
+    /** Room kept free on the right of the header (the full-screen Chat button). */
+    property real headerInset: 0
     signal switchTo(string mode)
     signal fullToggled()
     readonly property bool running: Room.demoStatus === "live" || Room.demoStatus === "paused"
@@ -308,6 +310,7 @@ ColumnLayout {
     // --- A running demo ---------------------------------------------------
     RowLayout {
         Layout.fillWidth: true
+        Layout.rightMargin: panel.headerInset
         visible: panel.running && panel.ours
         spacing: 8
         Rectangle {
@@ -459,11 +462,19 @@ ColumnLayout {
     }
 
     Rectangle {
+        id: pictureArea
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 220
         visible: panel.running && panel.ours
         radius: panel.full ? 0 : 16
+        // The shared browser renders in this area's shape (no side bars for
+        // the host; everyone sees the same page, fitted to their screen).
+        function fitBrowser() { if (Demo.browserSession && visible && width > 0 && height > 0) Browser.fitViewport(width, height) }
+        onWidthChanged: fitBrowser()
+        onHeightChanged: fitBrowser()
+        onVisibleChanged: fitBrowser()
+        Connections { target: Demo; function onChanged() { pictureArea.fitBrowser() } }
         color: "#000000"
         border.width: 1
         border.color: K.stroke

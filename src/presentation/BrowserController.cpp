@@ -70,6 +70,9 @@ bool BrowserController::start(QWindow *window, const QString &url, QSize box, in
         emit changed();
     });
     m_helper->start();
+    m_viewport = box;
+    m_lines = box.height();
+    m_fps = fps;
     send({{"op", "screencast"}, {"fps", fps}, {"maxWidth", box.width()}, {"maxHeight", box.height()}, {"fixed", true}});
     send({{"op", "navigate"}, {"url", url}});
     pushGeometry();
@@ -116,6 +119,43 @@ QString BrowserController::resolve(const QString &text)
     if (address)
         return value;
     return QStringLiteral("https://www.google.com/search?q=") + QString::fromLatin1(QUrl::toPercentEncoding(value));
+}
+
+QSize BrowserController::viewportFor(qreal width, qreal height, int lines)
+{
+    if (width <= 0 || height <= 0 || lines <= 0)
+        return {};
+    const qreal aspect = std::clamp(width / height, 1.25, 21.0 / 9.0);
+    int h = lines, w = int(std::lround(h * aspect / 2)) * 2;
+    if (w > 1920) {
+        w = 1920;
+        h = int(std::lround(w / aspect / 2)) * 2;
+    }
+    return {w, h};
+}
+
+void BrowserController::fitViewport(qreal width, qreal height)
+{
+    const QSize wanted = viewportFor(width, height, m_lines);
+    if (!m_helper || wanted.isEmpty())
+        return;
+    m_wantedViewport = wanted;
+    if (!m_viewportTimer) {
+        m_viewportTimer = new QTimer(this);
+        m_viewportTimer->setSingleShot(true);
+        m_viewportTimer->setInterval(700);
+        connect(m_viewportTimer, &QTimer::timeout, this, [this] {
+            const QSize next = m_wantedViewport;
+            // Small changes are not worth a new picture size for everyone.
+            if (!m_helper || next.isEmpty()
+                || (std::abs(next.width() - m_viewport.width()) < 24 && std::abs(next.height() - m_viewport.height()) < 24))
+                return;
+            m_viewport = next;
+            send({{"op", "screencast"}, {"fps", m_fps}, {"maxWidth", next.width()}, {"maxHeight", next.height()}, {"fixed", true}});
+            emit viewportChanged(next);
+        });
+    }
+    m_viewportTimer->start();
 }
 
 void BrowserController::navigate(const QString &url)
