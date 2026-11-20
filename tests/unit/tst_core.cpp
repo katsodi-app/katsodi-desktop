@@ -19,6 +19,7 @@
 #include "presentation/BrowserController.h"
 #include "presentation/DiscordPresence.h"
 #include "domain/Annotations.h"
+#include "app/ChatImageProvider.h"
 #include "presentation/PeopleController.h"
 #include "presentation/MusicController.h"
 #include "presentation/MusicPlayerController.h"
@@ -460,6 +461,31 @@ private slots:
                  QStringLiteral("https://www.google.com/search?q=dune%202%20online"));
         QCOMPARE(BrowserController::resolve(QStringLiteral(" example.com/a ")), QStringLiteral("example.com/a"));
         QCOMPARE(BrowserController::resolve(QStringLiteral("https://intranet")), QStringLiteral("https://intranet"));
+    }
+
+    void chatImages()
+    {
+        // A large photo: at most 2560 px and 2 MiB, as JPEG.
+        QImage photo(4000, 3000, QImage::Format_RGB32);
+        for (int y = 0; y < photo.height(); y += 3)
+            for (int x = 0; x < photo.width(); x += 3)
+                photo.setPixel(x, y, qRgb((x * 7) % 256, (y * 13) % 256, (x ^ y) % 256)); // noisy: compresses badly
+        QByteArray type;
+        QByteArray data = RoomController::chatImageBytes(photo, &type);
+        QCOMPARE(type, QByteArray("image/jpeg"));
+        QVERIFY(!data.isEmpty() && data.size() <= 2 * 1024 * 1024);
+        const QImage back = QImage::fromData(data);
+        QCOMPARE(std::max(back.width(), back.height()), 2560);
+        // Transparency survives as PNG.
+        QImage clear(300, 200, QImage::Format_ARGB32);
+        clear.fill(Qt::transparent);
+        data = RoomController::chatImageBytes(clear, &type);
+        QCOMPARE(type, QByteArray("image/png"));
+        QVERIFY(QImage::fromData(data).hasAlphaChannel());
+        QVERIFY(RoomController::chatImageBytes(QImage(), &type).isEmpty());
+        // Only message ids reach the image server.
+        QVERIFY(ChatImageProvider::validId("3fd4e42d-46f8-4697-9908-b5bca40764ba"));
+        QVERIFY(!ChatImageProvider::validId("../me"));
     }
 
     void drawingRules()

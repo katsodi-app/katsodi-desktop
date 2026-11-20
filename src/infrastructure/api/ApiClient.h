@@ -52,6 +52,13 @@ public:
     void post(const QString &path, const QJsonObject &body, QObject *context, Done done);
     void del(const QString &path, QObject *context, Done done);
 
+    /** POST of raw bytes (an image) with their content type; a JSON reply. */
+    void postBytes(const QString &path, const QByteArray &data, const QByteArray &contentType, QObject *context,
+                   Done done);
+    /** GET of raw bytes (an image), with the same token, origin and limits. */
+    using BytesDone = std::function<void(const QByteArray &data, const ApiError *error)>;
+    void getBytes(const QString &path, QObject *context, BytesDone done);
+
     /** Unauthenticated GET for public bootstrap data. */
     void getPublic(const QString &path, QObject *context, Done done);
 
@@ -64,7 +71,9 @@ signals:
 
 private:
     void send(const QByteArray &verb, const QString &path, const QByteArray &body,
-              const QString &token, QObject *context, Done done);
+              const QString &token, QObject *context, Done done,
+              const QByteArray &contentType = QByteArrayLiteral("application/json"));
+    void fetchBytes(const QString &path, const QString &token, QObject *context, BytesDone done);
     void finish(QNetworkReply *reply, QPointer<QObject> context, const Done &done);
 
     QUrl m_origin;

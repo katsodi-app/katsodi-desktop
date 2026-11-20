@@ -31,6 +31,7 @@ struct MessageRecord {
     QString body;
     QString kind; // text | sticker | image
     QString stickerId;
+    int imageWidth = 0, imageHeight = 0; // kind image: the stored picture's size
     QDateTime createdAt;
 };
 

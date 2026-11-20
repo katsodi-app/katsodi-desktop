@@ -113,6 +113,14 @@ qt_add_resources(katsodi_core "katsodi_data"
     resources/generated/strings.json
     resources/generated/palettes.json
     resources/generated/fandoms.json
+    resources/stickers/cozy.png
+    resources/stickers/cry.png
+    resources/stickers/gg.png
+    resources/stickers/hey.png
+    resources/stickers/hype.png
+    resources/stickers/laugh.png
+    resources/stickers/love.png
+    resources/stickers/wow.png
     resources/fonts/manrope-latin.ttf
     resources/fonts/manrope-cyrillic.ttf
     resources/fonts/manrope-latin-ext.ttf
@@ -124,7 +132,7 @@ katsodi_warnings(katsodi_core)
 
 # --- Tests ----------------------------------------------------------------
 enable_testing()
-qt_add_executable(tst_core tests/unit/tst_core.cpp src/app/PosterImageProvider.cpp)
+qt_add_executable(tst_core tests/unit/tst_core.cpp src/app/PosterImageProvider.cpp src/app/ChatImageProvider.cpp)
 target_link_libraries(tst_core PRIVATE katsodi_core Qt6::Quick Qt6::Test)
 katsodi_warnings(tst_core)
 set_target_properties(tst_core PROPERTIES WIN32_EXECUTABLE FALSE)
@@ -148,7 +156,8 @@ set_tests_properties(core PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # --- Application ----------------------------------------------------------
 qt_add_executable(katsodi WIN32 src/app/main.cpp src/app/katsodi.rc
-  src/app/PosterImageProvider.h src/app/PosterImageProvider.cpp)
+  src/app/PosterImageProvider.h src/app/PosterImageProvider.cpp
+  src/app/ChatImageProvider.h src/app/ChatImageProvider.cpp)
 set_target_properties(katsodi PROPERTIES OUTPUT_NAME "Katsodi")
 set_source_files_properties(qml/theme/K.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(katsodi

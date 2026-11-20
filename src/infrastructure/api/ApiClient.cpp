@@ -64,13 +64,74 @@ void ApiClient::del(const QString &path, QObject *context, Done done)
     });
 }
 
+void ApiClient::postBytes(const QString &path, const QByteArray &data, const QByteArray &contentType,
+                          QObject *context, Done done)
+{
+    if (!m_tokens)
+        return send("POST", path, data, {}, context, std::move(done), contentType);
+    m_tokens->withToken(context, [this, path, data, contentType, context, done = std::move(done)](const QString &token) {
+        send("POST", path, data, token, context, done, contentType);
+    });
+}
+
+void ApiClient::getBytes(const QString &path, QObject *context, BytesDone done)
+{
+    if (!m_tokens)
+        return fetchBytes(path, {}, context, std::move(done));
+    m_tokens->withToken(context, [this, path, context, done = std::move(done)](const QString &token) {
+        fetchBytes(path, token, context, done);
+    });
+}
+
+void ApiClient::fetchBytes(const QString &path, const QString &token, QObject *context, BytesDone done)
+{
+    QPointer<QObject> guard(context);
+    if (!validPath(path)) {
+        const ApiError error{QStringLiteral("invalid_request"), QStringLiteral("errorInvalid"), 0, false};
+        if (guard)
+            done({}, &error);
+        return;
+    }
+    QUrl url = m_origin;
+    url.setPath(path);
+    QNetworkRequest request(url);
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("KatsodiDesktop/0.1"));
+    request.setTransferTimeout(timeoutMs);
+    if (!token.isEmpty())
+        request.setRawHeader("Authorization", "Bearer " + token.toLatin1());
+    QNetworkReply *reply = m_network->get(request);
+    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64) {
+        if (received > maxResponseBytes)
+            reply->abort();
+    });
+    connect(reply, &QNetworkReply::finished, this, [reply, guard, done = std::move(done)]() {
+        reply->deleteLater();
+        if (!guard)
+            return;
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status >= 200 && status < 300) {
+            const QByteArray data = reply->readAll();
+            if (data.size() <= maxResponseBytes) {
+                done(data, nullptr);
+                return;
+            }
+        }
+        ApiError error;
+        error.status = status;
+        error.code = status == 404 ? QStringLiteral("not_found") : status ? QStringLiteral("server_error") : QStringLiteral("network");
+        error.messageKey = QStringLiteral("errorServer");
+        error.retryable = status == 0 || status >= 500;
+        done({}, &error);
+    });
+}
+
 void ApiClient::getPublic(const QString &path, QObject *context, Done done)
 {
     send("GET", path, {}, {}, context, std::move(done));
 }
 
 void ApiClient::send(const QByteArray &verb, const QString &path, const QByteArray &body,
-                     const QString &token, QObject *context, Done done)
+                     const QString &token, QObject *context, Done done, const QByteArray &contentType)
 {
     QPointer<QObject> guard(context);
     if (!validPath(path)) {
@@ -91,7 +152,7 @@ void ApiClient::send(const QByteArray &verb, const QString &path, const QByteArr
         request.setRawHeader("Authorization", "Bearer " + token.toLatin1());
     QNetworkReply *reply = nullptr;
     if (verb == "POST") {
-        request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+        request.setHeader(QNetworkRequest::ContentTypeHeader, QString::fromLatin1(contentType));
         reply = m_network->post(request, body);
     } else if (verb == "DELETE") {
         reply = m_network->deleteResource(request);

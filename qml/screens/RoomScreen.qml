@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import Katsodi.App
 import Katsodi.Ui
 
@@ -564,6 +565,10 @@ Item {
                                         required property string author
                                         required property string body
                                         required property string kind
+                                        required property string messageId
+                                        required property string stickerId
+                                        required property int imageWidth
+                                        required property int imageHeight
                                         required property var time
                                         required property bool grouped
                                         required property bool own
@@ -593,16 +598,66 @@ Item {
                                                 }
                                             }
                                             Text {
+                                                visible: message.kind === "text"
                                                 width: parent.width
                                                 // Plain text: no markup from other users is interpreted.
                                                 textFormat: Text.PlainText
-                                                text: message.kind === "sticker" ? "✦ " + I18n.s.stickerSent
-                                                      : message.kind === "image" ? "▣ " + I18n.s.imageMessage
-                                                      : message.body
-                                                color: message.kind === "text" ? K.text : K.muted
+                                                text: message.body
+                                                color: K.text
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Math.round(14 * screen.chatScale)
                                                 wrapMode: Text.Wrap
+                                            }
+                                            // A sticker: the website's artwork.
+                                            Image {
+                                                visible: message.kind === "sticker"
+                                                width: visible ? Math.round(96 * screen.chatScale) : 0
+                                                height: width
+                                                source: visible && Room.stickers().indexOf(message.stickerId) >= 0
+                                                        ? "qrc:/katsodi/stickers/" + message.stickerId + ".png" : ""
+                                                sourceSize: Qt.size(192, 192)
+                                                smooth: true
+                                                mipmap: true
+                                                Accessible.name: I18n.s.stickerSent
+                                            }
+                                            // A picture: fitted in 280 x 240, opens full size on click.
+                                            Rectangle {
+                                                id: picture
+                                                visible: message.kind === "image"
+                                                readonly property real ratio: message.imageWidth > 0 && message.imageHeight > 0
+                                                                              ? message.imageWidth / message.imageHeight : 4 / 3
+                                                readonly property real maxW: Math.min(parent.width, 280 * screen.chatScale)
+                                                readonly property real maxH: 240 * screen.chatScale
+                                                width: visible ? Math.min(maxW, maxH * ratio) : 0
+                                                height: visible ? width / ratio : 0
+                                                radius: 12
+                                                color: K.glass
+                                                clip: true
+                                                Image {
+                                                    id: shot
+                                                    anchors.fill: parent
+                                                    asynchronous: true
+                                                    cache: false
+                                                    fillMode: Image.PreserveAspectCrop
+                                                    source: picture.visible ? "image://chat/" + message.messageId : ""
+                                                    sourceSize: Qt.size(Math.ceil(picture.width * Screen.devicePixelRatio),
+                                                                        Math.ceil(picture.height * Screen.devicePixelRatio))
+                                                }
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    visible: shot.status !== Image.Ready
+                                                    text: shot.status === Image.Error ? I18n.s.chatImageGone : I18n.s.loading
+                                                    color: K.muted
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 12
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    enabled: shot.status === Image.Ready
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: viewer.show(message.messageId, picture.ratio)
+                                                }
+                                                Accessible.name: I18n.s.imageMessage
                                             }
                                         }
                                     }
@@ -631,6 +686,55 @@ Item {
                                     Layout.fillWidth: true
                                     visible: Room.joined && !Room.closed
                                     spacing: 8
+                                    IconButton {
+                                        diameter: 40
+                                        flat: true
+                                        iconName: "sticker"
+                                        tip: I18n.s.chatSticker
+                                        enabled: !Room.sending
+                                        onClicked: stickerPicker.open()
+                                        Popup {
+                                            id: stickerPicker
+                                            y: -height - 8
+                                            padding: 10
+                                            background: Glass { solid: true; radius: 18 }
+                                            contentItem: Grid {
+                                                columns: 4
+                                                spacing: 6
+                                                Repeater {
+                                                    model: Room.stickers()
+                                                    delegate: AbstractButton {
+                                                        required property string modelData
+                                                        width: 72; height: 72
+                                                        hoverEnabled: true
+                                                        Accessible.name: modelData
+                                                        background: Rectangle { radius: 14; color: parent.hovered ? K.glassHover : "transparent" }
+                                                        contentItem: Image {
+                                                            source: "qrc:/katsodi/stickers/" + parent.modelData + ".png"
+                                                            sourceSize: Qt.size(144, 144)
+                                                            smooth: true
+                                                            mipmap: true
+                                                        }
+                                                        onClicked: { stickerPicker.close(); Room.sendSticker(modelData) }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    IconButton {
+                                        diameter: 40
+                                        flat: true
+                                        iconName: "image"
+                                        tip: I18n.s.chatAttachImage
+                                        enabled: !Room.sending
+                                        onClicked: imagePicker.open()
+                                        FileDialog {
+                                            id: imagePicker
+                                            title: I18n.s.chatAttachImage
+                                            nameFilters: [I18n.s.chatImageFiles + " (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"]
+                                            onAccepted: Room.sendImageFile(selectedFile)
+                                        }
+                                    }
                                     ScrollView {
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: Math.min(120, Math.max(46, composer.implicitHeight))
@@ -652,6 +756,11 @@ Item {
                                                 color: composer.activeFocus ? K.glassHover : K.glass
                                                 border.width: composer.activeFocus ? 2 : 1
                                                 border.color: composer.activeFocus ? Theme.c.focusRing : K.stroke
+                                            }
+                                            // Ctrl+V with a picture on the clipboard sends it; text pastes as usual.
+                                            Keys.onPressed: (event) => {
+                                                if (event.matches(StandardKey.Paste) && !Room.sending)
+                                                    event.accepted = Room.sendClipboardImage()
                                             }
                                             // Enter sends; Shift+Enter adds a line; IME composition untouched.
                                             Keys.onReturnPressed: (event) => {
@@ -676,6 +785,31 @@ Item {
                                     target: Room
                                     // Clear only after the server accepted the message.
                                     function onSent() { composer.clear(); chat.pinned = true }
+                                    function onMediaSent() { chat.pinned = true }
+                                }
+                                Popup {
+                                    id: viewer
+                                    property string imageId
+                                    property real ratio: 1
+                                    function show(id, r) { imageId = id; ratio = r; open() }
+                                    parent: Overlay.overlay
+                                    modal: true
+                                    focus: true
+                                    padding: 0
+                                    readonly property real fitW: Math.min(parent.width - 96, (parent.height - 96) * ratio)
+                                    width: fitW
+                                    height: fitW / ratio
+                                    x: Math.round((parent.width - width) / 2)
+                                    y: Math.round((parent.height - height) / 2)
+                                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+                                    Overlay.modal: Rectangle { color: Qt.alpha("#000000", 0.82) }
+                                    background: Item {}
+                                    contentItem: Image {
+                                        asynchronous: true
+                                        fillMode: Image.PreserveAspectFit
+                                        source: viewer.visible && viewer.imageId ? "image://chat/" + viewer.imageId : ""
+                                        MouseArea { anchors.fill: parent; onClicked: viewer.close() }
+                                    }
                                 }
                             }
 

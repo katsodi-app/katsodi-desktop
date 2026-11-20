@@ -1,4 +1,10 @@
 #include "presentation/RoomController.h"
+#include <QImage>
+#include <QGuiApplication>
+#include <QFileInfo>
+#include <QFile>
+#include <QClipboard>
+#include <QBuffer>
 
 #include "application/Session.h"
 #include "domain/Text.h"
@@ -498,6 +504,132 @@ bool RoomController::addToQueue(const QString &url)
         }
     });
     return true;
+}
+
+QStringList RoomController::stickers() const
+{
+    return {QStringLiteral("hey"), QStringLiteral("hype"), QStringLiteral("love"), QStringLiteral("laugh"),
+            QStringLiteral("cozy"), QStringLiteral("wow"), QStringLiteral("cry"), QStringLiteral("gg")};
+}
+
+bool RoomController::sendSticker(const QString &stickerId)
+{
+    if (m_roomId.isEmpty() || m_sending || !m_joined || !stickers().contains(stickerId))
+        return false;
+    m_sending = true;
+    m_actionErrorKey.clear();
+    emit sendChanged();
+    const quint64 generation = m_generation;
+    m_api->post(QStringLiteral("/api/native/v1/rooms/%1/messages").arg(m_roomId),
+                QJsonObject{{QStringLiteral("sticker"), stickerId}}, this,
+                [this, generation](const QJsonObject &, const ApiError *error) {
+        if (generation != m_generation)
+            return;
+        m_sending = false;
+        if (error)
+            m_actionErrorKey = error->code == QLatin1StringView("rate_limited") ? error->messageKey
+                                                                                : QStringLiteral("roomSendFailed");
+        emit sendChanged();
+        if (!error) {
+            emit mediaSent();
+            load(false);
+        }
+    });
+    return true;
+}
+
+QByteArray RoomController::chatImageBytes(const QImage &source, QByteArray *type)
+{
+    // The server takes up to 2 MiB and re-encodes to WebP anyway: send a
+    // JPEG (PNG for transparency) no larger than 2560 px on its long side.
+    if (source.isNull())
+        return {};
+    QImage image = source;
+    if (std::max(image.width(), image.height()) > 2560)
+        image = image.scaled(2560, 2560, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    QByteArray data;
+    if (image.hasAlphaChannel()) {
+        QBuffer buffer(&data);
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "PNG");
+        *type = "image/png";
+        if (data.size() <= 2 * 1024 * 1024)
+            return data;
+        image = image.convertToFormat(QImage::Format_RGB32);
+    }
+    for (int quality : {90, 80, 70, 55}) {
+        data.clear();
+        QBuffer buffer(&data);
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "JPG", quality);
+        *type = "image/jpeg";
+        if (data.size() <= 2 * 1024 * 1024)
+            return data;
+    }
+    return {};
+}
+
+bool RoomController::sendImageBytes(const QByteArray &data, const QByteArray &type)
+{
+    if (m_roomId.isEmpty() || m_sending || !m_joined || data.isEmpty() || data.size() > 2 * 1024 * 1024)
+        return false;
+    m_sending = true;
+    m_actionErrorKey.clear();
+    emit sendChanged();
+    const quint64 generation = m_generation;
+    m_api->postBytes(QStringLiteral("/api/native/v1/rooms/%1/images").arg(m_roomId), data, type, this,
+                     [this, generation](const QJsonObject &, const ApiError *error) {
+        if (generation != m_generation)
+            return;
+        m_sending = false;
+        if (error)
+            m_actionErrorKey = error->code == QLatin1StringView("rate_limited") ? error->messageKey
+                               : error->code == QLatin1StringView("unavailable") ? QStringLiteral("chatImageUnavailable")
+                                                                                 : QStringLiteral("chatImageFailed");
+        emit sendChanged();
+        if (!error) {
+            emit mediaSent();
+            load(false);
+        }
+    });
+    return true;
+}
+
+bool RoomController::sendImageFile(const QUrl &file)
+{
+    const QString path = file.toLocalFile();
+    QFile input(path);
+    if (path.isEmpty() || input.size() <= 0 || input.size() > 40 * 1024 * 1024 || !input.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray raw = input.readAll();
+    // Small JPEG/PNG/WebP files go as they are; others are converted.
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    const QByteArray type = suffix == QLatin1StringView("png")    ? QByteArrayLiteral("image/png")
+                            : suffix == QLatin1StringView("webp") ? QByteArrayLiteral("image/webp")
+                            : suffix == QLatin1StringView("jpg") || suffix == QLatin1StringView("jpeg")
+                                ? QByteArrayLiteral("image/jpeg")
+                                : QByteArray();
+    const QImage image = QImage::fromData(raw);
+    if (image.isNull()) {
+        m_actionErrorKey = QStringLiteral("chatImageInvalid");
+        emit sendChanged();
+        return false;
+    }
+    if (!type.isEmpty() && raw.size() <= 2 * 1024 * 1024 && std::max(image.width(), image.height()) <= 2560)
+        return sendImageBytes(raw, type);
+    QByteArray converted;
+    const QByteArray data = chatImageBytes(image, &converted);
+    return sendImageBytes(data, converted);
+}
+
+bool RoomController::sendClipboardImage()
+{
+    const QImage image = QGuiApplication::clipboard()->image();
+    if (image.isNull())
+        return false;
+    QByteArray type;
+    const QByteArray data = chatImageBytes(image, &type);
+    return sendImageBytes(data, type);
 }
 
 bool RoomController::send(const QString &text)

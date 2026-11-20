@@ -8,6 +8,8 @@
 #include <QTimer>
 #include <QVariantList>
 
+class QImage;
+
 namespace katsodi {
 
 class ApiClient;
@@ -105,6 +107,8 @@ public:
     bool demoChannelOpen() const { return m_demoChannelOpen; }
     /** The signed-in account this room state belongs to (lower case). */
     QString viewerId() const { return m_viewer.toLower(); }
+    /** An image as the server takes it (≤ 2 MiB, ≤ 2560 px): JPEG, or PNG with transparency. */
+    static QByteArray chatImageBytes(const QImage &image, QByteArray *type);
     bool demoMine() const { return !m_demoStatus.isEmpty() && !m_viewer.isEmpty() && m_demoUser == m_viewer.toLower(); }
     /** Applies a demo record against the server's time (public for tests). */
     static QString currentDemoStatus(const QJsonObject &demo, const QDateTime &serverTime);
@@ -137,6 +141,14 @@ public:
     Q_INVOKABLE void join();
     /** Starts sending; returns false (and keeps the text) when invalid. */
     Q_INVOKABLE bool send(const QString &text);
+    /** A sticker (hey, hype, love, laugh, cozy, wow, cry, gg). */
+    Q_INVOKABLE bool sendSticker(const QString &stickerId);
+    /** An image file (JPEG, PNG or WebP up to 2 MiB; larger ones are scaled down). */
+    Q_INVOKABLE bool sendImageFile(const QUrl &file);
+    /** An image from the clipboard (Ctrl+V); false when it holds none. */
+    Q_INVOKABLE bool sendClipboardImage();
+    /** The stickers the website has, in its order. */
+    Q_INVOKABLE QStringList stickers() const;
     Q_INVOKABLE void retry() { load(true); }
 
     /** Applies a snapshot body (public for tests). */
@@ -148,10 +160,13 @@ signals:
     void sendChanged();
     /** A message was accepted by the server; the composer may clear. */
     void sent();
+    /** A sticker or an image was accepted (the composer's text stays). */
+    void mediaSent();
     void queued();
     void invitationAccepted(const QString &roomId);
 
 private:
+    bool sendImageBytes(const QByteArray &data, const QByteArray &type);
     void load(bool full);
     void schedule();
     void ping();

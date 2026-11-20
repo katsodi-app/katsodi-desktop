@@ -20,7 +20,7 @@ class ChatModel : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 public:
-    enum Role { IdRole = Qt::UserRole + 1, SenderRole, AuthorRole, BodyRole, KindRole, StickerRole, TimeRole, GroupedRole, OwnRole };
+    enum Role { IdRole = Qt::UserRole + 1, SenderRole, AuthorRole, BodyRole, KindRole, StickerRole, TimeRole, GroupedRole, OwnRole, ImageWidthRole, ImageHeightRole };
 
     explicit ChatModel(QObject *parent = nullptr);
 

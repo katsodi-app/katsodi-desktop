@@ -30,6 +30,8 @@ QVariant ChatModel::data(const QModelIndex &index, int role) const
         return row > 0 && m_rows[row - 1].senderId == message.senderId
                && m_rows[row - 1].createdAt.secsTo(message.createdAt) < 300;
     case OwnRole: return !m_viewer.isEmpty() && message.senderId == m_viewer;
+    case ImageWidthRole: return message.imageWidth;
+    case ImageHeightRole: return message.imageHeight;
     default: return {};
     }
 }
@@ -38,7 +40,8 @@ QHash<int, QByteArray> ChatModel::roleNames() const
 {
     return {{IdRole, "messageId"}, {SenderRole, "senderId"}, {AuthorRole, "author"},
             {BodyRole, "body"}, {KindRole, "kind"}, {StickerRole, "stickerId"},
-            {TimeRole, "time"}, {GroupedRole, "grouped"}, {OwnRole, "own"}};
+            {TimeRole, "time"}, {GroupedRole, "grouped"}, {OwnRole, "own"},
+            {ImageWidthRole, "imageWidth"}, {ImageHeightRole, "imageHeight"}};
 }
 
 void ChatModel::setNames(QHash<QString, QString> names)

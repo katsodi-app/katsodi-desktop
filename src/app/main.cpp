@@ -20,6 +20,7 @@
 #include "presentation/DiscordPresence.h"
 #include "presentation/ScreenController.h"
 #include "app/PosterImageProvider.h"
+#include "app/ChatImageProvider.h"
 #include "presentation/SearchModel.h"
 #include "infrastructure/storage/LocalLibrary.h"
 #ifdef KATSODI_WITH_LIVEKIT
@@ -200,6 +201,8 @@ int main(int argc, char *argv[])
     qmlRegisterUncreatableType<ChatModel>("Katsodi.App", 1, 0, "ChatModel", QStringLiteral("owned by Room"));
 
     QQmlApplicationEngine engine;
+    // Chat images: fetched with the account token, kept in memory only.
+    engine.addImageProvider(QStringLiteral("chat"), new ChatImageProvider(&api));
     engine.addImageProvider(QStringLiteral("poster"),
                             new PosterImageProvider(QCoreApplication::applicationDirPath() + QStringLiteral("/artwork")));
     engine.rootContext()->setContextProperty(QStringLiteral("appVersion"), QString::fromLatin1(build::version));

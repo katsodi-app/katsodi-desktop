@@ -104,6 +104,11 @@ std::optional<MessageRecord> parseMessage(const QJsonObject &json)
     const QJsonValue sticker = json.value(QLatin1StringView("sticker_id"));
     if (sticker.isString() && sticker.toString().size() <= 40)
         message.stickerId = sticker.toString();
+    const int width = json.value(QLatin1StringView("image_width")).toInt(), height = json.value(QLatin1StringView("image_height")).toInt();
+    if (message.kind == QLatin1StringView("image") && width > 0 && height > 0 && width <= 8192 && height <= 8192) {
+        message.imageWidth = width;
+        message.imageHeight = height;
+    }
     return message;
 }
 

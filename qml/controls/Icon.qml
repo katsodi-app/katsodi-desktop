@@ -64,6 +64,9 @@ Item {
         hint: "M12 12 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 M12 3 V5.5 M12 18.5 V21 M3 12 H5.5 M18.5 12 H21",
         pointer: "M5 3.5 L18.5 12 L12.5 13.5 L9.5 19 Z",
         undo: "M9 6 L4.5 10.5 L9 15 M5 10.5 H15 A4.5 4.5 0 0 1 15 19.5 H11",
+        // Chat: a sticker (a smiling face) and a picture.
+        sticker: "M12 21 A9 9 0 1 0 12 3 A9 9 0 1 0 12 21 M8.5 14 C10 16 14 16 15.5 14 M9 9.5 V10 M15 9.5 V10",
+        image: "M4 5 H20 V19 H4 Z M4 16 L9 11 L13 15 L16 12 L20 16 M15.5 8.5 A1 1 0 1 0 15.5 8.6",
         stampCheck: "M5 12.5 L10 17.5 L19 7",
         stampCross: "M6 6 L18 18 M18 6 L6 18",
         stampQuestion: "M9 9 A3 3 0 1 1 13.5 11.6 C12.5 12.2 12 13 12 14.5 M12 18.5 V19",
