@@ -19,6 +19,7 @@
 #include "presentation/BrowserController.h"
 #include "presentation/DiscordPresence.h"
 #include "domain/Annotations.h"
+#include "domain/DeepLink.h"
 #include "app/ChatImageProvider.h"
 #include "presentation/PeopleController.h"
 #include "presentation/MusicController.h"
@@ -502,6 +503,22 @@ private slots:
         // The middle crop the website's cropper would send: 1:1 and 3:1.
         QCOMPARE(PeopleController::centredCrop({400, 200}, 1.0), QRectF(0.25, 0, 0.5, 1));
         QCOMPARE(PeopleController::centredCrop({300, 300}, 3.0), QRectF(0, 1.0 / 3, 1, 1.0 / 3));
+    }
+
+    void deepLinks()
+    {
+        const auto link = [](const char *text) { const DeepLink d = parseDeepLink(text); return d.route + "|" + d.id; };
+        QCOMPARE(link("katsodi://room/3FD4E42D-46F8-4697-9908-B5BCA40764BA"), QStringLiteral("room|3fd4e42d-46f8-4697-9908-b5bca40764ba"));
+        QCOMPARE(link("katsodi://room/3fd4e42d-46f8-4697-9908-b5bca40764ba/"), QStringLiteral("room|3fd4e42d-46f8-4697-9908-b5bca40764ba"));
+        QCOMPARE(link("katsodi://invite/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ"),
+                 QStringLiteral("invite|abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ"));
+        QCOMPARE(link("katsodi://profile/Veracept"), QStringLiteral("profile|veracept"));
+        QCOMPARE(link("katsodi://fandom/anime-2"), QStringLiteral("fandom|anime-2"));
+        // Anything else does nothing.
+        for (const char *bad : {"https://katsodi.watch/room/3fd4e42d-46f8-4697-9908-b5bca40764ba", "katsodi://room/../settings",
+                                "katsodi://room/x", "katsodi://settings/", "katsodi://profile/a", "katsodi://room/3fd4e42d-46f8-4697-9908-b5bca40764ba?x=1",
+                                "katsodi://user@room/3fd4e42d-46f8-4697-9908-b5bca40764ba", "--flag"})
+            QVERIFY2(parseDeepLink(bad).route.isEmpty(), bad);
     }
 
     void embedPlayers()

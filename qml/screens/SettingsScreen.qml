@@ -166,6 +166,28 @@ Scroller {
             }
         }
 
+        // The website's legal pages (the same documents for the app).
+        Card {
+            title: I18n.s.legalTitle
+            hint: I18n.s.legalHint
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+                Repeater {
+                    model: [{ path: "terms", label: I18n.s.legalTerms }, { path: "privacy", label: I18n.s.legalPrivacy },
+                            { path: "cookies", label: I18n.s.legalCookies }]
+                    delegate: KButton {
+                        required property var modelData
+                        kind: "ghost"
+                        small: true
+                        iconName: "link"
+                        text: modelData.label
+                        onClicked: Links.openExternal("https://katsodi.watch/" + modelData.path)
+                    }
+                }
+            }
+        }
+
         Text {
             Layout.leftMargin: page.side
             Layout.bottomMargin: 32

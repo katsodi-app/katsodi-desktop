@@ -54,6 +54,7 @@ qt_add_library(katsodi_core STATIC
   src/domain/Text.h src/domain/Text.cpp
   src/domain/Records.h src/domain/Records.cpp
   src/domain/Annotations.h src/domain/Annotations.cpp
+  src/domain/DeepLink.h src/domain/DeepLink.cpp
   src/infrastructure/api/ApiClient.h src/infrastructure/api/ApiClient.cpp
   src/infrastructure/credentials/CredentialStore.h src/infrastructure/credentials/CredentialStore.cpp
   src/application/Session.h src/application/Session.cpp

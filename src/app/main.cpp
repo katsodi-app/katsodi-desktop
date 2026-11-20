@@ -21,6 +21,7 @@
 #include "presentation/ScreenController.h"
 #include "app/PosterImageProvider.h"
 #include "app/ChatImageProvider.h"
+#include "domain/DeepLink.h"
 #include "presentation/SearchModel.h"
 #include "infrastructure/storage/LocalLibrary.h"
 #ifdef KATSODI_WITH_LIVEKIT
@@ -116,12 +117,19 @@ int main(int argc, char *argv[])
     // One instance per user: a second launch asks the first to come forward.
     const QString instance = QStringLiteral("katsodi-%1-%2").arg(QString::fromLatin1(build::channel),
                                                                  qEnvironmentVariable("USERNAME"));
+    // A katsodi:// link this launch was opened with (from the browser or
+    // the shell); only well-formed ones are kept.
+    QString link;
+    for (const QString &argument : QCoreApplication::arguments().mid(1))
+        if (!parseDeepLink(argument).route.isEmpty())
+            link = argument.trimmed();
     QLockFile lock(QDir::temp().filePath(instance + QStringLiteral(".lock")));
     if (!lock.tryLock(100)) {
         QLocalSocket socket;
         socket.connectToServer(instance);
         if (socket.waitForConnected(1000)) {
-            socket.write("focus");
+            // The running app comes forward and opens the link, if any.
+            socket.write(link.isEmpty() ? QByteArray("focus") : "open " + link.toUtf8());
             socket.waitForBytesWritten(1000);
         }
         return 0;
@@ -217,15 +225,29 @@ int main(int argc, char *argv[])
         return 1;
     restoreGeometry(window, preferences);
 
-    QObject::connect(&focusServer, &QLocalServer::newConnection, window, [&focusServer, window] {
+    const auto openLink = [window](const QString &text) {
+        const DeepLink target = parseDeepLink(text);
+        if (!target.route.isEmpty())
+            QMetaObject::invokeMethod(window, "openLink", Q_ARG(QVariant, target.route), Q_ARG(QVariant, target.id));
+    };
+    QObject::connect(&focusServer, &QLocalServer::newConnection, window, [&focusServer, window, openLink] {
         while (QLocalSocket *socket = focusServer.nextPendingConnection()) {
-            socket->deleteLater();
+            // The message ("focus" or "open <link>") arrives right after connecting.
+            QObject::connect(socket, &QLocalSocket::readyRead, window, [socket, window, openLink] {
+                const QByteArray message = socket->read(400);
+                if (message.startsWith("open "))
+                    openLink(QString::fromUtf8(message.mid(5)));
+                socket->deleteLater();
+            });
+            QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
             if (window->windowStates() & Qt::WindowMinimized)
                 window->showNormal();
             window->raise();
             window->requestActivate();
         }
     });
+    if (!link.isEmpty())
+        QTimer::singleShot(0, window, [openLink, link] { openLink(link); });
     QObject::connect(&app, &QGuiApplication::aboutToQuit, [&] {
         // Quitting ends the room's polling and pings with the process.
         // Quitting ends the call first: microphone and speakers are released.

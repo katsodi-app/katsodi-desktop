@@ -73,6 +73,37 @@ ApplicationWindow {
             navigate(name, id)
         }
     }
+    // A katsodi:// link (main.cpp, already checked): room, invite, profile, fandom.
+    property var pendingLink: null
+    function openLink(route, id) {
+        // At start-up the saved sign-in is still being restored: wait for it,
+        // or profiles and invitations would be asked for as a guest.
+        if (Account.state === "starting" || Account.state === "authenticating") {
+            pendingLink = { route: route, id: id }
+            return
+        }
+        if (route === "invite") {
+            if (!Account.signedIn) { navigate("signin", ""); return }
+            Room.redeemInvite(id)
+            return
+        }
+        navigate(route, id)
+    }
+    Connections {
+        target: Account
+        function onChanged() {
+            if (window.pendingLink && Account.state !== "starting" && Account.state !== "authenticating") {
+                const link = window.pendingLink
+                window.pendingLink = null
+                window.openLink(link.route, link.id)
+            }
+        }
+    }
+    Connections {
+        target: Room
+        // An invitation accepted from a link opens its room (the Rooms screen does the same for its field).
+        function onInvitationAccepted(roomId) { if (window.route.name !== "rooms") window.navigate("room", roomId) }
+    }
     function back() {
         route = history.length ? history.pop() : { name: "home", id: "" }
     }

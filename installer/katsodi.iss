@@ -66,6 +66,13 @@ Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[Registry]
+; katsodi:// links (rooms, invitations, profiles, fandoms) open in the app.
+Root: HKA; Subkey: "Software\Classes\katsodi"; ValueType: string; ValueName: ""; ValueData: "URL:Katsodi"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\katsodi"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\katsodi\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\bin\Katsodi.exe,0"
+Root: HKA; Subkey: "Software\Classes\katsodi\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\Katsodi.exe"" ""%1"""
+
 [Icons]
 Name: "{autoprograms}\Katsodi"; Filename: "{app}\bin\Katsodi.exe"; WorkingDir: "{app}\bin"
 Name: "{autodesktop}\Katsodi"; Filename: "{app}\bin\Katsodi.exe"; WorkingDir: "{app}\bin"; Tasks: desktopicon
