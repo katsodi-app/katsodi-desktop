@@ -18,6 +18,8 @@ ColumnLayout {
     property bool music: Room.format === "music" || Room.syncKind === "soundcloud"
     /** Spotify or VK: their own player in the frame, played by each person (no shared timeline). */
     readonly property bool embedOnly: Room.syncKind === "" && Room.embedUrl !== ""
+    /** The play/seek row (a music room shows it in its header instead). */
+    property bool showControls: true
 
     function clock(seconds) {
         const s = Math.max(0, Math.floor(seconds))
@@ -53,8 +55,9 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.fillHeight: box.full && !box.music
-        Layout.preferredHeight: box.music ? 166 : Math.round(width * 9 / 16)
-        Layout.maximumHeight: box.music ? 166 : box.full ? 100000 : box.maxVideoHeight
+        // A playlist widget (Spotify, SoundCloud set, YouTube playlist) needs room for its list.
+        Layout.preferredHeight: box.music ? (box.embedOnly ? 380 : 166) : Math.round(width * 9 / 16)
+        Layout.maximumHeight: box.music ? (box.embedOnly ? 380 : 166) : box.full ? 100000 : box.maxVideoHeight
         radius: 14
         color: "#000000"
         border.width: 1
@@ -114,7 +117,7 @@ ColumnLayout {
     // Native controls (an embed has its own, inside the frame).
     RowLayout {
         Layout.fillWidth: true
-        visible: !box.embedOnly
+        visible: !box.embedOnly && box.showControls
         spacing: 10
         enabled: Player.state === "ready"
         opacity: enabled ? 1 : 0.5

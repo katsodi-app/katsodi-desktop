@@ -567,6 +567,18 @@ private slots:
         QVERIFY(RoomController::allowedEmbed(iframe("http://open.spotify.com/embed/track/0VjIjW4GlUZAMYd2vXMi3b"), &provider).isEmpty());
         QVERIFY(RoomController::allowedEmbed(iframe("https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b"), &provider).isEmpty());
         QVERIFY(RoomController::allowedEmbed(QJsonObject{{"kind", "external"}}, &provider).isEmpty());
+        // Playlists: SoundCloud sets and YouTube playlists play in their own widget.
+        QVERIFY(!RoomController::allowedEmbed(iframe("https://w.soundcloud.com/player/?visual=true&url=https%3A%2F%2Fapi.soundcloud.com%2Fplaylists%2F1"), &provider).isEmpty());
+        QCOMPARE(provider, QStringLiteral("SoundCloud"));
+        QVERIFY(!RoomController::allowedEmbed(iframe("https://www.youtube.com/embed/videoseries?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSU"), &provider).isEmpty());
+        QCOMPARE(provider, QStringLiteral("YouTube"));
+        QVERIFY(RoomController::allowedEmbed(iframe("https://www.youtube.com/embed/aqz-KE-bpKQ"), &provider).isEmpty());
+        // Now-playing details: an https cover only.
+        QVariantMap media = RoomController::mediaFrom(QJsonObject{{"title", "Track"}, {"author", "Artist"},
+                                                                  {"thumbnail", "http:" "//x.example/a.jpg"}, {"provider", "SoundCloud"}});
+        QCOMPARE(media.value("title").toString(), QStringLiteral("Track"));
+        QVERIFY(media.value("cover").toString().isEmpty());
+        QVERIFY(RoomController::mediaFrom(QJsonObject{{"title", "  "}}).isEmpty());
     }
 
     void drawingRules()

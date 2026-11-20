@@ -54,6 +54,8 @@ class RoomController : public QObject {
     /** A source that only embeds (Spotify, VK): its player address, played by each person on their own. */
     Q_PROPERTY(QString embedUrl READ embedUrl NOTIFY stateChanged)
     Q_PROPERTY(QString embedProvider READ embedProvider NOTIFY stateChanged)
+    /** What plays, from the provider's oEmbed (as on the website): title, author, https cover. */
+    Q_PROPERTY(QVariantMap media READ media NOTIFY stateChanged)
     /** Server time of the last timeline change, ms since epoch (0 = none). */
     Q_PROPERTY(qint64 playbackStamp READ playbackStamp NOTIFY stateChanged)
     Q_PROPERTY(bool steering READ steering NOTIFY sendChanged)
@@ -102,6 +104,9 @@ public:
     QString syncKind() const;
     QString embedUrl() const { return m_embedUrl; }
     QString embedProvider() const { return m_embedProvider; }
+    QVariantMap media() const { return m_media; }
+    /** The details a player answer carries, cleaned (https cover only), or empty. */
+    static QVariantMap mediaFrom(const QJsonObject &details);
     /** The embed a player resolution allows in the app (Spotify, VK), or empty. */
     static QString allowedEmbed(const QJsonObject &player, QString *provider);
     qint64 playbackStamp() const { return m_playbackStamp; }
@@ -200,6 +205,7 @@ private:
     QHash<QString, QString> m_usernames; // profile id -> username
     void queueAction(const QString &path, bool remove);
     QString m_embedUrl, m_embedProvider, m_embedFor; // m_embedFor: the source it was resolved for
+    QVariantMap m_media;
     bool m_loading = false, m_joined = false, m_sending = false, m_joining = false, m_inFlight = false;
     quint64 m_generation = 0;
 };

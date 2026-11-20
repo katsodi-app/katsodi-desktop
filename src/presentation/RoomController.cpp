@@ -526,31 +526,54 @@ QString RoomController::allowedEmbed(const QJsonObject &player, QString *provide
         *provider = QStringLiteral("VK");
         return src;
     }
+    // Playlists: SoundCloud's widget (sets) and YouTube's playlist player.
+    if (host == QLatin1StringView("w.soundcloud.com") && url.path() == QLatin1StringView("/player/")) {
+        *provider = QStringLiteral("SoundCloud");
+        return src;
+    }
+    if (host == QLatin1StringView("www.youtube.com") && url.path() == QLatin1StringView("/embed/videoseries")) {
+        *provider = QStringLiteral("YouTube");
+        return src;
+    }
     return {};
+}
+
+QVariantMap RoomController::mediaFrom(const QJsonObject &details)
+{
+    const QString title = details.value(QLatin1StringView("title")).toString().simplified().left(200);
+    if (title.isEmpty())
+        return {};
+    const QUrl cover(details.value(QLatin1StringView("thumbnail")).toString(), QUrl::StrictMode);
+    return {{QStringLiteral("title"), title},
+            {QStringLiteral("author"), details.value(QLatin1StringView("author")).toString().simplified().left(120)},
+            {QStringLiteral("provider"), details.value(QLatin1StringView("provider")).toString().left(60)},
+            {QStringLiteral("cover"), cover.isValid() && cover.scheme() == QLatin1StringView("https") ? cover.toString() : QString()}};
 }
 
 void RoomController::resolveEmbed()
 {
-    // VK syncs through the player the server resolves; other synchronized
-    // sources play their link directly; the rest may embed.
+    // Every source gets its "now playing" details; VK syncs through the
+    // player the server resolves, other synchronized sources play their link
+    // directly, the rest may embed.
     const QString kind = syncKind();
-    const QString source = m_joined && !m_room.closed && (kind.isEmpty() || kind == QLatin1StringView("vk")) ? m_room.url : QString();
+    const bool wantsEmbed = kind.isEmpty() || kind == QLatin1StringView("vk");
+    const QString source = m_joined && !m_room.closed ? m_room.url : QString();
     if (source == m_embedFor)
         return;
     m_embedFor = source;
     m_embedUrl.clear();
     m_embedProvider.clear();
+    m_media.clear();
     if (source.isEmpty())
         return;
     const QString roomId = m_roomId;
     m_api->get(QStringLiteral("/api/native/v1/rooms/%1/player").arg(roomId), this,
-               [this, roomId, source](const QJsonObject &body, const ApiError *error) {
+               [this, roomId, source, wantsEmbed](const QJsonObject &body, const ApiError *error) {
         if (error || roomId != m_roomId || source != m_embedFor)
             return;
+        m_media = mediaFrom(body.value(QLatin1StringView("details")).toObject());
         QString provider;
-        const QString url = allowedEmbed(body.value(QLatin1StringView("player")).toObject(), &provider);
-        if (url.isEmpty())
-            return;
+        const QString url = wantsEmbed ? allowedEmbed(body.value(QLatin1StringView("player")).toObject(), &provider) : QString();
         m_embedUrl = url;
         m_embedProvider = provider;
         emit stateChanged();

@@ -240,7 +240,8 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             text: screen.stageMode === "browser" ? I18n.s.stageAboutBrowser
-                                  : screen.stageMode === "demo" ? I18n.s.stageAboutScreen : I18n.s.stageAboutPlayer
+                                  : screen.stageMode === "demo" ? I18n.s.stageAboutScreen
+                                  : Room.format === "music" ? I18n.s.stageAboutMusic : I18n.s.stageAboutPlayer
                             color: K.muted
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
@@ -256,9 +257,14 @@ Item {
                         visible: screen.stageMode === "player"
                         spacing: 16
 
+                        // A music room: the music-section header (cover, track, big play).
+                        MusicRoomHero {
+                            Layout.fillWidth: true
+                            visible: Room.format === "music" && !screen.stageFull
+                        }
                         RowLayout {
                             Layout.fillWidth: true
-                            visible: !screen.stageFull
+                            visible: !screen.stageFull && Room.format !== "music"
                             spacing: 14
                             Rectangle {
                                 implicitWidth: 64; implicitHeight: 64; radius: 16
@@ -340,6 +346,7 @@ Item {
                             visible: (Room.syncKind !== "" || Room.embedUrl !== "") && Player.available
                             maxVideoHeight: Math.max(180, stage.height * 0.5)
                             full: screen.stageFull
+                            showControls: Room.format !== "music" || screen.stageFull
                             onFullToggled: screen.stageFull = !screen.stageFull
                         }
                         Text {
