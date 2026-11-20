@@ -535,6 +535,12 @@ QString RoomController::allowedEmbed(const QJsonObject &player, QString *provide
         *provider = QStringLiteral("YouTube");
         return src;
     }
+    // Twitch: channels, past broadcasts and clips (the server names our pages as parents).
+    if ((host == QLatin1StringView("player.twitch.tv") && url.path() == QLatin1StringView("/"))
+        || (host == QLatin1StringView("clips.twitch.tv") && url.path() == QLatin1StringView("/embed"))) {
+        *provider = QStringLiteral("Twitch");
+        return src;
+    }
     return {};
 }
 
