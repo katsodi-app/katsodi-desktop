@@ -411,6 +411,8 @@ private slots:
         QCOMPARE(syncSource(QStringLiteral("https://youtu.be/aqz-KE-bpKQ")), QStringLiteral("youtube"));
         QCOMPARE(syncSource(QStringLiteral("https://vimeo.com/22439234")), QStringLiteral("vimeo"));
         QCOMPARE(syncSource(QStringLiteral("https://soundcloud.com/forss/flickermood")), QStringLiteral("soundcloud"));
+        QCOMPARE(syncSource(QStringLiteral("https:" "//open.spotify.com/track/4HCOHRCSQelz2GPX8iTamO")), QStringLiteral("spotify"));
+        QCOMPARE(syncSource(QStringLiteral("https:" "//open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")), QString());
         // VK Video syncs like the website (its player API).
         QCOMPARE(syncSource(QStringLiteral("https://vkvideo.ru/video-218668913_456242265")), QStringLiteral("vk"));
         QCOMPARE(syncSource(QStringLiteral("https://vk.com/video-1_2")), QStringLiteral("vk"));

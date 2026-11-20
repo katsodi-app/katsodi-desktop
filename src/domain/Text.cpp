@@ -121,6 +121,10 @@ QString syncSource(const QString &input)
             || (url.path() == QLatin1StringView("/video_ext.php") && QUrlQuery(url).hasQueryItem(QStringLiteral("oid"))
                 && QUrlQuery(url).hasQueryItem(QStringLiteral("id")) && QUrlQuery(url).hasQueryItem(QStringLiteral("hash")))))
         return QStringLiteral("vk");
+    // A Spotify track: its iFrame API plays, pauses and seeks (the website plays it per person).
+    static const QRegularExpression spotifyTrack(QStringLiteral(R"(^(?:/intl-[a-z-]+)?/track/[A-Za-z0-9]{22}/?$)"));
+    if (host == QLatin1StringView("open.spotify.com") && spotifyTrack.match(url.path()).hasMatch())
+        return QStringLiteral("spotify");
     static const QRegularExpression track(QStringLiteral(R"(^/[^/]+/[^/]+/?$)"));
     if ((host == QLatin1StringView("soundcloud.com") || host == QLatin1StringView("www.soundcloud.com")
          || host == QLatin1StringView("m.soundcloud.com"))
