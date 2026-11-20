@@ -12,6 +12,9 @@ ColumnLayout {
     id: box
     spacing: 10
     property real maxVideoHeight: 560
+    /** The room's full screen: the picture takes all the height it is given. */
+    property bool full: false
+    signal fullToggled()
     property bool music: Room.format === "music" || Room.syncKind === "soundcloud"
     /** Spotify or VK: their own player in the frame, played by each person (no shared timeline). */
     readonly property bool embedOnly: Room.syncKind === "" && Room.embedUrl !== ""
@@ -49,8 +52,9 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
+        Layout.fillHeight: box.full && !box.music
         Layout.preferredHeight: box.music ? 166 : Math.round(width * 9 / 16)
-        Layout.maximumHeight: box.music ? 166 : box.maxVideoHeight
+        Layout.maximumHeight: box.music ? 166 : box.full ? 100000 : box.maxVideoHeight
         radius: 14
         color: "#000000"
         border.width: 1
@@ -163,6 +167,13 @@ ColumnLayout {
                 scale: seek.pressed ? 1.2 : 1
                 Behavior on scale { NumberAnimation { duration: K.fast } }
             }
+        }
+        IconButton {
+            flat: true
+            diameter: 34
+            iconName: box.full ? "restore" : "expand"
+            tip: box.full ? I18n.s.stageExitFull : I18n.s.stageFull
+            onClicked: box.fullToggled()
         }
         Icon { name: "headphones"; size: 16; color: K.muted }
         Slider {

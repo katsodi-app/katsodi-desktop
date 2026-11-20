@@ -587,7 +587,8 @@ struct Player {
         const QString kind = command.value(QLatin1StringView("kind")).toString();
         const QString source = command.value(QLatin1StringView("source")).toString();
         static const QStringList kinds{QStringLiteral("youtube"), QStringLiteral("vimeo"), QStringLiteral("soundcloud"),
-                                        QStringLiteral("spotify"), QStringLiteral("embed")};
+                                        QStringLiteral("spotify"), QStringLiteral("embed"),
+                                        QStringLiteral("vk")};
         if (!kinds.contains(kind) || source.size() > 2048)
             return;
         run(QStringLiteral("katsodi.load(%1, %2, %3, %4)")
@@ -668,6 +669,15 @@ struct Player {
             const QString scheme = QUrl(take(uri)).scheme();
             if (scheme != QLatin1StringView("https") && scheme != QLatin1StringView("about"))
                 args->put_Cancel(TRUE);
+            return S_OK;
+        }).Get(), &token);
+        // A provider's own full-screen button: the app shows its full screen
+        // instead (the video already fills this window, which follows it).
+        view->add_ContainsFullScreenElementChanged(Callback<ICoreWebView2ContainsFullScreenElementChangedEventHandler>(
+            [](ICoreWebView2 *sender, IUnknown *) -> HRESULT {
+            BOOL full = FALSE;
+            sender->get_ContainsFullScreenElement(&full);
+            emitLine({{"ev", "fullscreen"}, {"value", bool(full)}});
             return S_OK;
         }).Get(), &token);
         view->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>(

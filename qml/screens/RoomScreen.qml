@@ -23,6 +23,10 @@ Item {
     property real chatScale: 1.0
     signal immersive(bool on)
     onStageFullChanged: immersive(stageFull)
+    Connections {
+        target: Player
+        function onFullscreenRequested(on) { if (screen.stageMode === "player") screen.stageFull = on }
+    }
     Component.onDestruction: if (stageFull) immersive(false)
     Shortcut { sequence: "Esc"; enabled: screen.stageFull; onActivated: screen.stageFull = false }
     readonly property bool narrow: width < 980
@@ -254,6 +258,7 @@ Item {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            visible: !screen.stageFull
                             spacing: 14
                             Rectangle {
                                 implicitWidth: 64; implicitHeight: 64; radius: 16
@@ -331,8 +336,11 @@ Item {
                         }
                         PlayerStage {
                             Layout.fillWidth: true
+                            Layout.fillHeight: screen.stageFull
                             visible: (Room.syncKind !== "" || Room.embedUrl !== "") && Player.available
                             maxVideoHeight: Math.max(180, stage.height * 0.5)
+                            full: screen.stageFull
+                            onFullToggled: screen.stageFull = !screen.stageFull
                         }
                         Text {
                             Layout.fillWidth: true
@@ -344,16 +352,17 @@ Item {
                             wrapMode: Text.WordWrap
                         }
 
-                        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: K.stroke }
+                        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: K.stroke; visible: !screen.stageFull }
 
                         SectionTitle {
                             Layout.fillWidth: true
+                            visible: !screen.stageFull
                             iconName: "queue"
                             title: I18n.s.queueTitle + (Room.queue.length ? " · " + Room.queue.length : "")
                         }
                         RowLayout {
                             Layout.fillWidth: true
-                            visible: Room.joined && !Room.closed
+                            visible: Room.joined && !Room.closed && !screen.stageFull
                             spacing: 8
                             KTextField {
                                 id: queueField
@@ -371,6 +380,7 @@ Item {
                         }
                         ListView {
                             id: queueList
+                            visible: !screen.stageFull
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.minimumHeight: 60
@@ -690,7 +700,25 @@ Item {
                                     Layout.fillWidth: true
                                     visible: Room.joined && !Room.closed
                                     spacing: 8
+                                    id: composerRow
+                                    // A narrow chat (full-screen side column): one "+" with a small menu.
+                                    readonly property bool compact: width < 340
                                     IconButton {
+                                        visible: composerRow.compact
+                                        diameter: 36
+                                        flat: true
+                                        iconName: "plus"
+                                        tip: I18n.s.chatAttach
+                                        enabled: !Room.sending
+                                        onClicked: attachMenu.popup()
+                                        Menu {
+                                            id: attachMenu
+                                            MenuItem { text: I18n.s.chatSticker; onTriggered: stickerPicker.open() }
+                                            MenuItem { text: I18n.s.chatAttachImage; onTriggered: imagePicker.open() }
+                                        }
+                                    }
+                                    IconButton {
+                                        visible: !composerRow.compact
                                         diameter: 40
                                         flat: true
                                         iconName: "sticker"
@@ -699,6 +727,8 @@ Item {
                                         onClicked: stickerPicker.open()
                                         Popup {
                                             id: stickerPicker
+                                            // On the row: it opens from the "+" menu as well.
+                                            parent: composerRow
                                             y: -height - 8
                                             padding: 10
                                             background: Glass { solid: true; radius: 18 }
@@ -726,6 +756,7 @@ Item {
                                         }
                                     }
                                     IconButton {
+                                        visible: !composerRow.compact
                                         diameter: 40
                                         flat: true
                                         iconName: "image"

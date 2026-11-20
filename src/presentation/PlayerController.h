@@ -72,6 +72,8 @@ public:
     static double expectedPosition(const QString &state, double position, qint64 elapsedMs);
 
 signals:
+    /** The provider's own full-screen button (the room shows its full screen). */
+    void fullscreenRequested(bool on);
     void changed();
     void progress();
     void volumeChanged();

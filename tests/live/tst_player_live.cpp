@@ -147,6 +147,15 @@ private slots:
     }
     void youtube() { exercise("youtube", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"); }
     void vimeo() { exercise("vimeo", "https://vimeo.com/22439234"); }
+    // VK Video on the shared timeline (KATSODI_VK_EMBED: a video_ext.php
+    // player link, as the server resolves it; VK refuses local http pages,
+    // so this runs against https://katsodi.watch).
+    void vk()
+    {
+        if (!qEnvironmentVariableIsSet("KATSODI_VK_EMBED"))
+            QSKIP("set KATSODI_VK_EMBED and KATSODI_API_ORIGIN=https://katsodi.watch");
+        exercise("vk", qEnvironmentVariable("KATSODI_VK_EMBED"));
+    }
     // Spotify and VK embeds (no shared timeline): their own player in the
     // frame; other hosts are refused by the page.
     void embedOnly_data()

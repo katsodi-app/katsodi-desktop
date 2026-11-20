@@ -111,6 +111,16 @@ QString syncSource(const QString &input)
     const QString host = url.host().toLower();
     if (host == QLatin1StringView("vimeo.com") || host == QLatin1StringView("www.vimeo.com"))
         return QStringLiteral("vimeo");
+    // VK Video (its player API; the room plays the embed the server resolves).
+    static const QStringList vkHosts{QStringLiteral("vk.com"), QStringLiteral("www.vk.com"), QStringLiteral("m.vk.com"),
+                                     QStringLiteral("vk.ru"), QStringLiteral("vkvideo.ru"), QStringLiteral("www.vkvideo.ru"),
+                                     QStringLiteral("m.vkvideo.ru")};
+    static const QRegularExpression vkVideo(QStringLiteral(R"(^/(?:video|live|clip)-?\d{1,12}_\d{1,12}/?$)"));
+    if (vkHosts.contains(host)
+        && (vkVideo.match(url.path()).hasMatch()
+            || (url.path() == QLatin1StringView("/video_ext.php") && QUrlQuery(url).hasQueryItem(QStringLiteral("oid"))
+                && QUrlQuery(url).hasQueryItem(QStringLiteral("id")) && QUrlQuery(url).hasQueryItem(QStringLiteral("hash")))))
+        return QStringLiteral("vk");
     static const QRegularExpression track(QStringLiteral(R"(^/[^/]+/[^/]+/?$)"));
     if ((host == QLatin1StringView("soundcloud.com") || host == QLatin1StringView("www.soundcloud.com")
          || host == QLatin1StringView("m.soundcloud.com"))

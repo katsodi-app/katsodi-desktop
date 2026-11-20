@@ -531,8 +531,10 @@ QString RoomController::allowedEmbed(const QJsonObject &player, QString *provide
 
 void RoomController::resolveEmbed()
 {
-    // Synchronized sources play in the shared player; others may embed.
-    const QString source = m_joined && !m_room.closed && syncKind().isEmpty() ? m_room.url : QString();
+    // VK syncs through the player the server resolves; other synchronized
+    // sources play their link directly; the rest may embed.
+    const QString kind = syncKind();
+    const QString source = m_joined && !m_room.closed && (kind.isEmpty() || kind == QLatin1StringView("vk")) ? m_room.url : QString();
     if (source == m_embedFor)
         return;
     m_embedFor = source;

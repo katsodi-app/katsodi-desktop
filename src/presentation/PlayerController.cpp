@@ -111,7 +111,9 @@ void PlayerController::roomChanged()
 {
     const bool open = !m_room->roomId().isEmpty() && !m_room->closed();
     const bool synced = !m_room->syncKind().isEmpty();
-    const QString source = !open ? QString() : synced ? m_room->source() : m_room->embedUrl();
+    const bool vk = m_room->syncKind() == QLatin1StringView("vk");
+    // VK: its own player (resolved by the server), driven like YouTube.
+    const QString source = !open ? QString() : vk ? m_room->embedUrl() : synced ? m_room->source() : m_room->embedUrl();
     if (source.isEmpty()) {
         m_wantedByStage = m_wantedByStage && open;
         if (!m_loadedSource.isEmpty()) {
@@ -269,6 +271,10 @@ void PlayerController::handle(const QJsonObject &event)
         const QUrl url(event.value(QLatin1StringView("url")).toString());
         if (url.isValid() && url.scheme() == QLatin1StringView("https") && url.userInfo().isEmpty())
             emit externalRequested(url.toString());
+        return;
+    }
+    if (kind == QLatin1StringView("fullscreen")) {
+        emit fullscreenRequested(event.value(QLatin1StringView("value")).toBool());
         return;
     }
     if (kind == QLatin1StringView("error")) {
