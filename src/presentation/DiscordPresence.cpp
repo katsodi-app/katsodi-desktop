@@ -246,7 +246,7 @@ void DiscordPresence::push()
     const Texts texts{m_strings->text(QStringLiteral("discordPrivateRoom")),
                       m_strings->text(QStringLiteral("discordLargeText")),
                       m_strings->text(QStringLiteral("discordSiteButton")),
-                      m_site.toString(QUrl::StripTrailingSlash) + QLatin1Char('/'),
+                      m_site.resolved(QUrl(QStringLiteral("/overview"))).toString(),
                       m_site.resolved(QUrl(QStringLiteral("/icons/icon-512.png"))).toString(),
                       m_site.resolved(QUrl(QStringLiteral("/images/discord/room-cover.png"))).toString()};
     const QJsonObject value = activity(s, texts, QDateTime::currentMSecsSinceEpoch(), m_roomSince);
