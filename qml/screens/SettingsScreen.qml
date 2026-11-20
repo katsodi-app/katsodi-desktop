@@ -166,6 +166,46 @@ Scroller {
             }
         }
 
+        Card {
+            title: I18n.s.updatesTitle
+            hint: I18n.format("updatesCurrent", "version", Updates.currentVersion)
+            RowLayout {
+                spacing: 10
+                KButton {
+                    visible: Updates.state === "available" || (Updates.state === "error" && Updates.version !== "")
+                    kind: "primary"
+                    iconName: "down"
+                    text: I18n.format("updatesInstall", "version", Updates.version)
+                    enabled: Updates.canInstall
+                    onClicked: Updates.install()
+                }
+                KButton {
+                    visible: Updates.state !== "downloading" && Updates.state !== "installing"
+                    kind: "ghost"
+                    small: true
+                    text: Updates.state === "checking" ? I18n.s.loading : I18n.s.updatesCheck
+                    enabled: Updates.state !== "checking"
+                    onClicked: Updates.check()
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                // What is true right now, in words.
+                text: Updates.state === "current" ? I18n.s.updatesUpToDate
+                      : Updates.state === "available" ? (Updates.canInstall ? I18n.format("updatesAvailable", "version", Updates.version)
+                                                                           : I18n.s.updatesDevBuild)
+                      : Updates.state === "downloading" ? I18n.format("updatesDownloading", "percent", Math.round(Updates.progress * 100))
+                      : Updates.state === "installing" ? I18n.s.updatesInstalling
+                      : Updates.state === "error" ? (I18n.s[Updates.errorKey] || I18n.s.errorServer)
+                      : ""
+                visible: text !== ""
+                color: Updates.state === "error" ? Theme.c.danger : K.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+            }
+        }
+
         // The website's legal pages (the same documents for the app).
         Card {
             title: I18n.s.legalTitle

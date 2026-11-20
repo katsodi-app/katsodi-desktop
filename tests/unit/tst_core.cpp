@@ -20,6 +20,7 @@
 #include "presentation/DiscordPresence.h"
 #include "domain/Annotations.h"
 #include "domain/DeepLink.h"
+#include "presentation/Updater.h"
 #include "app/ChatImageProvider.h"
 #include "presentation/PeopleController.h"
 #include "presentation/MusicController.h"
@@ -503,6 +504,25 @@ private slots:
         // The middle crop the website's cropper would send: 1:1 and 3:1.
         QCOMPARE(PeopleController::centredCrop({400, 200}, 1.0), QRectF(0.25, 0, 0.5, 1));
         QCOMPARE(PeopleController::centredCrop({300, 300}, 3.0), QRectF(0, 1.0 / 3, 1, 1.0 / 3));
+    }
+
+    void updates()
+    {
+        QVERIFY(Updater::newer("0.2.0", "0.1.0"));
+        QVERIFY(Updater::newer("0.10.0", "0.9.9"));
+        QVERIFY(Updater::newer("1.0.0", "0.99.99"));
+        QVERIFY(!Updater::newer("0.1.0", "0.1.0"));
+        QVERIFY(!Updater::newer("0.0.9", "0.1.0"));
+        QVERIFY(!Updater::newer("latest", "0.1.0"));
+        QVERIFY(!Updater::newer("0.2", "0.1.0"));
+        // Installers come only from Katsodi's places (and GitHub's file hosts).
+        QVERIFY(Updater::allowedSource(QUrl("https://github.com/katsodi-app/katsodi-desktop/releases/download/v0.2.0/Katsodi-Setup-0.2.0.exe")));
+        QVERIFY(Updater::allowedSource(QUrl("https://objects.githubusercontent.com/github-production-release-asset/1/2")));
+        QVERIFY(Updater::allowedSource(QUrl("https://katsodi.watch/download/Katsodi-Setup-0.2.0.exe")));
+        QVERIFY(!Updater::allowedSource(QUrl("http://katsodi.watch/x.exe")));
+        QVERIFY(!Updater::allowedSource(QUrl("https://github.com/someone/else/releases/download/x.exe")));
+        QVERIFY(!Updater::allowedSource(QUrl("https://katsodi.watch.evil.example/x.exe")));
+        QVERIFY(!Updater::allowedSource(QUrl("https://user@katsodi.watch/x.exe")));
     }
 
     void deepLinks()

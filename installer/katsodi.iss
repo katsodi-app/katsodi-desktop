@@ -79,6 +79,8 @@ Name: "{autodesktop}\Katsodi"; Filename: "{app}\bin\Katsodi.exe"; WorkingDir: "{
 
 [Run]
 Filename: "{app}\bin\Katsodi.exe"; Description: "{cm:Launch}"; Flags: nowait postinstall skipifsilent
+; An update from inside the app runs silently: start the new version after it.
+Filename: "{app}\bin\Katsodi.exe"; Flags: nowait; Check: WizardSilent
 
 [Code]
 // The provider player needs the Evergreen WebView2 runtime; without it the

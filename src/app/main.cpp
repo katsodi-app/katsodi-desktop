@@ -18,6 +18,7 @@
 #include "presentation/MusicController.h"
 #include "presentation/MusicPlayerController.h"
 #include "presentation/DiscordPresence.h"
+#include "presentation/Updater.h"
 #include "presentation/ScreenController.h"
 #include "app/PosterImageProvider.h"
 #include "app/ChatImageProvider.h"
@@ -186,6 +187,9 @@ int main(int argc, char *argv[])
     DiscordPresence discord(&preferences, &room, &musicPlayer, &strings, &fandoms,
                             QUrl(QString::fromLatin1(build::productionOrigin)));
 
+    // Release builds may install updates; development builds only report them.
+    Updater updater(&api, QString::fromLatin1(build::version), !build::development);
+
     QGuiApplication::setFont(QFont(theme.fontFamily(), 10));
 
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Theme", &theme);
@@ -206,6 +210,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Music", &music);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Tune", &musicPlayer);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Discord", &discord);
+    qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Updates", &updater);
     qmlRegisterUncreatableType<ChatModel>("Katsodi.App", 1, 0, "ChatModel", QStringLiteral("owned by Room"));
 
     QQmlApplicationEngine engine;
@@ -248,6 +253,8 @@ int main(int argc, char *argv[])
     });
     if (!link.isEmpty())
         QTimer::singleShot(0, window, [openLink, link] { openLink(link); });
+    // A quiet check a little after start (nothing is downloaded by itself).
+    QTimer::singleShot(8000, &updater, &Updater::check);
     QObject::connect(&app, &QGuiApplication::aboutToQuit, [&] {
         // Quitting ends the room's polling and pings with the process.
         // Quitting ends the call first: microphone and speakers are released.

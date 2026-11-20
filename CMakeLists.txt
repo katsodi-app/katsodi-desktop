@@ -77,6 +77,7 @@ qt_add_library(katsodi_core STATIC
   src/presentation/MusicController.h src/presentation/MusicController.cpp
   src/presentation/MusicPlayerController.h src/presentation/MusicPlayerController.cpp
   src/presentation/DiscordPresence.h src/presentation/DiscordPresence.cpp
+  src/presentation/Updater.h src/presentation/Updater.cpp
   src/platform/ShareSources.h src/platform/ShareSources.cpp
   src/platform/ProcessAudio.h src/platform/ProcessAudio.cpp
   src/media/ShareAudioPlayer.h src/media/ShareAudioPlayer.cpp
