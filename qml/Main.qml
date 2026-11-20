@@ -171,7 +171,8 @@ ApplicationWindow {
             onCreateRequested: create.open()
         }
     }
-    Component { id: libraryScreen; LibraryScreen { onNavigate: (name, id) => window.navigate(name, id); onCreateRequested: create.open() } }
+    Component { id: libraryScreen; LibraryScreen { onNavigate: (name, id) => window.navigate(name, id); onCreateRequested: create.open()
+                                                    onPublishDraft: (id) => create.publishDraft(id) } }
     Component { id: settingsScreen; SettingsScreen { onNavigate: (name, id) => window.navigate(name, id) } }
     Component { id: signInScreen; SignInScreen { onDone: window.back() } }
     Component {

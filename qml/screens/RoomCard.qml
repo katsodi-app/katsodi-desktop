@@ -20,6 +20,9 @@ AbstractButton {
     property int order: 0
     property int tile: 176
     signal removeRequested()
+    /** A draft: make it a shared room (signed in). */
+    signal publishRequested()
+    property bool publishing: false
     implicitWidth: tile
     implicitHeight: tile + 58
     hoverEnabled: true
@@ -150,6 +153,20 @@ AbstractButton {
                 elide: Text.ElideRight
                 style: Text.Raised
                 styleColor: Qt.rgba(0, 0, 0, 0.25)
+            }
+            // A draft becomes a shared room in one click.
+            KButton {
+                visible: card.draft && Account.signedIn && (card.hovered || activeFocus || card.publishing)
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                anchors.margins: 10
+                small: true
+                kind: "primary"
+                iconName: "globe"
+                text: card.publishing ? I18n.s.loading : I18n.s.draftPublish
+                enabled: !card.publishing
+                onClicked: card.publishRequested()
+                z: 2
             }
             IconButton {
                 visible: card.hovered || activeFocus

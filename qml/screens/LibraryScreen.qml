@@ -9,6 +9,42 @@ Scroller {
     id: page
     signal navigate(string name, string id)
     signal createRequested()
+
+    // Publishing a draft: one click when it is complete; a public draft
+    // without a fandom opens the create dialog with its fields to pick one.
+    // The draft goes away only once the server made the room, which opens.
+    property string publishing: ""
+    property string publishError: ""
+    signal publishDraft(string id)
+    function publish(id) {
+        const d = Library.draft(id)
+        if (!d.name || publishing !== "")
+            return
+        if (d.visibility === "public" && !d.fandomId) {
+            page.publishDraft(id)
+            return
+        }
+        publishError = ""
+        publishing = id
+        Rooms.createShared({ name: d.name, description: d.description || "", url: d.url || "", format: d.format,
+                             visibility: d.visibility, art: d.art || "orbit", fandomId: d.fandomId || "" })
+    }
+    Connections {
+        target: Rooms
+        function onCreated(roomId, importFailed) {
+            if (page.publishing === "")
+                return
+            Library.deleteDraft(page.publishing)
+            page.publishing = ""
+            page.navigate("room", roomId)
+        }
+        function onCreateFailed(messageKey) {
+            if (page.publishing === "")
+                return
+            page.publishing = ""
+            page.publishError = messageKey || "errorServer"
+        }
+    }
     readonly property int side: width < 760 ? 20 : 48
     contentHeight: column.implicitHeight + 120
 
@@ -89,7 +125,20 @@ Scroller {
                 art: model.art
                 fandomId: model.fandomId || ""
                 onRemoveRequested: Library.deleteDraft(roomId)
+                publishing: page.publishing === roomId
+                onPublishRequested: page.publish(roomId)
             }
+        }
+        Text {
+            Layout.leftMargin: page.side
+            Layout.rightMargin: page.side
+            Layout.fillWidth: true
+            visible: page.publishError !== ""
+            text: I18n.s[page.publishError] || I18n.s.errorServer
+            color: Theme.c.danger
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+            wrapMode: Text.WordWrap
         }
 
         SectionTitle {

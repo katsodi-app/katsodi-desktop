@@ -23,21 +23,48 @@ Popup {
     property string visibility: "public"
     property string errorKey: ""
     property bool working: false
+    /** The room's fandom (required for a public room, as on the website). */
+    property string fandomId: ""
+    /** Set when a draft is being published: removed once the room exists. */
+    property string fromDraft: ""
+    property var draftFields: null
 
     onOpened: {
-        kind = Account.signedIn ? "shared" : "draft"
         errorKey = ""
         working = false
+        fandomSearch.text = ""
+        if (draftFields) {
+            // Publishing a draft: its fields, as a shared room.
+            kind = "shared"
+            name.text = draftFields.name || ""
+            description.text = draftFields.description || ""
+            url.text = draftFields.url || ""
+            format = draftFields.format || "video"
+            visibility = draftFields.visibility || "public"
+            fandomId = draftFields.fandomId || ""
+            draftFields = null
+            fandomSearch.forceActiveFocus()
+            return
+        }
+        fromDraft = ""
+        kind = Account.signedIn ? "shared" : "draft"
         name.text = ""
         description.text = ""
         url.text = ""
+        fandomId = ""
         name.forceActiveFocus()
+    }
+    /** Opens with a draft's fields, to publish it as a shared room. */
+    function publishDraft(id) {
+        draftFields = Library.draft(id)
+        fromDraft = id
+        open()
     }
 
     function submit() {
         errorKey = ""
         const input = { name: name.text, description: description.text, url: url.text,
-                        format: format, visibility: visibility,
+                        format: format, visibility: visibility, fandomId: fandomId,
                         art: ["orbit", "wave", "moon", "sun"][Math.floor(Math.random() * 4)] }
         if (kind === "draft") {
             const error = Library.createDraft(input)
@@ -50,6 +77,7 @@ Popup {
         // Same checks as the server, for an immediate answer.
         const local = name.text.trim().length
         if (local < 3 || local > 80) { errorKey = "createNameInvalid"; return }
+        if (visibility === "public" && !fandomId) { errorKey = "draftNeedsFandom"; return }
         working = true
         Rooms.createShared(input)
     }
@@ -60,6 +88,10 @@ Popup {
             if (!dialog.working)
                 return
             dialog.working = false
+            if (dialog.fromDraft !== "") {
+                Library.deleteDraft(dialog.fromDraft)
+                dialog.fromDraft = ""
+            }
             dialog.close()
             dialog.createdShared(roomId)
         }
@@ -155,6 +187,47 @@ Popup {
                 current: dialog.visibility
                 onSelected: (value) => dialog.visibility = value
                 Accessible.name: I18n.s.createVisibility
+            }
+        }
+        // Fandom: search, then pick one (a second click clears it).
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 24
+            Layout.rightMargin: 24
+            spacing: 8
+            Text {
+                text: I18n.s.createFandom + (dialog.fandomId ? ": " + Fandoms.nameOf(dialog.fandomId)
+                                                             : dialog.visibility === "public" ? " · " + I18n.s.createFandomRequired : "")
+                color: dialog.visibility === "public" && !dialog.fandomId ? Theme.c.warning : K.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: 12
+            }
+            KTextField { id: fandomSearch; Layout.fillWidth: true; iconName: "search"; placeholderText: I18n.s.profileFandomSearch }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+                Repeater {
+                    model: Fandoms
+                    delegate: AbstractButton {
+                        required property string fandomId
+                        required property string name
+                        readonly property bool on: dialog.fandomId === fandomId
+                        readonly property string q: fandomSearch.text.trim().toLowerCase()
+                        // The chosen one, and up to the search's matches.
+                        visible: on || (q.length > 0 && name.toLowerCase().indexOf(q) >= 0)
+                        width: visible ? implicitWidth : 0
+                        height: visible ? 32 : 0
+                        hoverEnabled: true
+                        padding: 0
+                        leftPadding: 12
+                        rightPadding: 12
+                        background: Rectangle { radius: 16; color: parent.on ? Theme.c.primary : (parent.hovered ? K.glassHover : K.glass)
+                                                border.width: 1; border.color: parent.on ? Theme.c.primary : K.stroke }
+                        contentItem: Text { text: parent.name; color: parent.on ? Theme.c.primaryForeground : K.text
+                                            font.family: Theme.fontFamily; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter }
+                        onClicked: dialog.fandomId = on ? "" : fandomId
+                    }
+                }
             }
         }
         Text {
