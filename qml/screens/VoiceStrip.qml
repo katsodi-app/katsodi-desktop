@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// Voice in one line for the full-screen stage: who is in the call (an
+// Voice in one line (the room's conversation column and full screen): who is in the call (an
 // avatar each, a microphone mark, a ring while speaking), your microphone
 // and a way out. Not in the call: one button that gets you there (sign in,
 // join the room, or join voice).
@@ -91,6 +91,62 @@ RowLayout {
         enabled: !Voice.deafened
         tip: Voice.microphone ? I18n.s.voiceMute : I18n.s.voiceUnmute
         onClicked: Voice.toggleMicrophone()
+    }
+    IconButton {
+        visible: strip.inCall
+        flat: true
+        diameter: 36
+        iconName: Voice.deafened ? "headphonesOff" : "headphones"
+        active: Voice.deafened
+        tip: Voice.deafened ? I18n.s.voiceUndeafen : I18n.s.voiceDeafen
+        onClicked: Voice.toggleDeafen()
+    }
+    IconButton {
+        visible: strip.inCall
+        flat: true
+        diameter: 36
+        iconName: "sliders"
+        tip: I18n.s.voiceDevices
+        onClicked: { Voice.refreshDevices(); devices.open() }
+        Popup {
+            id: devices
+            y: parent.height + 8
+            x: Math.min(0, -width + parent.width)
+            width: 300
+            padding: 18
+            focus: true
+            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+            background: Glass { solid: true; radius: K.rCard }
+            contentItem: ColumnLayout {
+                spacing: 8
+                Text { text: I18n.s.voiceInput; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Bold }
+                ComboBox {
+                    Layout.fillWidth: true
+                    model: Voice.inputs
+                    textRole: "name"
+                    valueRole: "id"
+                    onActivated: Voice.setInput(currentValue)
+                    Accessible.name: I18n.s.voiceInput
+                }
+                Text { text: I18n.s.voiceOutput; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Bold }
+                ComboBox {
+                    Layout.fillWidth: true
+                    model: Voice.outputs
+                    textRole: "name"
+                    valueRole: "id"
+                    onActivated: Voice.setOutput(currentValue)
+                    Accessible.name: I18n.s.voiceOutput
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: I18n.s.voiceNoRecording
+                    color: K.muted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 11
+                    wrapMode: Text.WordWrap
+                }
+            }
+        }
     }
     IconButton {
         visible: strip.inCall

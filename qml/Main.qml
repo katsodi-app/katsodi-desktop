@@ -68,6 +68,10 @@ ApplicationWindow {
         } else if (name === "profile" && id === "me") {
             // Development capture only: your own profile.
             navigate("profile", Account.username)
+        } else if (name === "sample") {
+            // Development capture only: a made-up room (RoomController.captureSample).
+            navigate("room", "")
+            Qt.callLater(() => Room.captureSample(id || "video"))
         } else if (name === "services") {
             // Development capture only: the Services panel on its own.
             servicesPreview.open()

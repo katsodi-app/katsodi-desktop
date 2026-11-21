@@ -51,6 +51,53 @@ void RoomController::open(const QString &roomId)
     load(true);
 }
 
+void RoomController::captureSample(const QString &format)
+{
+    if (qEnvironmentVariableIsEmpty("KATSODI_CAPTURE"))
+        return;
+    close();
+    const QString room = QStringLiteral("90000000-0000-4000-8000-000000000001");
+    const QString me = m_session->userId().isEmpty() ? QStringLiteral("90000000-0000-4000-8000-0000000000a1") : m_session->userId();
+    const QStringList others{QStringLiteral("90000000-0000-4000-8000-0000000000b2"), QStringLiteral("90000000-0000-4000-8000-0000000000c3"),
+                             QStringLiteral("90000000-0000-4000-8000-0000000000d4")};
+    const QStringList names{QStringLiteral("Mira"), QStringLiteral("kenji_fox"), QStringLiteral("Lev")};
+    m_roomId = room;
+    m_viewer = me;
+    m_chat.setViewer(m_viewer);
+    emit roomChanged();
+    QJsonArray members{QJsonObject{{"user_id", me}, {"role", "owner"}, {"status", "active"}}};
+    QJsonArray profiles{QJsonObject{{"id", me}, {"display_name", m_session->displayName().isEmpty() ? QStringLiteral("You") : m_session->displayName()},
+                                    {"username", QStringLiteral("you")}}};
+    for (int i = 0; i < others.size(); ++i) {
+        members.append(QJsonObject{{"user_id", others[i]}, {"role", "member"}, {"status", "active"}});
+        profiles.append(QJsonObject{{"id", others[i]}, {"display_name", names[i]}, {"username", names[i].toLower()}});
+    }
+    const QStringList lines{QStringLiteral("кто с попкорном?"), QStringLiteral("начинаем через минуту"),
+                            QStringLiteral("звук нормальный у всех?"), QStringLiteral("да, всё ок"),
+                            QStringLiteral("этот момент 🔥"), QStringLiteral("перемотай на 2:10 пожалуйста")};
+    QJsonArray messages;
+    for (int i = 0; i < lines.size(); ++i)
+        messages.append(QJsonObject{{"id", QStringLiteral("90000000-0000-4000-8000-%1").arg(100 + i, 12, 10, QLatin1Char('0'))},
+                                    {"sender_id", i % 4 == 3 ? me : others[i % 3]}, {"body", lines[i]}, {"kind", "text"},
+                                    {"created_at", QDateTime::currentDateTimeUtc().addSecs(-600 + i * 60).toString(Qt::ISODateWithMs)}});
+    const bool music = format == QLatin1StringView("music");
+    QJsonArray queue;
+    const QStringList links = music ? QStringList{QStringLiteral("https://soundcloud.com/forss/flickermood")}
+                                    : QStringList{QStringLiteral("https://vimeo.com/76979871"), QStringLiteral("https://www.youtube.com/watch?v=dQw4w9WgXcQ")};
+    for (int i = 0; i < links.size(); ++i)
+        queue.append(QJsonObject{{"id", QStringLiteral("90000000-0000-4000-8000-%1").arg(200 + i, 12, 10, QLatin1Char('0'))},
+                                 {"url", links[i]}, {"added_by", others[i % 3]}, {"created_at", "2026-11-21T10:00:00Z"}});
+    const QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+    applySnapshot(QJsonObject{
+        {"room", QJsonObject{{"id", room}, {"owner_id", me}, {"name", music ? QStringLiteral("Lo-fi вечер") : QStringLiteral("Кино по пятницам")},
+                             {"description", QStringLiteral("Смотрим вместе каждую пятницу")}, {"format", music ? "music" : "video"},
+                             {"visibility", "public"}, {"url", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}, {"art", "orbit"},
+                             {"closed_at", QJsonValue::Null}, {"created_at", "2026-11-20T10:00:00.000+00:00"}, {"fandom_id", QJsonValue::Null}}},
+        {"joined", true}, {"members", members}, {"profiles", profiles}, {"messages", messages}, {"queue", queue},
+        {"playback", QJsonObject{{"state", "paused"}, {"position", 42.0}, {"updated_at", now}, {"source_url", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}}},
+        {"serverTime", now}});
+}
+
 void RoomController::close()
 {
     ++m_generation; // drops every answer still on its way

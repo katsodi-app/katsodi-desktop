@@ -177,6 +177,12 @@ public:
     /** True for a playlist, album or set link (Spotify, YouTube, SoundCloud). */
     static bool isPlaylistLink(const QString &url);
 
+    /**
+     * Development capture only (KATSODI_CAPTURE): shows a made-up video room
+     * built here, without the server (format "video" or "music"). Nothing is
+     * written anywhere.
+     */
+    Q_INVOKABLE void captureSample(const QString &format);
     /** Applies a snapshot body (public for tests). */
     void applySnapshot(const QJsonObject &body);
 
