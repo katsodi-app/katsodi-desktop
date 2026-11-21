@@ -109,6 +109,18 @@ Item {
     readonly property bool videoRoom: Room.name !== "" && Room.format !== "music"
     readonly property bool hasPicture: (Room.syncKind !== "" || Room.embedUrl !== "") && Player.available
 
+    // A music room takes its cover's colour, as music apps do (the page and the chat).
+    readonly property color tone: Room.format === "music" && musicHero.visible ? musicHero.tone : "transparent"
+    Rectangle {
+        anchors.fill: parent
+        visible: screen.tone.a > 0
+        opacity: 0.55
+        gradient: Gradient {
+            GradientStop { position: 0; color: screen.tone }
+            GradientStop { position: 0.7; color: "transparent" }
+        }
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: screen.stageFull ? 8 : screen.side
@@ -707,9 +719,10 @@ Item {
         id: chatPanel
         Rectangle {
             radius: K.rPanel
-            color: Theme.c.surfaceElevated
+            color: screen.tone.a > 0 ? Qt.tint(Theme.c.surfaceElevated, Qt.alpha(screen.tone, 0.24)) : Theme.c.surfaceElevated
             border.width: 1
-            border.color: K.stroke
+            border.color: screen.tone.a > 0 ? Qt.alpha(screen.tone, 0.5) : K.stroke
+            Behavior on color { ColorAnimation { duration: K.slow } }
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 0

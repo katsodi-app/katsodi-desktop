@@ -265,6 +265,23 @@ ApplicationWindow {
         anchors.bottomMargin: 14 + (musicBar.shown ? musicBar.height + 10 : 0) + (window.compact ? 64 : 0)
         onReturnRequested: window.navigate("room", Room.roomId)
     }
+    // The room's picture in a corner while you are elsewhere (a video room
+    // whose player is running). Closing it hides it until you are back in the room.
+    property bool miniDismissed: false
+    Connections {
+        target: Room
+        function onRoomChanged() { window.miniDismissed = false }
+    }
+    onRouteChanged: if (route.name === "room") miniDismissed = false
+    MiniPlayer {
+        id: miniPlayer
+        shown: Room.roomId !== "" && Room.joined && !Room.closed && window.route.name !== "room" && !window.immersive
+               && !window.miniDismissed && Room.format === "video" && Player.available
+               && (Room.syncKind !== "" || Room.embedUrl !== "")
+        area: Qt.rect(screen.x, screen.y, screen.width, screen.height)
+        onReturnRequested: window.navigate("room", Room.roomId)
+        onCloseRequested: window.miniDismissed = true
+    }
     // The app's own music player: a bar at the bottom, the full view on demand.
     MusicBar {
         id: musicBar

@@ -82,20 +82,42 @@ void RoomController::captureSample(const QString &format)
                                     {"created_at", QDateTime::currentDateTimeUtc().addSecs(-600 + i * 60).toString(Qt::ISODateWithMs)}});
     const bool music = format == QLatin1StringView("music");
     QJsonArray queue;
-    const QStringList links = music ? QStringList{QStringLiteral("https://soundcloud.com/forss/flickermood")}
+    const QStringList links = music ? QStringList{QStringLiteral("https://soundcloud.com/a/one"), QStringLiteral("https://soundcloud.com/b/two"),
+                                                  QStringLiteral("https://soundcloud.com/a/three"), QStringLiteral("https://soundcloud.com/b/four"),
+                                                  QStringLiteral("https://soundcloud.com/a/five")}
                                     : QStringList{QStringLiteral("https://vimeo.com/76979871"), QStringLiteral("https://www.youtube.com/watch?v=dQw4w9WgXcQ")};
     for (int i = 0; i < links.size(); ++i)
         queue.append(QJsonObject{{"id", QStringLiteral("90000000-0000-4000-8000-%1").arg(200 + i, 12, 10, QLatin1Char('0'))},
-                                 {"url", links[i]}, {"added_by", others[i % 3]}, {"created_at", "2026-11-21T10:00:00Z"}});
+                                 {"url", links[i]}, {"added_by", music ? others[i % 2] : others[i % 3]}, {"created_at", "2026-11-21T10:00:00Z"}});
     const QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
     applySnapshot(QJsonObject{
         {"room", QJsonObject{{"id", room}, {"owner_id", me}, {"name", music ? QStringLiteral("Lo-fi вечер") : QStringLiteral("Кино по пятницам")},
                              {"description", QStringLiteral("Смотрим вместе каждую пятницу")}, {"format", music ? "music" : "video"},
-                             {"visibility", "public"}, {"url", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}, {"art", "orbit"},
+                             {"visibility", "public"}, {"url", music ? "https://soundcloud.com/forss/flickermood" : "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}, {"art", "orbit"},
                              {"closed_at", QJsonValue::Null}, {"created_at", "2026-11-20T10:00:00.000+00:00"}, {"fandom_id", QJsonValue::Null}}},
         {"joined", true}, {"members", members}, {"profiles", profiles}, {"messages", messages}, {"queue", queue},
-        {"playback", QJsonObject{{"state", "paused"}, {"position", 42.0}, {"updated_at", now}, {"source_url", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}}},
+        {"playback", QJsonObject{{"state", "paused"}, {"position", 42.0}, {"updated_at", now},
+                                 {"source_url", music ? "https://soundcloud.com/forss/flickermood" : "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}}},
         {"serverTime", now}});
+    if (music) {
+        // What the server would have told about the tracks (there is no server here).
+        const QString cover = QStringLiteral("https://i1.sndcdn.com/artworks-zzFl8vqxgsAtCI5y-oyvRJA-t500x500.jpg");
+        m_embedFor = m_room.url;
+        m_media = {{QStringLiteral("title"), QStringLiteral("Flickermood")}, {QStringLiteral("author"), QStringLiteral("Forss")},
+                   {QStringLiteral("provider"), QStringLiteral("SoundCloud")}, {QStringLiteral("cover"), cover}};
+        const QStringList titles{QStringLiteral("Overtown Lights"), QStringLiteral("Macacoa 2000"), QStringLiteral("Suzuki"),
+                                 QStringLiteral("Go Easy"), QStringLiteral("Starting From Zero")};
+        const QStringList artists{QStringLiteral("Atlantic Records"), QStringLiteral("Fuerza Regida"), QStringLiteral("Fuerza Regida"),
+                                  QStringLiteral("Dua Lipa"), QStringLiteral("Justice, Michael McDonald")};
+        for (int i = 0; i < m_queue.size(); ++i)
+            m_tracks.insert(m_queue[i].toMap().value(QStringLiteral("id")).toString(),
+                            {{QStringLiteral("title"), titles.value(i)}, {QStringLiteral("author"), artists.value(i)},
+                             {QStringLiteral("cover"), cover}, {QStringLiteral("duration"), 150.0 + i * 23}});
+        m_tracksBusy = true; // nothing to fetch for a made-up room
+        ++m_tracksVersion;
+        emit tracksChanged();
+        emit stateChanged();
+    }
 }
 
 void RoomController::close()
@@ -261,12 +283,19 @@ void RoomController::applySnapshot(const QJsonObject &body)
                                    {QStringLiteral("url"), url},
                                    {QStringLiteral("host"), QUrl(url).host()},
                                    {QStringLiteral("addedBy"), names.value(addedBy.toLower())},
+                                   {QStringLiteral("addedById"), addedBy.toLower()},
                                    {QStringLiteral("mine"), !m_viewer.isEmpty() && addedBy.toLower() == m_viewer.toLower()}});
         if (m_queue.size() >= 300)
             break;
     }
     if (m_room.format == QLatin1StringView("music"))
         loadTracks();
+    if (m_playFirst && !m_queue.isEmpty()) {
+        m_playFirst = false;
+        const QString first = m_queue.first().toMap().value(QStringLiteral("id")).toString();
+        if (canControl() && syncKind().isEmpty())
+            QTimer::singleShot(0, this, [this, first] { playFromQueue(first); });
+    }
     if (!m_playNow.isEmpty()) {
         const QString wanted = std::exchange(m_playNow, QString());
         // The server may tidy the link; then it is the newest item.
@@ -525,6 +554,13 @@ void RoomController::playFromQueue(const QString &itemId)
     queueAction(QStringLiteral("/api/native/v1/rooms/%1/queue/%2/play").arg(m_roomId, itemId), false);
 }
 
+void RoomController::mixQueue()
+{
+    if (!canControl() || m_room.format != QLatin1StringView("music"))
+        return;
+    queueAction(QStringLiteral("/api/native/v1/rooms/%1/queue/mix").arg(m_roomId), false);
+}
+
 bool RoomController::setPlayback(const QString &state, double position)
 {
     if (!canControl() || m_steering || syncKind().isEmpty()
@@ -550,6 +586,16 @@ bool RoomController::setPlayback(const QString &state, double position)
     return true;
 }
 
+bool RoomController::queueSourceTracks()
+{
+    if (!addToQueue(m_room.url))
+        return false;
+    // Nothing plays on the timeline yet (the source is the playlist itself):
+    // the host starts its first track once it is in the queue.
+    m_playFirst = canControl() && syncKind().isEmpty();
+    return true;
+}
+
 bool RoomController::playNow(const QString &url)
 {
     if (!canControl() || !addToQueue(url))
@@ -568,11 +614,18 @@ bool RoomController::addToQueue(const QString &url)
     const quint64 generation = m_generation;
     m_api->post(QStringLiteral("/api/native/v1/rooms/%1/queue").arg(m_roomId),
                 QJsonObject{{QStringLiteral("url"), url.trimmed()}}, this,
-                [this, generation](const QJsonObject &, const ApiError *error) {
+                [this, generation](const QJsonObject &body, const ApiError *error) {
         if (generation != m_generation)
             return;
         m_queueing = false;
         m_actionErrorKey = error ? error->messageKey : QString();
+        const QJsonObject imported = body.value(QLatin1StringView("imported")).toObject();
+        m_lastImport = imported.isEmpty() ? QVariantMap{}
+                                          : QVariantMap{{QStringLiteral("added"), imported.value(QLatin1StringView("added")).toInt()},
+                                                        {QStringLiteral("found"), imported.value(QLatin1StringView("found")).toInt()},
+                                                        {QStringLiteral("capped"), imported.value(QLatin1StringView("capped")).toBool()}};
+        if (error)
+            m_playFirst = false;
         emit sendChanged();
         if (!error) {
             emit queued();
@@ -666,8 +719,11 @@ void RoomController::loadTracks()
         if (error) {
             // Not offered by this server (an older one) or failing: mark the
             // window as looked up so the list shows links instead of retrying.
-            for (int i = first; i < qMin(first + 40, int(m_queue.size())); ++i)
-                m_tracks.insert(m_queue[i].toMap().value(QStringLiteral("id")).toString(), {});
+            for (int i = first; i < qMin(first + 40, int(m_queue.size())); ++i) {
+                const QString id = m_queue[i].toMap().value(QStringLiteral("id")).toString();
+                if (!m_tracks.contains(id))
+                    m_tracks.insert(id, {});
+            }
         } else {
             for (const QJsonValue &value : body.value(QLatin1StringView("items")).toArray()) {
                 const QJsonObject item = value.toObject();

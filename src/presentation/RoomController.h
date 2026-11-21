@@ -80,6 +80,8 @@ class RoomController : public QObject {
     Q_PROPERTY(int tracksVersion READ tracksVersion NOTIFY tracksChanged)
     /** The source is a playlist or album (Spotify, YouTube, a SoundCloud set). */
     Q_PROPERTY(bool sourceIsPlaylist READ sourceIsPlaylist NOTIFY stateChanged)
+    /** The last playlist import: { added, found, capped } (empty before one). */
+    Q_PROPERTY(QVariantMap lastImport READ lastImport NOTIFY sendChanged)
 public:
     RoomController(ApiClient *api, Session *session, Preferences *preferences, QObject *parent = nullptr);
 
@@ -144,6 +146,8 @@ public:
     static QString inviteToken(const QString &text);
     /** Host: makes a queued link the room's source now. */
     Q_INVOKABLE void playFromQueue(const QString &itemId);
+    /** Music rooms, host: mixes everyone's queued tracks, a track from each person in turn. */
+    Q_INVOKABLE void mixQueue();
     /**
      * Host: publishes play/pause at a position (seconds) for the current,
      * synchronizable source. False when not allowed locally.
@@ -173,7 +177,8 @@ public:
     /** A queue item's details: { title, author, cover, provider, duration } or empty. */
     Q_INVOKABLE QVariantMap track(const QString &itemId) const { return m_tracks.value(itemId); }
     /** Adds every track of the room's playlist source to the queue. */
-    Q_INVOKABLE bool queueSourceTracks() { return addToQueue(m_room.url); }
+    Q_INVOKABLE bool queueSourceTracks();
+    QVariantMap lastImport() const { return m_lastImport; }
     /** True for a playlist, album or set link (Spotify, YouTube, SoundCloud). */
     static bool isPlaylistLink(const QString &url);
 
@@ -232,6 +237,8 @@ private:
     QString m_embedUrl, m_embedProvider, m_embedFor; // m_embedFor: the source it was resolved for
     QVariantMap m_media;
     QString m_playNow; // a link queued by playNow, played once it is in the queue
+    bool m_playFirst = false; // after loading a playlist: the host starts its first track
+    QVariantMap m_lastImport;
     bool m_loading = false, m_joined = false, m_sending = false, m_joining = false, m_inFlight = false;
     quint64 m_generation = 0;
 };

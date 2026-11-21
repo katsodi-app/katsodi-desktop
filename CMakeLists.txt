@@ -190,6 +190,7 @@ qt_add_qml_module(katsodi
     qml/shell/Backdrop.qml
     qml/shell/Rail.qml
     qml/shell/NowBar.qml
+    qml/shell/MiniPlayer.qml
     qml/shell/MusicBar.qml
     qml/shell/NowPlaying.qml
     qml/shell/SearchOverlay.qml

@@ -32,7 +32,11 @@
 #endif
 
 #include <QDesktopServices>
+#include <QColor>
 #include <QDir>
+#include <QImage>
+#include <algorithm>
+#include <cmath>
 #include <QFileInfo>
 #include <QFont>
 #include <QQmlContext>
@@ -98,6 +102,30 @@ public:
             return false;
         QDir folder(QDir(base).filePath(QStringLiteral("Katsodi/accounts")));
         return !folder.exists() || folder.removeRecursively();
+    }
+    /**
+     * A cover's colour for a backdrop (as music apps tint their pages): the
+     * most saturated tones of the picture, averaged, darkened to sit under
+     * light text. Transparent for no picture.
+     */
+    Q_INVOKABLE QColor coverTone(const QVariant &picture) const
+    {
+        const QImage image = picture.value<QImage>().scaled(24, 24, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                                 .convertToFormat(QImage::Format_RGB32);
+        if (image.isNull())
+            return QColor(Qt::transparent);
+        double r = 0, g = 0, b = 0, weight = 0;
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x) {
+                const QColor c(image.pixel(x, y));
+                // Vivid, not too dark or too light pixels count most.
+                const double w = 0.05 + c.hsvSaturationF() * c.hsvSaturationF() * (1.0 - std::abs(c.valueF() - 0.6));
+                r += c.redF() * w; g += c.greenF() * w; b += c.blueF() * w; weight += w;
+            }
+        QColor tone = QColor::fromRgbF(float(r / weight), float(g / weight), float(b / weight));
+        float h, s, v;
+        tone.getHsvF(&h, &s, &v);
+        return QColor::fromHsvF(h < 0 ? 0 : h, std::min(1.0f, s * 1.25f + 0.1f), std::clamp(v, 0.32f, 0.5f));
     }
     /** "netflix", "hbomax", "primevideo", "disneyplus", "crunchyroll" or "". */
     Q_INVOKABLE QString service(const QString &address) const { return katsodi::streamingService(address); }
