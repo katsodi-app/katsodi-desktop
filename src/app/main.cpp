@@ -34,6 +34,7 @@
 #include <QDesktopServices>
 #include <QColor>
 #include <QDir>
+#include <QSettings>
 #include <QImage>
 #include <algorithm>
 #include <cmath>
@@ -156,6 +157,16 @@ void restoreGeometry(QQuickWindow *window, const Preferences &preferences)
 
 int main(int argc, char *argv[])
 {
+    // The interface size chosen in Settings (Qt reads it only at start).
+    double interfaceScale = 1.0;
+    if (qEnvironmentVariableIsEmpty("QT_SCALE_FACTOR") && qEnvironmentVariableIsEmpty("KATSODI_CAPTURE")) {
+        const QSettings stored(QSettings::defaultFormat(), QSettings::UserScope, QStringLiteral("Katsodi"),
+                               build::development ? QStringLiteral("Katsodi Dev") : QStringLiteral("Katsodi"));
+        bool ok = false;
+        const double scale = stored.value(QStringLiteral("interface/scale"), 1.1).toDouble(&ok);
+        interfaceScale = ok && scale >= 0.9 && scale <= 1.5 ? scale : 1.1;
+        qputenv("QT_SCALE_FACTOR", QByteArray::number(interfaceScale, 'f', 2));
+    }
     QGuiApplication app(argc, argv);
     const QString application = build::development ? QStringLiteral("Katsodi Dev") : QStringLiteral("Katsodi");
     QGuiApplication::setOrganizationName(QStringLiteral("Katsodi"));
@@ -190,6 +201,7 @@ int main(int argc, char *argv[])
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     Preferences preferences(application);
+    preferences.setStartedScale(interfaceScale);
     ThemeController theme(&preferences);
     Strings strings(&preferences);
     ApiClient api(apiOrigin());

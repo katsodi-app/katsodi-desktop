@@ -102,6 +102,7 @@ private:
     void handle(const QJsonObject &event);
     void applyServer();
     void publish(const QString &state, double position);
+    void publishStarted();
     void setState(const QString &state, const QString &errorKey = {});
     void pushGeometry();
     bool suppressed() const { return m_suppress.isValid() && m_suppress.elapsed() < 2500; }
@@ -127,6 +128,7 @@ private:
     QString m_pendingState;
     double m_pendingPosition = -1;
     bool m_audio = false; // the helper runs in music mode, off screen
+    bool m_publishStart = false; // the host's new track plays here; tell the room once the server has it
     QString m_helperMode; // "", "music" or "service": the running helper's mode
     QString wantedMode() const;
     bool m_servicePage = false; // service mode: a page is loaded (shown even without a video)

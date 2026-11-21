@@ -1,4 +1,8 @@
 #include "presentation/Preferences.h"
+#include <cmath>
+#include <algorithm>
+#include <QCoreApplication>
+#include <QProcess>
 
 #include <QLocale>
 #include <QThread>
@@ -166,6 +170,48 @@ void Preferences::saveWindow(const QRect &normal, bool maximized)
 {
     m_settings.setValue(QStringLiteral("window/geometry"), normal);
     m_settings.setValue(QStringLiteral("window/maximized"), maximized);
+}
+
+} // namespace katsodi
+
+
+namespace katsodi {
+
+double Preferences::uiScale() const
+{
+    bool ok = false;
+    const double scale = m_settings.value(QStringLiteral("interface/scale"), 1.1).toDouble(&ok);
+    return ok && scale >= 0.9 && scale <= 1.5 ? scale : 1.1;
+}
+
+void Preferences::setUiScale(double scale)
+{
+    scale = std::round(std::clamp(scale, 0.9, 1.5) * 20.0) / 20.0;
+    if (qFuzzyCompare(scale, uiScale()))
+        return;
+    m_settings.setValue(QStringLiteral("interface/scale"), scale);
+    emit scaleChanged();
+}
+
+void Preferences::restart()
+{
+    m_settings.sync();
+    QProcess::startDetached(QCoreApplication::applicationFilePath(), {});
+    QCoreApplication::quit();
+}
+
+QVariantMap Preferences::roomPlaylist(const QString &roomId) const
+{
+    if (roomId.size() != 36)
+        return {};
+    return m_settings.value(QStringLiteral("roomPlaylists/%1").arg(roomId)).toMap();
+}
+
+void Preferences::setRoomPlaylist(const QString &roomId, const QVariantMap &playlist)
+{
+    if (roomId.size() != 36)
+        return;
+    m_settings.setValue(QStringLiteral("roomPlaylists/%1").arg(roomId), playlist);
 }
 
 } // namespace katsodi

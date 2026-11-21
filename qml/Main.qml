@@ -138,6 +138,10 @@ ApplicationWindow {
     readonly property var roomTones: ({ orbit: [Theme.c.accent, Theme.c.info], wave: [Theme.c.info, Theme.c.success],
                                        moon: [Theme.c.warning, Theme.c.accent], sun: [Theme.c.danger, Theme.c.warning] })
     readonly property var tone: {
+        // A music room gives its album cover's colour to the whole window.
+        const cover = route.name === "room" && screen.item && screen.item.tone !== undefined ? screen.item.tone : null
+        if (cover && cover.a > 0)
+            return [cover, Qt.darker(cover, 1.5)]
         const room = Room.roomId ? Rooms.room(Room.roomId) : null
         return room && room.art ? roomTones[room.art] : roomTones.orbit
     }

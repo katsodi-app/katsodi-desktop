@@ -201,7 +201,7 @@ void BrowserController::pushGeometry()
     if (show && m_surface != m_sentGeometry) {
         m_sentGeometry = m_surface;
         send({{"op", "geometry"}, {"x", m_surface.x()}, {"y", m_surface.y()}, {"w", m_surface.width()},
-              {"h", m_surface.height()}});
+              {"h", m_surface.height()}, {"dpr", m_window ? m_window->devicePixelRatio() : 0.0}});
     }
     if (show != m_sentVisible) {
         m_sentVisible = show;

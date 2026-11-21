@@ -150,7 +150,8 @@ void PlayerController::pushGeometry()
         send({{QStringLiteral("op"), QStringLiteral("geometry")},
               {QStringLiteral("x"), m_surface.x()}, {QStringLiteral("y"), m_surface.y()},
               {QStringLiteral("w"), m_surface.width()}, {QStringLiteral("h"), m_surface.height()},
-              {QStringLiteral("radius"), 13}}); // the stage frame's radius (14) less its border
+              {QStringLiteral("radius"), 13}, // the stage frame's radius (14) less its border
+              {QStringLiteral("dpr"), m_window ? m_window->devicePixelRatio() : 0.0}});
     }
     if (show != m_sentVisible) {
         m_sentVisible = show;
@@ -194,6 +195,7 @@ void PlayerController::roomChanged()
     ensureHelper();
     if (source != m_loadedSource) {
         m_loadedSource = source;
+        m_publishStart = false;
         m_ready = false;
         m_playing = false;
         m_position = m_duration = 0;
@@ -214,8 +216,9 @@ void PlayerController::roomChanged()
         m_serverPosition = m_room->playbackPosition();
         m_receivedAt.start();
     }
+    publishStarted();
     // An embed has no shared timeline.
-    if (synced && m_room->playbackStamp() != m_appliedStamp)
+    if (synced && !m_publishStart && m_room->playbackStamp() != m_appliedStamp)
         applyServer();
 }
 
@@ -388,11 +391,24 @@ void PlayerController::handle(const QJsonObject &event)
     m_position = std::isfinite(position) && position >= 0 ? position : 0;
     m_duration = std::isfinite(duration) && duration >= 0 ? duration : 0;
     emit progress();
+    // The provider's own description of the track (SoundCloud: performer, cover, length).
+    const QJsonObject meta = event.value(QLatin1StringView("meta")).toObject();
+    if (!meta.isEmpty())
+        m_room->applyLiveMedia(meta);
     if (m_ready && !wasReady) {
         setState(QStringLiteral("ready"));
         send({{QStringLiteral("op"), QStringLiteral("volume")}, {QStringLiteral("value"), m_volume}});
         pushGeometry();
         m_appliedStamp = -1;
+        // A track the host just chose starts at once here; the room follows
+        // when the server has the new track (publishStarted).
+        if (m_room->takeAutoplay()) {
+            m_suppress.start();
+            send({{QStringLiteral("op"), QStringLiteral("play")}});
+            m_publishStart = true;
+            publishStarted();
+            return;
+        }
         applyServer();
         return;
     }
@@ -440,6 +456,14 @@ void PlayerController::applyServer()
     if (std::abs(expected - m_position) > driftTolerance)
         send({{QStringLiteral("op"), QStringLiteral("seek")}, {QStringLiteral("position"), expected}});
     send({{QStringLiteral("op"), state == QLatin1StringView("playing") ? QStringLiteral("play") : QStringLiteral("pause")}});
+}
+
+void PlayerController::publishStarted()
+{
+    if (!m_publishStart || !m_ready || m_room->sourcePending())
+        return;
+    m_publishStart = false;
+    publish(QStringLiteral("playing"), std::max(0.0, m_position));
 }
 
 void PlayerController::publish(const QString &state, double position)

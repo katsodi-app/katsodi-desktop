@@ -5,23 +5,25 @@ import QtQuick.Effects
 import Katsodi.App
 import Katsodi.Ui
 
-// A music room laid out like a music app's playlist page: a header (cover,
-// title, description, "N tracks · length", Play all, Mix, search, add) over
-// a backdrop tinted with the cover's colour, the tracks as large rows, and
-// the player bar at the bottom. When several people queued tracks the
-// header is the room's mix: their avatars make the cover.
+// A music room laid out like a music player's playlist page: the cover's
+// colours flow behind the top of the page (kawarp), the album header (its
+// cover, title, description, "N tracks · length", Play all, Mix, search,
+// add), the tracks as rows, and the player bar. The chrome stays neutral;
+// the cover gives the colour. Played tracks stay in the list (dimmed), so
+// the room keeps its playlist and can go back.
 // The sound comes from the provider's official player, kept off screen
 // (Player.setAudioSurface); everyone hears the same moment.
 Rectangle {
     id: hero
+    signal nowPlayingRequested(bool lyrics)
     /** The source plays on the room's shared timeline (a track, not a playlist). */
     readonly property bool shared: Room.syncKind !== ""
     readonly property string cover: Room.media.cover || ""
     readonly property bool narrow: width < 860
-    /** The cover's colour (transparent until known): the page and the chat take it. */
+    /** The colour the page and the chat take (from the album cover). */
     property color tone: "transparent"
-    radius: 22
-    color: Theme.c.surfaceElevated
+    radius: 20
+    color: Theme.dark ? Qt.darker(Theme.c.background, 1.35) : Theme.c.background
     clip: true
 
     function clock(seconds) {
@@ -34,19 +36,11 @@ Rectangle {
         return m >= 60 ? I18n.s.musicRoomHours.replace("{h}", Math.floor(m / 60)).replace("{m}", m % 60)
                        : I18n.s.musicRoomMinutes.replace("{m}", m)
     }
+    // Neutral glass over whatever the cover gives.
+    readonly property color glass: Qt.alpha(K.text, 0.08)
+    readonly property color glassHover: Qt.alpha(K.text, 0.14)
 
-    // The people whose tracks are queued, in queue order (for the mix).
-    readonly property var contributors: {
-        const seen = {}, out = []
-        for (const item of Room.queue)
-            if (item.addedById && !seen[item.addedById]) {
-                seen[item.addedById] = true
-                out.push({ id: item.addedById, name: item.addedBy || "?" })
-            }
-        return out
-    }
-    readonly property bool mix: contributors.length >= 2
-    // Every row's details, re-read when more arrive.
+    // Every queued row's details, re-read when more arrive.
     readonly property var details: {
         const v = Room.tracksVersion
         const out = {}
@@ -54,340 +48,424 @@ Rectangle {
             out[item.id] = Room.track(item.id)
         return out
     }
-    readonly property real total: {
-        let s = hero.shared ? Player.duration : 0
+    // The playlist as one list: what played (oldest first), what plays, what comes.
+    readonly property var rows: {
+        const out = []
+        const played = Room.history
+        for (let i = played.length - 1; i >= 0; --i)
+            out.push({ key: "h" + i, id: "", url: played[i].url, info: played[i].media || {}, state: "played",
+                       addedBy: "", addedById: "", mine: false })
+        if (hero.shared)
+            out.push({ key: "now", id: "", url: Room.source, info: Room.media, state: "now", addedBy: "", addedById: "", mine: false })
         for (const item of Room.queue)
-            s += (hero.details[item.id] || {}).duration || 0
-        return s
+            out.push({ key: item.id, id: item.id, url: item.url, info: hero.details[item.id] || {}, state: "next",
+                       addedBy: item.addedBy || "", addedById: item.addedById || "", mine: item.mine })
+        return out
     }
-    readonly property int count: Room.queue.length + (hero.shared ? 1 : 0)
+    // The people whose tracks are queued (a mix when there are two or more).
+    readonly property var contributors: {
+        const seen = {}, out = []
+        for (const item of Room.queue)
+            if (item.addedById && !seen[item.addedById]) {
+                seen[item.addedById] = { id: item.addedById, name: item.addedBy || "?", count: 0 }
+                out.push(seen[item.addedById])
+            }
+        for (const item of Room.queue)
+            if (seen[item.addedById]) seen[item.addedById].count += 1
+        return out
+    }
+    readonly property bool mix: contributors.length >= 2
+    readonly property real total: {
+        let s = 0, known = 0
+        for (const row of hero.rows) {
+            const d = row.state === "now" && Player.duration > 0 ? Player.duration : (row.info.duration || 0)
+            if (d > 0) { s += d; known += 1 }
+        }
+        // A length only when most tracks tell theirs.
+        return known >= Math.max(1, hero.rows.length * 0.6) ? s : 0
+    }
+    // The album's art: the playlist's own cover, or four of its tracks' covers.
+    readonly property var mosaic: {
+        const seen = {}, out = []
+        for (const row of hero.rows) {
+            const c = row.info.cover || ""
+            if (c && !seen[c]) { seen[c] = true; out.push(c) }
+            if (out.length === 4) break
+        }
+        return out
+    }
+    readonly property string albumCover: Room.playlist.cover || (hero.mosaic.length > 0 ? hero.mosaic[0] : hero.cover)
 
     // Sound only: the provider's player runs off screen while this room is open.
     readonly property bool wantsSound: visible && Room.joined && !Room.closed
     onWantsSoundChanged: if (wantsSound) Player.setAudioSurface(hero.Window.window)
     Component.onCompleted: if (wantsSound) Qt.callLater(() => Player.setAudioSurface(hero.Window.window))
 
-    // The cover's colour, read once it is drawn.
-    function readTone() {
-        if (headerArt.status !== Image.Ready)
-            return
-        headerArt.grabToImage((result) => { hero.tone = Links.coverTone(result.image) }, Qt.size(48, 48))
+    // The colour for the page and the chat, read from the album cover.
+    Image {
+        id: toneSource
+        visible: false
+        width: 48; height: 48
+        source: hero.albumCover
+        sourceSize: Qt.size(48, 48)
+        asynchronous: true
+        onStatusChanged: if (status === Image.Ready) Qt.callLater(() => toneSource.grabToImage((r) => hero.tone = Links.coverTone(r.image)))
     }
-    onCoverChanged: if (!cover) tone = "transparent"
 
-    // Backdrop: the cover's colour fading down into the page.
-    Rectangle {
-        anchors.fill: parent
-        radius: parent.radius
-        gradient: Gradient {
-            GradientStop { position: 0; color: hero.tone.a > 0 ? Qt.alpha(hero.tone, 0.95) : Qt.alpha(Theme.c.accent, 0.12) }
-            GradientStop { position: 0.42; color: hero.tone.a > 0 ? Qt.alpha(hero.tone, 0.28) : "transparent" }
-            GradientStop { position: 1; color: "transparent" }
-        }
+    // The page backdrop: the cover's colours flowing behind the top, fading out.
+    Kawarp {
+        id: backdrop
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: parent.height * 0.62
+        source: hero.albumCover
+        opacity: ready ? (Theme.dark ? 0.75 : 0.45) : 0
         Behavior on opacity { NumberAnimation { duration: K.slow } }
+    }
+    Rectangle {
+        anchors.fill: backdrop
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.alpha(hero.color, 0.15) }
+            GradientStop { position: 0.55; color: Qt.alpha(hero.color, 0.72) }
+            GradientStop { position: 1; color: hero.color }
+        }
     }
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
 
-        // Header.
-        GridLayout {
+        // Album header.
+        RowLayout {
             Layout.fillWidth: true
-            Layout.margins: hero.narrow ? 18 : 26
-            Layout.bottomMargin: 18
-            columns: 2
-            columnSpacing: hero.narrow ? 16 : 26
-            rowSpacing: 12
+            Layout.margins: hero.narrow ? 18 : 28
+            Layout.bottomMargin: 14
+            spacing: hero.narrow ? 16 : 26
 
-            // The cover, or the mix's avatars.
-            Rectangle {
+            AbstractButton {
+                id: art
                 Layout.alignment: Qt.AlignTop
-                Layout.preferredWidth: hero.narrow ? 120 : Math.min(220, Math.max(150, hero.height * 0.26))
-                Layout.preferredHeight: Layout.preferredWidth
-                radius: 14
-                color: Theme.c.selected
-                clip: true
-                layer.enabled: true
-                Icon { anchors.centerIn: parent; name: "music"; size: 44; color: Theme.c.accent; visible: !hero.mix && headerArt.status !== Image.Ready }
-                Image {
-                    id: headerArt
-                    anchors.fill: parent
-                    visible: !hero.mix
-                    source: hero.cover
-                    sourceSize: Qt.size(440, 440)
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    mipmap: true
-                    onStatusChanged: if (status === Image.Ready) Qt.callLater(hero.readTone)
-                }
-                // A mix: up to four of the people, two by two, over the room's colour.
-                Grid {
-                    id: collage
-                    visible: hero.mix
-                    anchors.fill: parent
-                    columns: 2
-                    readonly property int cell: width / 2
-                    Repeater {
-                        // Two people: two halves; three or more: four quarters.
-                        model: !hero.mix ? 0 : hero.contributors.length === 2 ? 2 : 4
-                        delegate: Rectangle {
-                            required property int index
-                            readonly property var person: hero.contributors[index % hero.contributors.length]
-                            width: collage.cell
-                            height: hero.contributors.length === 2 ? collage.height : collage.cell
-                            // Shades of the cover's colour, one per person.
-                            color: hero.tone.a > 0 ? Qt.darker(hero.tone, 1.1 + index * 0.22)
-                                                   : Qt.tint(Theme.c.selected, Qt.alpha(Theme.c.accent, 0.08 + index * 0.06))
-                            Avatar {
-                                anchors.centerIn: parent
-                                size: Math.round(parent.width * 0.72)
-                                userId: parent.person.id
-                                hasAvatar: true
-                                initials: parent.person.name.slice(0, 1).toUpperCase()
+                implicitWidth: hero.narrow ? 132 : Math.min(232, Math.max(168, hero.height * 0.27))
+                implicitHeight: implicitWidth
+                hoverEnabled: true
+                Accessible.name: I18n.s.musicRoomOpenPlayer
+                onClicked: hero.nowPlayingRequested(false)
+                background: Rectangle {
+                    radius: 10
+                    color: Theme.c.selected
+                    clip: true
+                    layer.enabled: true
+                    Icon { anchors.centerIn: parent; name: "music"; size: 48; color: Theme.c.accent
+                           visible: !hero.mix && one.status !== Image.Ready && hero.mosaic.length < 4 }
+                    // One cover: the playlist's own, or the only one known.
+                    Image {
+                        id: one
+                        anchors.fill: parent
+                        visible: !hero.mix && (Room.playlist.cover || hero.mosaic.length < 4)
+                        source: visible ? hero.albumCover : ""
+                        sourceSize: Qt.size(464, 464)
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        mipmap: true
+                    }
+                    // Four tracks' covers, two by two.
+                    Grid {
+                        anchors.fill: parent
+                        visible: !hero.mix && !Room.playlist.cover && hero.mosaic.length >= 4
+                        columns: 2
+                        Repeater {
+                            model: parent.visible ? hero.mosaic : []
+                            delegate: Image {
+                                required property string modelData
+                                width: art.width / 2
+                                height: art.height / 2
+                                source: modelData
+                                sourceSize: Qt.size(232, 232)
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
                             }
                         }
                     }
-                }
-                Rectangle {
-                    visible: hero.mix
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.margins: 8
-                    implicitWidth: mixLabel.implicitWidth + 14
-                    implicitHeight: 22
-                    radius: 11
-                    color: Qt.alpha("#000000", 0.6)
-                    Text { id: mixLabel; anchors.centerIn: parent; text: I18n.s.musicRoomMixBadge; color: "white"
-                           font.family: Theme.fontFamily; font.pixelSize: 11; font.weight: Font.Bold }
+                    // A mix: the people, in shades of the room's colour.
+                    Grid {
+                        id: collage
+                        anchors.fill: parent
+                        visible: hero.mix
+                        columns: 2
+                        Repeater {
+                            model: !hero.mix ? 0 : hero.contributors.length === 2 ? 2 : 4
+                            delegate: Rectangle {
+                                required property int index
+                                readonly property var person: hero.contributors[index % hero.contributors.length]
+                                width: collage.width / 2
+                                height: hero.contributors.length === 2 ? collage.height : collage.height / 2
+                                color: hero.tone.a > 0 ? Qt.darker(hero.tone, 1.1 + index * 0.22)
+                                                       : Qt.tint(Theme.c.selected, Qt.alpha(Theme.c.accent, 0.08 + index * 0.06))
+                                Avatar {
+                                    anchors.centerIn: parent
+                                    size: Math.round(Math.min(parent.width, parent.height) * 0.68)
+                                    userId: parent.person.id
+                                    hasAvatar: true
+                                    initials: parent.person.name.slice(0, 1).toUpperCase()
+                                }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        color: art.hovered ? Qt.alpha("#000000", 0.25) : "transparent"
+                        Icon { anchors.centerIn: parent; visible: art.hovered; name: "expand"; size: 30; color: "white" }
+                    }
                 }
             }
 
             ColumnLayout {
                 Layout.fillWidth: true
-                Layout.alignment: Qt.AlignBottom
+                Layout.alignment: Qt.AlignVCenter
                 spacing: 8
                 Text {
                     Layout.fillWidth: true
-                    text: hero.mix ? I18n.s.musicRoomMixTitle
-                          : Room.sourceIsPlaylist || !hero.shared ? (Room.media.title || Room.name) : Room.name
+                    text: hero.mix ? I18n.s.musicRoomMixTitle : (Room.playlist.title || Room.name)
                     color: K.text
                     font.family: Theme.fontFamily
-                    font.pixelSize: hero.narrow ? 26 : 38
+                    font.pixelSize: hero.narrow ? 26 : 36
                     font.weight: Font.Bold
-                    font.letterSpacing: -0.6
+                    font.letterSpacing: -0.5
                     elide: Text.ElideRight
+                    maximumLineCount: 2
+                    wrapMode: Text.WordWrap
                 }
                 Text {
                     Layout.fillWidth: true
                     visible: text !== ""
-                    text: hero.mix ? hero.contributors.map((p) => p.name).join(", ")
-                          : Room.description || (Room.sourceIsPlaylist ? Room.media.author || "" : "")
+                    text: hero.mix ? I18n.s.musicRoomMixOf.replace("{names}", hero.contributors.map((p) => p.name).join(", "))
+                          : Room.playlist.title ? [I18n.s.musicRoomPlaylistOf.replace("{owner}", Room.playlist.owner || "…"),
+                                                   I18n.s.musicRoomInRoom.replace("{room}", Room.name)].join("  ·  ")
+                          : Room.description || I18n.s.musicRoomAbout
                     color: K.text
-                    opacity: 0.72
+                    opacity: 0.7
                     font.family: Theme.fontFamily
                     font.pixelSize: hero.narrow ? 14 : 17
                     elide: Text.ElideRight
                 }
                 Rectangle {
-                    visible: hero.count > 0
-                    implicitHeight: 30
-                    implicitWidth: countRow.implicitWidth + 22
-                    radius: 10
-                    color: Qt.alpha(K.text, 0.1)
+                    Layout.topMargin: 2
+                    visible: hero.rows.length > 0
+                    implicitHeight: 32
+                    implicitWidth: countRow.implicitWidth + 24
+                    radius: 9
+                    color: hero.glass
                     RowLayout {
                         id: countRow
                         anchors.centerIn: parent
                         spacing: 8
                         Icon { name: "music"; size: 15; color: K.text }
                         Text {
-                            text: I18n.s.musicRoomTracks.replace("{n}", hero.count)
-                                  + (hero.total > 0 ? "  •  " + hero.length(hero.total) : "")
+                            text: I18n.s.musicRoomTracks.replace("{n}", hero.rows.length)
+                                  + (hero.total > 0 ? "  ·  " + hero.length(hero.total) : "")
                             color: K.text
                             font.family: Theme.fontFamily
-                            font.pixelSize: 13
+                            font.pixelSize: 14
                             font.weight: Font.DemiBold
                         }
                     }
                 }
             }
+        }
 
-            // Actions.
-            RowLayout {
-                Layout.columnSpan: 2
-                Layout.fillWidth: true
-                Layout.topMargin: 6
-                spacing: 10
-                // Play all: the first track for everyone (or play/pause what plays).
-                KButton {
-                    kind: "primary"
-                    iconName: hero.shared && Player.playing ? "pause" : "play"
-                    text: hero.shared && Player.playing ? I18n.s.playerPause : I18n.s.musicRoomPlayAll
-                    enabled: Room.joined && (hero.shared ? Player.state === "ready"
-                                                         : (Room.canControl && !Room.queueing && (Room.queue.length > 0 || Room.sourceIsPlaylist)))
-                    onClicked: {
-                        if (hero.shared) Player.togglePlay()
-                        else if (Room.queue.length > 0) Room.playFromQueue(Room.queue[0].id)
-                        else Room.queueSourceTracks()
-                    }
+        // Actions.
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: hero.narrow ? 18 : 28
+            Layout.rightMargin: hero.narrow ? 18 : 28
+            spacing: 10
+            // Play all: the first track for everyone (or pause / resume what plays).
+            AbstractButton {
+                id: playAll
+                implicitHeight: 44
+                implicitWidth: playRow.implicitWidth + 36
+                hoverEnabled: true
+                enabled: Room.joined && (hero.shared ? Player.state === "ready"
+                                                     : (Room.canControl && !Room.queueing && (Room.queue.length > 0 || Room.sourceIsPlaylist)))
+                opacity: enabled ? 1 : 0.5
+                onClicked: {
+                    if (hero.shared) Player.togglePlay()
+                    else if (Room.queue.length > 0) Room.playFromQueue(Room.queue[0].id)
+                    else Room.queueSourceTracks()
                 }
-                // Mix: a track from each person in turn.
-                IconButton {
-                    visible: Room.canControl
-                    iconName: "shuffle"
-                    active: hero.mix
-                    tip: I18n.s.musicRoomMix
-                    enabled: hero.contributors.length >= 2 && !Room.queueing
-                    onClicked: Room.mixQueue()
-                }
-                Item { Layout.fillWidth: true }
-                KTextField {
-                    id: search
-                    Layout.preferredWidth: hero.narrow ? 150 : 260
-                    iconName: "search"
-                    placeholderText: I18n.s.musicRoomSearch
-                    maximumLength: 80
-                }
-                KButton {
-                    kind: "ghost"
-                    iconName: "plus"
-                    text: hero.narrow ? "" : I18n.s.musicRoomAddShort
-                    enabled: Room.joined && !Room.closed
-                    onClicked: addPopup.open()
-                    Popup {
-                        id: addPopup
-                        y: parent.height + 8
-                        x: parent.width - width
-                        width: 420
-                        padding: 14
-                        focus: true
-                        background: Glass { solid: true; radius: 18 }
-                        contentItem: ColumnLayout {
-                            spacing: 10
-                            Text { Layout.fillWidth: true; text: I18n.s.musicRoomAdd; color: K.muted; font.family: Theme.fontFamily
-                                   font.pixelSize: 12; wrapMode: Text.WordWrap }
-                            RowLayout {
-                                spacing: 8
-                                KTextField {
-                                    id: addField
-                                    Layout.fillWidth: true
-                                    iconName: "link"
-                                    placeholderText: "https://"
-                                    maximumLength: 2048
-                                    onAccepted: if (Room.addToQueue(text)) { addField.clear(); addPopup.close() }
-                                }
-                                KButton {
-                                    text: Room.queueing ? I18n.s.loading : I18n.s.queueAdd
-                                    enabled: !Room.queueing && addField.text.trim().length > 0
-                                    onClicked: if (Room.addToQueue(addField.text)) { addField.clear(); addPopup.close() }
-                                }
-                            }
-                        }
-                    }
-                }
-                IconButton {
-                    iconName: "more"
-                    tip: I18n.s.musicRoomMore
-                    onClicked: moreMenu.popup()
-                    Menu {
-                        id: moreMenu
-                        MenuItem {
-                            text: I18n.s.musicRoomLoadTracks
-                            enabled: Room.sourceIsPlaylist && !Room.queueing && Room.joined
-                            onTriggered: Room.queueSourceTracks()
-                        }
-                        MenuItem {
-                            text: I18n.s.musicRoomMix
-                            enabled: Room.canControl && hero.contributors.length >= 2 && !Room.queueing
-                            onTriggered: Room.mixQueue()
-                        }
-                        MenuItem {
-                            text: I18n.s.stageOpenSource
-                            enabled: Room.source !== ""
-                            onTriggered: Links.openExternal(Room.source)
-                        }
+                background: Rectangle { radius: 10; color: playAll.hovered ? Qt.darker(K.text, 1.08) : K.text }
+                contentItem: Item {
+                    RowLayout {
+                        id: playRow
+                        anchors.centerIn: parent
+                        spacing: 8
+                        Icon { name: hero.shared && Player.playing ? "pause" : "play"; size: 17; color: Theme.c.background }
+                        Text { text: hero.shared && Player.playing ? I18n.s.playerPause : I18n.s.musicRoomPlayAll
+                               color: Theme.c.background; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.DemiBold }
                     }
                 }
             }
-            // A playlist that is not loaded yet, or what the last load added.
-            Text {
-                Layout.columnSpan: 2
-                Layout.fillWidth: true
-                visible: text !== ""
-                text: (Room.lastImport.found || 0) > 0
-                      ? I18n.s.musicRoomImported.replace("{added}", Room.lastImport.added || 0).replace("{found}", Room.lastImport.found || 0)
-                      : Room.sourceIsPlaylist && Room.queue.length === 0 && Room.joined ? I18n.s.musicRoomPlaylistHint
-                      : Player.state === "error" ? (I18n.s[Player.errorKey] || I18n.s.playerFailed)
-                      : Room.syncKind === "spotify" ? I18n.s.musicRoomSpotifyNote : ""
-                color: (Room.lastImport.found || 0) > 0 ? Theme.c.success : Player.state === "error" ? Theme.c.danger : K.muted
-                font.family: Theme.fontFamily
-                font.pixelSize: 12
-                wrapMode: Text.WordWrap
+            GlassButton {
+                iconName: "shuffle"
+                tip: I18n.s.musicRoomMix
+                on: hero.mix
+                onClicked: mixDialog.open()
+            }
+            Item { Layout.fillWidth: true }
+            // Search in the playlist.
+            Rectangle {
+                Layout.preferredWidth: hero.narrow ? 160 : 280
+                implicitHeight: 44
+                radius: 10
+                color: search.activeFocus ? hero.glassHover : hero.glass
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 10
+                    spacing: 8
+                    Icon { name: "search"; size: 16; color: K.muted }
+                    TextField {
+                        id: search
+                        Layout.fillWidth: true
+                        background: null
+                        color: K.text
+                        placeholderText: I18n.s.musicRoomSearch
+                        placeholderTextColor: K.muted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 14
+                        maximumLength: 80
+                    }
+                }
+            }
+            GlassButton {
+                iconName: "plus"
+                text: hero.narrow ? "" : I18n.s.musicRoomAddShort
+                enabled: Room.joined && !Room.closed
+                onClicked: addDialog.open()
+            }
+            GlassButton {
+                iconName: "more"
+                tip: I18n.s.musicRoomMore
+                onClicked: moreMenu.popup()
+                Menu {
+                    id: moreMenu
+                    MenuItem {
+                        text: I18n.s.musicRoomLoadTracks
+                        enabled: Room.sourceIsPlaylist && !Room.queueing && Room.joined
+                        onTriggered: Room.queueSourceTracks()
+                    }
+                    MenuItem {
+                        text: I18n.s.musicRoomDedupe
+                        enabled: Room.joined && !Room.queueing && Room.queue.length > 1
+                        onTriggered: Room.removeDuplicates()
+                    }
+                    MenuItem {
+                        text: I18n.s.musicRoomLyrics
+                        enabled: hero.shared
+                        onTriggered: hero.nowPlayingRequested(true)
+                    }
+                    MenuItem {
+                        text: I18n.s.stageOpenSource
+                        enabled: Room.source !== ""
+                        onTriggered: Links.openExternal(Room.source)
+                    }
+                }
             }
         }
 
-        // The tracks: what plays now, then what plays next.
+        // What just happened (a load, an error) or why nothing plays.
+        Text {
+            Layout.fillWidth: true
+            Layout.leftMargin: hero.narrow ? 18 : 28
+            Layout.rightMargin: hero.narrow ? 18 : 28
+            Layout.topMargin: 10
+            visible: text !== ""
+            text: Room.actionErrorKey ? (I18n.s[Room.actionErrorKey] || I18n.s.errorServer)
+                  : Player.state === "error" ? (I18n.s[Player.errorKey] || I18n.s.playerFailed)
+                  : Room.sourceIsPlaylist && Room.queue.length === 0 && Room.joined ? I18n.s.musicRoomPlaylistHint
+                  : Room.syncKind === "spotify" ? I18n.s.musicRoomSpotifyNote : ""
+            color: Room.actionErrorKey || Player.state === "error" ? Theme.c.danger : K.muted
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+            wrapMode: Text.WordWrap
+        }
+
+        // The tracks.
         ListView {
             id: list
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: 10
-            Layout.rightMargin: 10
+            Layout.topMargin: 14
+            Layout.leftMargin: hero.narrow ? 6 : 14
+            Layout.rightMargin: hero.narrow ? 6 : 14
             clip: true
             spacing: 2
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
             readonly property string query: search.text.trim().toLowerCase()
-            model: {
-                const rows = []
-                if (hero.shared)
-                    rows.push({ id: "", url: Room.source, current: true, info: Room.media, addedBy: "", addedById: "" })
-                for (const item of Room.queue) {
-                    const info = hero.details[item.id] || {}
-                    if (list.query && ((info.title || item.url) + " " + (info.author || "") + " " + (item.addedBy || ""))
-                                          .toLowerCase().indexOf(list.query) < 0)
-                        continue
-                    rows.push({ id: item.id, url: item.url, current: false, info: info, addedBy: item.addedBy || "",
-                                addedById: item.addedById || "", mine: item.mine })
-                }
-                return rows
-            }
+            model: list.query ? hero.rows.filter((row) => ((row.info.title || row.url) + " " + (row.info.author || "") + " " + row.addedBy)
+                                                            .toLowerCase().indexOf(list.query) >= 0)
+                              : hero.rows
+            // The playing track in view when the room opens.
+            onCountChanged: if (!positioned && count > 0) { positioned = true; Qt.callLater(() => positionViewAtIndex(Math.max(0, Room.history.length - 1), ListView.Beginning)) }
+            property bool positioned: false
             delegate: Rectangle {
                 id: row
                 required property var modelData
-                width: list.width - 8
-                height: 70
+                readonly property bool current: modelData.state === "now"
+                readonly property bool canPlay: Room.canControl && !current && !Room.queueing
+                width: list.width - 10
+                height: 62
                 radius: 12
-                color: modelData.current ? Qt.alpha(Theme.c.accent, 0.12) : over.hovered ? Qt.alpha(K.text, 0.06) : "transparent"
-                HoverHandler { id: over }
+                color: current ? Qt.alpha(K.text, 0.09) : over.hovered ? Qt.alpha(K.text, 0.06) : "transparent"
+                opacity: modelData.state === "played" ? 0.55 : 1
+                HoverHandler { id: over; cursorShape: row.canPlay ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                // A row plays its track (hosts); played ones come back into the queue first.
                 TapHandler {
-                    enabled: !row.modelData.current && Room.canControl
-                    onDoubleTapped: Room.playFromQueue(row.modelData.id)
+                    onTapped: {
+                        if (!row.canPlay) return
+                        if (row.modelData.id) Room.playFromQueue(row.modelData.id)
+                        else Room.playNow(row.modelData.url)
+                    }
                 }
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 8
-                    spacing: 16
-                    Rectangle {
-                        implicitWidth: 52; implicitHeight: 52; radius: 8
-                        color: Theme.c.selected
-                        clip: true
-                        Icon { anchors.centerIn: parent; name: "music"; size: 20; color: Theme.c.accent; visible: thumb.status !== Image.Ready }
-                        Image {
-                            id: thumb
-                            anchors.fill: parent
-                            source: row.modelData.info.cover || ""
-                            sourceSize: Qt.size(104, 104)
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 6
+                    spacing: 14
+                    // The cover: opens the player (with this track's lyrics when it plays).
+                    AbstractButton {
+                        implicitWidth: 46; implicitHeight: 46
+                        hoverEnabled: true
+                        Accessible.name: I18n.s.musicRoomOpenPlayer
+                        onClicked: {
+                            if (!row.current && row.canPlay) {
+                                if (row.modelData.id) Room.playFromQueue(row.modelData.id)
+                                else Room.playNow(row.modelData.url)
+                            }
+                            hero.nowPlayingRequested(false)
                         }
-                        // Now playing: the wave over the cover.
-                        Rectangle {
-                            anchors.fill: parent
-                            visible: row.modelData.current
-                            color: Qt.alpha("#000000", 0.45)
-                            Icon { anchors.centerIn: parent; name: Player.playing ? "wave" : "pause"; size: 22; color: Theme.c.accent }
+                        background: Rectangle {
+                            radius: 7
+                            color: Theme.c.selected
+                            clip: true
+                            Icon { anchors.centerIn: parent; name: "music"; size: 18; color: Theme.c.accent; visible: thumb.status !== Image.Ready }
+                            Image {
+                                id: thumb
+                                anchors.fill: parent
+                                source: row.modelData.info.cover || ""
+                                sourceSize: Qt.size(92, 92)
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                visible: row.current || parent.parent.hovered
+                                color: Qt.alpha("#000000", 0.45)
+                                Icon { anchors.centerIn: parent; size: 20; color: "white"
+                                       name: row.current ? (Player.playing ? "wave" : "pause") : "expand" }
+                            }
                         }
                     }
                     ColumnLayout {
@@ -396,16 +474,15 @@ Rectangle {
                         Text {
                             Layout.fillWidth: true
                             text: row.modelData.info.title || Links.host(row.modelData.url) || row.modelData.url
-                            color: row.modelData.current ? Theme.c.accent : K.text
+                            color: row.current ? Theme.c.accent : K.text
                             font.family: Theme.fontFamily
-                            font.pixelSize: 16
+                            font.pixelSize: 15
                             font.weight: Font.Medium
                             elide: Text.ElideRight
                         }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
-                            // In a mix: whose track this is.
                             Avatar {
                                 visible: hero.mix && row.modelData.addedById !== ""
                                 size: 18
@@ -427,7 +504,7 @@ Rectangle {
                     }
                     Text {
                         visible: text !== ""
-                        text: row.modelData.current ? (Player.duration > 0 ? hero.clock(Player.duration) : "")
+                        text: row.current ? (Player.duration > 0 ? hero.clock(Player.duration) : "")
                               : (row.modelData.info.duration || 0) > 0 ? hero.clock(row.modelData.info.duration) : ""
                         color: K.muted
                         font.family: Theme.fontFamily
@@ -435,7 +512,8 @@ Rectangle {
                         font.features: { "tnum": 1 }
                     }
                     IconButton {
-                        visible: !row.modelData.current && (Room.canControl || row.modelData.mine)
+                        visible: row.modelData.id !== "" && (Room.canControl || row.modelData.mine)
+                        opacity: over.hovered ? 1 : 0.45
                         flat: true
                         diameter: 34
                         iconName: "more"
@@ -443,11 +521,9 @@ Rectangle {
                         onClicked: rowMenu.popup()
                         Menu {
                             id: rowMenu
-                            MenuItem { text: I18n.s.queuePlayNow; enabled: Room.canControl && !Room.queueing
-                                       onTriggered: Room.playFromQueue(row.modelData.id) }
+                            MenuItem { text: I18n.s.queuePlayNow; enabled: row.canPlay; onTriggered: Room.playFromQueue(row.modelData.id) }
                             MenuItem { text: I18n.s.stageOpenSource; onTriggered: Links.openExternal(row.modelData.url) }
-                            MenuItem { text: I18n.s.queueRemove; enabled: !Room.queueing
-                                       onTriggered: Room.removeFromQueue(row.modelData.id) }
+                            MenuItem { text: I18n.s.queueRemove; enabled: !Room.queueing; onTriggered: Room.removeFromQueue(row.modelData.id) }
                         }
                     }
                 }
@@ -460,59 +536,69 @@ Rectangle {
                 text: list.query ? I18n.s.musicRoomNothingFound : I18n.s.musicRoomEmpty
                 color: K.muted
                 font.family: Theme.fontFamily
-                font.pixelSize: 13
+                font.pixelSize: 14
                 wrapMode: Text.WordWrap
             }
         }
 
-        // The player bar: what plays, transport, the shared timeline, volume.
+        // The player bar: what plays, transport with the shared timeline, volume.
         Rectangle {
             Layout.fillWidth: true
-            Layout.margins: 10
-            implicitHeight: 76
-            radius: 18
-            color: hero.tone.a > 0 ? Qt.tint(Theme.c.surfaceElevated, Qt.alpha(hero.tone, 0.35)) : Theme.c.selected
-            border.width: 1
-            border.color: K.stroke
+            implicitHeight: 84
+            color: Qt.alpha(Theme.c.background, 0.55)
+            Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: K.stroke }
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 16
-                spacing: 14
-                Rectangle {
-                    implicitWidth: 52; implicitHeight: 52; radius: 8
-                    color: Theme.c.surfaceElevated
-                    clip: true
-                    Icon { anchors.centerIn: parent; name: "music"; size: 20; color: Theme.c.accent; visible: barArt.status !== Image.Ready }
-                    Image {
-                        id: barArt
-                        anchors.fill: parent
-                        source: hero.shared ? hero.cover : ""
-                        sourceSize: Qt.size(104, 104)
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                    }
-                }
-                ColumnLayout {
-                    Layout.preferredWidth: hero.narrow ? 120 : 220
-                    spacing: 1
-                    Text {
-                        Layout.fillWidth: true
-                        text: hero.shared ? (Room.media.title || Links.host(Room.source)) : I18n.s.musicRoomNothing
-                        color: K.text
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 14
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        visible: text !== ""
-                        text: hero.shared ? (Room.media.author || "") : ""
-                        color: K.muted
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
+                anchors.leftMargin: 16
+                anchors.rightMargin: 18
+                spacing: 16
+                // What plays (opens the player).
+                AbstractButton {
+                    Layout.preferredWidth: hero.narrow ? 170 : 300
+                    implicitHeight: 60
+                    hoverEnabled: true
+                    Accessible.name: I18n.s.musicRoomOpenPlayer
+                    onClicked: hero.nowPlayingRequested(false)
+                    background: Rectangle { radius: 10; color: parent.hovered ? Qt.alpha(K.text, 0.06) : "transparent" }
+                    contentItem: RowLayout {
+                        spacing: 12
+                        Rectangle {
+                            Layout.leftMargin: 4
+                            implicitWidth: 52; implicitHeight: 52; radius: 7
+                            color: Theme.c.selected
+                            clip: true
+                            Icon { anchors.centerIn: parent; name: "music"; size: 20; color: Theme.c.accent; visible: barArt.status !== Image.Ready }
+                            Image {
+                                id: barArt
+                                anchors.fill: parent
+                                source: hero.shared ? hero.cover : ""
+                                sourceSize: Qt.size(104, 104)
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Text {
+                                Layout.fillWidth: true
+                                text: hero.shared ? (Room.media.title || Links.host(Room.source)) : I18n.s.musicRoomNothing
+                                color: K.text
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                visible: text !== ""
+                                text: hero.shared ? (Room.media.author || "") : ""
+                                color: K.muted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                                elide: Text.ElideRight
+                            }
+                        }
                     }
                 }
                 ColumnLayout {
@@ -520,23 +606,23 @@ Rectangle {
                     spacing: 4
                     RowLayout {
                         Layout.alignment: Qt.AlignHCenter
-                        spacing: 10
+                        spacing: 14
                         IconButton {
-                            flat: true; diameter: 36; iconScale: 0.55
+                            flat: true; diameter: 38; iconScale: 0.55
                             iconName: "previous"
-                            tip: I18n.s.musicRoomRestart
-                            enabled: hero.shared && Room.canControl && Player.state === "ready"
-                            onClicked: Player.seek(0)
+                            tip: I18n.s.musicRoomPrevious
+                            enabled: Room.canControl && (Room.history.length > 0 || (hero.shared && Player.position > 3))
+                            onClicked: Player.position > 3 && hero.shared ? Player.seek(0) : Room.previous()
                         }
                         PlayButton {
-                            diameter: 42
+                            diameter: 46
                             playing: hero.shared && Player.playing
                             enabled: hero.shared ? Player.state === "ready" : (Room.canControl && Room.queue.length > 0 && !Room.queueing)
                             Accessible.name: Player.playing ? I18n.s.playerPause : I18n.s.playerPlay
                             onClicked: hero.shared ? Player.togglePlay() : Room.playFromQueue(Room.queue[0].id)
                         }
                         IconButton {
-                            flat: true; diameter: 36; iconScale: 0.55
+                            flat: true; diameter: 38; iconScale: 0.55
                             iconName: "next"
                             tip: I18n.s.musicRoomNext
                             enabled: Room.canControl && Room.queue.length > 0 && !Room.queueing
@@ -545,34 +631,99 @@ Rectangle {
                     }
                     RowLayout {
                         Layout.fillWidth: true
+                        Layout.maximumWidth: 620
+                        Layout.alignment: Qt.AlignHCenter
                         visible: hero.shared && !hero.narrow
-                        spacing: 8
+                        spacing: 10
                         Text { text: hero.clock(Player.position); color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 11; font.features: { "tnum": 1 } }
                         Scrub {
                             Layout.fillWidth: true
                             implicitHeight: 12
-                            fill: Theme.c.primary
+                            fill: K.text
                             // Hosts move the shared timeline; members follow it.
                             enabled: Room.canControl && Player.duration > 0
                             value: Player.duration > 0 ? Player.position / Player.duration : 0
                             onMoved: (v) => Player.seek(v * Player.duration)
                         }
-                        Text { text: Player.duration > 0 ? hero.clock(Player.duration) : ""; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 11; font.features: { "tnum": 1 } }
+                        Text { text: Player.duration > 0 ? hero.clock(Player.duration) : "0:00"; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 11; font.features: { "tnum": 1 } }
                     }
                 }
                 RowLayout {
-                    Layout.preferredWidth: hero.narrow ? 40 : 150
-                    spacing: 8
-                    Icon { name: Player.volume === 0 ? "volumeOff" : "volume"; size: 18; color: K.text }
+                    spacing: 4
+                    IconButton {
+                        flat: true; diameter: 36; iconScale: 0.5
+                        iconName: "shuffle"
+                        active: hero.mix
+                        tip: I18n.s.musicRoomMix
+                        onClicked: mixDialog.open()
+                    }
+                    IconButton {
+                        flat: true; diameter: 36; iconScale: 0.5
+                        iconName: "text"
+                        tip: I18n.s.musicRoomLyrics
+                        enabled: hero.shared
+                        onClicked: hero.nowPlayingRequested(true)
+                    }
+                    IconButton {
+                        flat: true; diameter: 36; iconScale: 0.5
+                        iconName: Player.volume === 0 ? "volumeOff" : "volume"
+                        tip: I18n.s.playerVolume
+                        onClicked: Player.volume = Player.volume === 0 ? 80 : 0
+                    }
                     Scrub {
-                        Layout.fillWidth: true
                         visible: !hero.narrow
+                        Layout.preferredWidth: 110
                         implicitHeight: 12
+                        fill: K.text
                         value: Player.volume / 100
                         onMoved: (v) => Player.volume = Math.round(v * 100)
+                    }
+                    IconButton {
+                        flat: true; diameter: 36; iconScale: 0.5
+                        iconName: "expand"
+                        tip: I18n.s.musicRoomOpenPlayer
+                        onClicked: hero.nowPlayingRequested(false)
                     }
                 }
             }
         }
     }
+
+    // A glass button of the header (icon, optional label).
+    component GlassButton: AbstractButton {
+        id: glassButton
+        property string iconName
+        property string tip
+        property bool on: false
+        implicitHeight: 44
+        implicitWidth: text ? glassRow.implicitWidth + 30 : 44
+        hoverEnabled: true
+        opacity: enabled ? 1 : 0.5
+        ToolTip.visible: hovered && tip !== ""
+        ToolTip.delay: 500
+        ToolTip.text: tip
+        Accessible.name: text || tip
+        background: Rectangle {
+            radius: 10
+            color: glassButton.on ? Qt.alpha(Theme.c.accent, 0.22) : glassButton.hovered ? hero.glassHover : hero.glass
+            border.width: glassButton.visualFocus ? 2 : 0
+            border.color: Theme.c.focusRing
+        }
+        contentItem: Item {
+            RowLayout {
+                id: glassRow
+                anchors.centerIn: parent
+                spacing: 8
+                Icon { name: glassButton.iconName; size: 17; color: glassButton.on ? Theme.c.accent : K.text }
+                Text { visible: glassButton.text !== ""; text: glassButton.text; color: K.text
+                       font.family: Theme.fontFamily; font.pixelSize: 14; font.weight: Font.DemiBold }
+            }
+        }
+    }
+
+    // Development capture only (RoomScreen.captureDemo).
+    function captureDialog(name) { if (name === "mix") mixDialog.open(); else addDialog.open() }
+
+    MixDialog { id: mixDialog; contributors: hero.contributors; details: hero.details }
+    AddMusicDialog { id: addDialog }
 }

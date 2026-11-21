@@ -257,6 +257,68 @@ private slots:
         if (!music.waitForFinished(5000))
             music.kill();
     }
+    // Track after track: the second SoundCloud track loads in the same widget
+    // (no new frame), much faster, and the page describes the track.
+    void soundcloudSwitch()
+    {
+        QProcess music;
+        music.setProgram(QCoreApplication::applicationDirPath() + "/katsodi-player.exe");
+        music.setArguments({"--origin", qEnvironmentVariable("KATSODI_API_ORIGIN", "http://127.0.0.1:8787"), "--parent",
+                            QString::number(quintptr(m_window.winId())), "--mode", "music"});
+        music.start();
+        QVERIFY(music.waitForStarted(5000));
+        auto command = [&](const QJsonObject &c) { music.write(QJsonDocument(c).toJson(QJsonDocument::Compact) + '\n'); };
+        command({{"op", "geometry"}, {"x", -400}, {"y", -400}, {"w", 320}, {"h", 180}});
+        command({{"op", "visible"}, {"value", true}});
+        QByteArray buffer;
+        QJsonObject last;
+        auto waitUntil = [&](const std::function<bool()> &condition, int ms) {
+            QElapsedTimer timer;
+            timer.start();
+            while (timer.elapsed() < ms) {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+                music.waitForReadyRead(50);
+                buffer += music.readAllStandardOutput();
+                qsizetype end;
+                while ((end = buffer.indexOf('\n')) >= 0) {
+                    const QJsonObject event = QJsonDocument::fromJson(buffer.left(end)).object();
+                    buffer.remove(0, end + 1);
+                    if (event.value("ev").toString() == "state")
+                        last = event;
+                }
+                if (condition())
+                    return true;
+            }
+            return false;
+        };
+        auto ready = [&](int generation) {
+            return qint64(last.value("generation").toDouble()) == generation && last.value("ready").toBool();
+        };
+        QElapsedTimer timer;
+        timer.start();
+        command({{"op", "load"}, {"generation", 1.0}, {"kind", "soundcloud"}, {"source", "https://soundcloud.com/forss/flickermood"}});
+        QVERIFY2(waitUntil([&] { return ready(1); }, 40000), "first track not ready");
+        const qint64 first = timer.elapsed();
+        QVERIFY2(waitUntil([&] { return !last.value("meta").toObject().value("title").toString().isEmpty(); }, 10000),
+                 "no track details from the widget");
+        qInfo("first: ready after %lld ms, details %s", first,
+              QJsonDocument(last.value("meta").toObject()).toJson(QJsonDocument::Compact).left(200).constData());
+        timer.restart();
+        command({{"op", "load"}, {"generation", 2.0}, {"kind", "soundcloud"}, {"source", "https:" "//api.soundcloud.com/tracks/2441326638"}});
+        QVERIFY2(waitUntil([&] { return ready(2); }, 20000), "second track not ready");
+        const qint64 second = timer.elapsed();
+        QVERIFY2(waitUntil([&] { return last.value("meta").toObject().value("title").toString().contains("GTAVI"); }, 10000),
+                 qPrintable("second track's details missing: " + QJsonDocument(last).toJson(QJsonDocument::Compact).left(300)));
+        qInfo("second: ready after %lld ms (same widget), details %s", second,
+              QJsonDocument(last.value("meta").toObject()).toJson(QJsonDocument::Compact).left(200).constData());
+        command({{"op", "volume"}, {"value", 0}});
+        command({{"op", "play"}});
+        QVERIFY2(waitUntil([&] { return last.value("playing").toBool() && last.value("position").toDouble() > 0.5; }, 20000),
+                 "second track did not play");
+        music.closeWriteChannel();
+        if (!music.waitForFinished(5000))
+            music.kill();
+    }
     // Service mode (--mode service): a public page with a <video> stands in for
     // a subscription service. The page script finds the video and answers
     // poll/play/seek/pause like the player page, with the load's generation.

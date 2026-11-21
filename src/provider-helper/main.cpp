@@ -1313,7 +1313,10 @@ int main(int argc, char *argv[])
             if (player.fixedViewport)
                 return; // the fixed viewport stays off screen at its own size
             // Logical pixels of the client window; WebView2 works in physical ones.
-            const double scale = GetDpiForWindow(player.parent) / 96.0;
+            // The client says its own ratio (it may scale its interface above
+            // Windows' setting); otherwise the window's DPI.
+            const double given = command.value(QLatin1StringView("dpr")).toDouble();
+            const double scale = given >= 0.5 && given <= 8 ? given : GetDpiForWindow(player.parent) / 96.0;
             const int x = command.value(QLatin1StringView("x")).toInt(), y = command.value(QLatin1StringView("y")).toInt();
             const int w = command.value(QLatin1StringView("w")).toInt(), h = command.value(QLatin1StringView("h")).toInt();
             if (w < 0 || h < 0 || w > 16384 || h > 16384 || qAbs(x) > 16384 || qAbs(y) > 16384)

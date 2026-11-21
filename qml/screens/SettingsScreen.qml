@@ -116,6 +116,24 @@ Scroller {
             }
         }
 
+        // Interface size (Qt applies it at start).
+        Card {
+            title: I18n.s.settingsScaleTitle
+            hint: I18n.s.settingsScaleHint
+            Segmented {
+                model: [{ value: "0.9", label: "90%" }, { value: "1", label: "100%" }, { value: "1.1", label: "110%" },
+                        { value: "1.25", label: "125%" }, { value: "1.5", label: "150%" }]
+                current: String(Math.round(Prefs.uiScale * 100) / 100)
+                onSelected: (value) => Prefs.uiScale = Number(value)
+            }
+            RowLayout {
+                visible: Math.abs(Prefs.uiScale - Prefs.startedScale()) > 0.01
+                spacing: 10
+                Text { text: I18n.s.settingsScaleRestart; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                KButton { small: true; kind: "accent"; text: I18n.s.settingsRestart; onClicked: Prefs.restart() }
+            }
+        }
+
         Card {
             title: I18n.s.discordTitle
             hint: I18n.s.discordHint

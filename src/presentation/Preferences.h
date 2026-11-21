@@ -2,6 +2,7 @@
 #include <QObject>
 #include <QRect>
 #include <QSettings>
+#include <QVariantMap>
 
 namespace katsodi {
 
@@ -23,6 +24,8 @@ class Preferences : public QObject {
     // Shared browser picture: 720 or 1080 lines, 15 or 30 frames a second.
     Q_PROPERTY(int browserQuality READ browserQuality WRITE setBrowserQuality NOTIFY sharingChanged)
     Q_PROPERTY(int browserFramesPerSecond READ browserFramesPerSecond WRITE setBrowserFramesPerSecond NOTIFY sharingChanged)
+    /** Interface size: 0.9 to 1.5 (1 = Windows' own), applied at the next start. */
+    Q_PROPERTY(double uiScale READ uiScale WRITE setUiScale NOTIFY scaleChanged)
 public:
     explicit Preferences(const QString &application, QObject *parent = nullptr);
 
@@ -46,6 +49,17 @@ public:
     void setBrowserQuality(int lines);
     void setBrowserFramesPerSecond(int fps);
 
+    double uiScale() const;
+    void setUiScale(double scale);
+    /** The interface size the app started with (for "restart to apply"). */
+    Q_INVOKABLE double startedScale() const { return m_startedScale; }
+    void setStartedScale(double scale) { m_startedScale = scale; }
+    /** Restarts the app (the new interface size needs a fresh start). */
+    Q_INVOKABLE void restart();
+    /** A music room's loaded playlist on this device: { title, cover, owner } or empty. */
+    QVariantMap roomPlaylist(const QString &roomId) const;
+    void setRoomPlaylist(const QString &roomId, const QVariantMap &playlist);
+
     QRect windowGeometry() const;
     bool windowMaximized() const;
     void saveWindow(const QRect &normal, bool maximized);
@@ -59,10 +73,12 @@ signals:
     void localeChanged();
     void resourceModeChanged();
     void sharingChanged();
+    void scaleChanged();
 
 private:
     QSettings m_settings;
     QString m_theme, m_locale, m_resourceMode;
+    double m_startedScale = 1.0;
 };
 
 } // namespace katsodi

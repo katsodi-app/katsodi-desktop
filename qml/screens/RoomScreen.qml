@@ -12,6 +12,7 @@ import Katsodi.Ui
 Item {
     id: screen
     ConfirmDialog { id: confirmDialog }
+    RoomNowPlaying { id: roomNowPlaying }
     property string roomId
     signal back()
     signal navigate(string name, string id)
@@ -82,6 +83,10 @@ Item {
             stageFull = true
         else if (name === "stage")
             stageMode = id
+        else if (name === "panel" && id === "player")
+            roomNowPlaying.open()
+        else if (name === "panel" && (id === "mix" || id === "add"))
+            musicHero.captureDialog(id)
         else if (name === "panel")
             sideTab = id
         else if (id === "confirm")
@@ -196,6 +201,15 @@ Item {
                             Accessible.name: I18n.s.stageSwitch
                         }
                         Item { Layout.fillWidth: true; visible: tabs.visible }
+                        // The conversation is hidden: it comes back from here.
+                        KButton {
+                            visible: Room.name !== "" && !screen.narrow && !screen.sideShown
+                            small: true
+                            kind: "ghost"
+                            iconName: "chat"
+                            text: I18n.s.roomChat
+                            onClicked: screen.chatCollapsed = false
+                        }
                         IconButton {
                             visible: Room.name !== "" && !infoBar.visible
                             iconName: "bookmark"
@@ -294,6 +308,7 @@ Item {
                         Layout.preferredHeight: screen.narrow ? 760 : -1
                         Layout.minimumHeight: 420
                         visible: Room.name !== "" && Room.format === "music" && !screen.stageFull
+                        onNowPlayingRequested: (lyrics) => { roomNowPlaying.lyricsFirst = lyrics; roomNowPlaying.open() }
                     }
 
                     // The picture with its control bar. Not created in music rooms:
@@ -684,13 +699,12 @@ Item {
             // The conversation is hidden: a tab brings it back.
             KButton {
                 id: showChat
-                visible: Room.name !== "" && !screen.narrow && !screen.sideShown
-                         && (screen.stageFull || screen.stageMode !== "player" || Room.format === "music")
+                visible: Room.name !== "" && screen.stageFull && !screen.sideShown
                 z: 5
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.topMargin: screen.stageFull ? 10 : 2
-                anchors.rightMargin: screen.stageFull ? 10 : 130
+                anchors.rightMargin: 10
                 small: true
                 corner: 10
                 kind: "ghost"

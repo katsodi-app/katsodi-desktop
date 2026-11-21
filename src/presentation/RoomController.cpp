@@ -17,6 +17,8 @@
 #include <QUrlQuery>
 #include <QVariantMap>
 #include <cmath>
+#include <functional>
+#include <memory>
 #include <utility>
 
 namespace katsodi {
@@ -28,6 +30,15 @@ RoomController::RoomController(ApiClient *api, Session *session, Preferences *pr
     connect(&m_poll, &QTimer::timeout, this, [this] { load(false); });
     // The website pings every 30 s while a member has the room open.
     m_occupancy.setInterval(30000);
+    m_lyricsDelay.setSingleShot(true);
+    m_lyricsDelay.setInterval(600);
+    connect(&m_lyricsDelay, &QTimer::timeout, this, &RoomController::requestLyrics);
+    connect(this, &RoomController::stateChanged, this, [this] {
+        const QString key = m_media.value(QStringLiteral("title")).toString() + u'|'
+                            + m_media.value(QStringLiteral("author")).toString();
+        if (m_room.format == QLatin1StringView("music") && key != m_lyricsFor)
+            m_lyricsDelay.start();
+    });
     connect(&m_occupancy, &QTimer::timeout, this, &RoomController::ping);
     // A different account must not keep the previous account's room state.
     connect(session, &Session::changed, this, [this] {
@@ -45,6 +56,7 @@ void RoomController::open(const QString &roomId)
         return;
     }
     m_roomId = roomId.toLower();
+    m_playlist = m_preferences->roomPlaylist(m_roomId);
     m_viewer = m_session->userId();
     m_chat.setViewer(m_viewer);
     emit roomChanged();
@@ -103,7 +115,8 @@ void RoomController::captureSample(const QString &format)
         // What the server would have told about the tracks (there is no server here).
         const QString cover = QStringLiteral("https://i1.sndcdn.com/artworks-zzFl8vqxgsAtCI5y-oyvRJA-t500x500.jpg");
         m_embedFor = m_room.url;
-        m_media = {{QStringLiteral("title"), QStringLiteral("Flickermood")}, {QStringLiteral("author"), QStringLiteral("Forss")},
+        m_media = {{QStringLiteral("title"), QStringLiteral("Go Easy")}, {QStringLiteral("author"), QStringLiteral("Dua Lipa")},
+                   {QStringLiteral("duration"), 192.0},
                    {QStringLiteral("provider"), QStringLiteral("SoundCloud")}, {QStringLiteral("cover"), cover}};
         const QStringList titles{QStringLiteral("Overtown Lights"), QStringLiteral("Macacoa 2000"), QStringLiteral("Suzuki"),
                                  QStringLiteral("Go Easy"), QStringLiteral("Starting From Zero")};
@@ -130,6 +143,13 @@ void RoomController::close()
     m_room = RoomRecord{};
     m_members.clear();
     m_queue.clear();
+    m_playlist.clear();
+    m_lyrics.clear();
+    m_lyricsFor.clear();
+    m_history.clear();
+    m_importedSources.clear();
+    m_optimisticUrl.clear();
+    m_optimisticItem.clear();
     m_tracks.clear();
     m_tracksBusy = false;
     ++m_tracksVersion;
@@ -209,7 +229,20 @@ void RoomController::applySnapshot(const QJsonObject &body)
     }
     if (!m_roomId.isEmpty() && room->id != m_roomId)
         return; // an answer for another room is never shown here
+    const QString previousUrl = m_room.url;
+    const QVariantMap previousMedia = m_media;
     m_room = *room;
+    if (!m_optimisticUrl.isEmpty()) {
+        if (m_room.url == m_optimisticUrl || m_optimisticAge.elapsed() > 8000) {
+            m_optimisticUrl.clear();
+            m_optimisticItem.clear();
+        } else {
+            m_room.url = m_optimisticUrl;
+        }
+    }
+    // Someone else changed the track: what played goes into history.
+    if (m_optimisticUrl.isEmpty() && m_room.url != previousUrl)
+        rememberSource(previousUrl, previousMedia);
     m_errorKey = room->closed ? QStringLiteral("roomClosed") : QString();
     m_joined = body.value(QLatin1StringView("joined")).toBool(false);
     resolveEmbed();
@@ -276,7 +309,7 @@ void RoomController::applySnapshot(const QJsonObject &body)
         const QJsonObject entry = item.toObject();
         const QString id = entry.value(QLatin1StringView("id")).toString();
         const QString url = entry.value(QLatin1StringView("url")).toString();
-        if (!isUuid(id) || url.isEmpty() || url.size() > 2048)
+        if (!isUuid(id) || url.isEmpty() || url.size() > 2048 || id == m_optimisticItem)
             continue;
         const QString addedBy = entry.value(QLatin1StringView("added_by")).toString();
         m_queue.append(QVariantMap{{QStringLiteral("id"), id},
@@ -440,6 +473,12 @@ void RoomController::queueAction(const QString &path, bool remove)
             return;
         m_queueing = false;
         m_actionErrorKey = error ? error->messageKey : QString();
+        if (error) {
+            // The server refused the choice: back to what it has.
+            m_optimisticUrl.clear();
+            m_optimisticItem.clear();
+            m_autoplayAge.invalidate();
+        }
         emit sendChanged();
         load(true);
     };
@@ -549,9 +588,167 @@ void RoomController::removeFromQueue(const QString &itemId)
 
 void RoomController::playFromQueue(const QString &itemId)
 {
-    if (!isUuid(itemId) || !canControl())
+    if (!isUuid(itemId) || !canControl() || m_queueing)
         return;
+    // Shown and loaded at once; the server's answer follows.
+    for (qsizetype i = 0; i < m_queue.size(); ++i) {
+        const QVariantMap item = m_queue[i].toMap();
+        if (item.value(QStringLiteral("id")).toString() != itemId)
+            continue;
+        const QString url = item.value(QStringLiteral("url")).toString();
+        if (!std::exchange(m_goingBack, false))
+            rememberSource(m_room.url, m_media);
+        m_optimisticUrl = url;
+        m_optimisticItem = itemId;
+        m_optimisticAge.start();
+        m_room.url = url;
+        m_queue.removeAt(i);
+        // What is known about the track already (its row's details).
+        m_media = m_tracks.value(itemId);
+        m_embedFor.clear();
+        break;
+    }
+    m_autoplayAge.start();
+    emit stateChanged();
+    resolveEmbed();
     queueAction(QStringLiteral("/api/native/v1/rooms/%1/queue/%2/play").arg(m_roomId, itemId), false);
+}
+
+void RoomController::requestLyrics()
+{
+    const QString title = m_media.value(QStringLiteral("title")).toString();
+    const QString artist = m_media.value(QStringLiteral("author")).toString();
+    const QString key = title + u'|' + artist;
+    if (key == m_lyricsFor)
+        return;
+    m_lyricsFor = key;
+    if (title.isEmpty() || m_roomId.isEmpty()) {
+        m_lyrics.clear();
+        emit lyricsChanged();
+        return;
+    }
+    m_lyrics = {{QStringLiteral("state"), QStringLiteral("loading")}};
+    emit lyricsChanged();
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("title"), title.left(200));
+    query.addQueryItem(QStringLiteral("artist"), artist.left(120));
+    const double length = m_media.value(QStringLiteral("duration")).toDouble();
+    if (length > 0)
+        query.addQueryItem(QStringLiteral("duration"), QString::number(qRound(length)));
+    m_api->get(QStringLiteral("/api/native/v1/lyrics?") + query.toString(QUrl::FullyEncoded), this,
+               [this, key](const QJsonObject &body, const ApiError *error) {
+        if (key != m_lyricsFor)
+            return;
+        const QJsonObject found = body.value(QLatin1StringView("lyrics")).toObject();
+        QVariantList synced;
+        for (const QJsonValue &value : found.value(QLatin1StringView("synced")).toArray()) {
+            const QJsonObject line = value.toObject();
+            synced.append(QVariantMap{{QStringLiteral("time"), line.value(QLatin1StringView("time")).toDouble()},
+                                      {QStringLiteral("text"), line.value(QLatin1StringView("text")).toString().left(300)}});
+            if (synced.size() >= 1000)
+                break;
+        }
+        const QString plain = found.value(QLatin1StringView("plain")).toString().left(20000);
+        const bool any = !error && (!synced.isEmpty() || !plain.isEmpty());
+        m_lyrics = {{QStringLiteral("state"), any ? QStringLiteral("ready") : QStringLiteral("none")},
+                    {QStringLiteral("synced"), synced},
+                    {QStringLiteral("plain"), plain},
+                    {QStringLiteral("instrumental"), found.value(QLatin1StringView("instrumental")).toBool()}};
+        emit lyricsChanged();
+    });
+}
+
+void RoomController::rememberSource(const QString &previousUrl, const QVariantMap &previousMedia)
+{
+    if (previousUrl.isEmpty())
+        return;
+    if (!m_history.isEmpty() && m_history.first().toMap().value(QStringLiteral("url")).toString() == previousUrl)
+        return;
+    m_history.prepend(QVariantMap{{QStringLiteral("url"), previousUrl}, {QStringLiteral("media"), previousMedia}});
+    while (m_history.size() > 50)
+        m_history.removeLast();
+}
+
+bool RoomController::previous()
+{
+    if (!canControl() || m_history.isEmpty() || m_queueing)
+        return false;
+    const QString url = m_history.first().toMap().value(QStringLiteral("url")).toString();
+    m_history.removeFirst();
+    m_autoplayAge.start();
+    m_goingBack = true;
+    emit stateChanged();
+    if (playNow(url))
+        return true;
+    m_goingBack = false;
+    return false;
+}
+
+bool RoomController::takeAutoplay()
+{
+    if (!m_autoplayAge.isValid() || m_autoplayAge.elapsed() > 15000)
+        return false;
+    m_autoplayAge.invalidate();
+    return true;
+}
+
+void RoomController::applyLiveMedia(const QJsonObject &meta)
+{
+    const QString title = meta.value(QLatin1StringView("title")).toString().simplified().left(200);
+    if (title.isEmpty())
+        return;
+    QVariantMap next = m_media;
+    next.insert(QStringLiteral("title"), title);
+    const QString artist = meta.value(QLatin1StringView("artist")).toString().simplified().left(120);
+    if (!artist.isEmpty())
+        next.insert(QStringLiteral("author"), artist);
+    const QUrl cover(meta.value(QLatin1StringView("cover")).toString(), QUrl::StrictMode);
+    if (cover.isValid() && cover.scheme() == QLatin1StringView("https"))
+        next.insert(QStringLiteral("cover"), cover.toString());
+    const double length = meta.value(QLatin1StringView("duration")).toDouble();
+    if (length > 0 && length < 172800)
+        next.insert(QStringLiteral("duration"), length);
+    if (next == m_media)
+        return;
+    m_media = next;
+    emit stateChanged();
+}
+
+void RoomController::removeDuplicates()
+{
+    if (m_roomId.isEmpty() || m_queueing || !m_joined)
+        return;
+    QSet<QString> seen;
+    QStringList doomed;
+    for (const QVariant &value : m_queue) {
+        const QVariantMap item = value.toMap();
+        const QString url = item.value(QStringLiteral("url")).toString();
+        if (seen.contains(url) || url == m_room.url)
+            doomed.append(item.value(QStringLiteral("id")).toString());
+        seen.insert(url);
+    }
+    if (doomed.isEmpty())
+        return;
+    m_queueing = true;
+    emit sendChanged();
+    // One at a time (the server checks each), then a fresh snapshot.
+    auto remaining = std::make_shared<QStringList>(doomed);
+    auto step = std::make_shared<std::function<void()>>();
+    const quint64 generation = m_generation;
+    *step = [this, remaining, generation, step]() {
+        if (generation != m_generation)
+            return;
+        if (remaining->isEmpty()) {
+            m_queueing = false;
+            emit sendChanged();
+            load(true);
+            return;
+        }
+        const QString id = remaining->takeFirst();
+        m_api->del(QStringLiteral("/api/native/v1/rooms/%1/queue/%2").arg(m_roomId, id), this,
+                   [step](const QJsonObject &, const ApiError *) { (*step)(); });
+    };
+    (*step)();
 }
 
 void RoomController::mixQueue()
@@ -588,8 +785,10 @@ bool RoomController::setPlayback(const QString &state, double position)
 
 bool RoomController::queueSourceTracks()
 {
-    if (!addToQueue(m_room.url))
+    // A playlist goes in once per session (pressing again would queue it twice).
+    if (m_importedSources.contains(m_room.url) || !addToQueue(m_room.url))
         return false;
+    m_importedSources.insert(m_room.url);
     // Nothing plays on the timeline yet (the source is the playlist itself):
     // the host starts its first track once it is in the queue.
     m_playFirst = canControl() && syncKind().isEmpty();
@@ -610,6 +809,7 @@ bool RoomController::addToQueue(const QString &url)
         return false;
     m_queueing = true;
     m_actionErrorKey.clear();
+    m_lastImport.clear(); // the result shown is this one's
     emit sendChanged();
     const quint64 generation = m_generation;
     m_api->post(QStringLiteral("/api/native/v1/rooms/%1/queue").arg(m_roomId),
@@ -620,6 +820,16 @@ bool RoomController::addToQueue(const QString &url)
         m_queueing = false;
         m_actionErrorKey = error ? error->messageKey : QString();
         const QJsonObject imported = body.value(QLatin1StringView("imported")).toObject();
+        const QJsonObject list = imported.value(QLatin1StringView("playlist")).toObject();
+        const QString listTitle = list.value(QLatin1StringView("title")).toString().simplified().left(200);
+        if (!listTitle.isEmpty()) {
+            const QUrl cover(list.value(QLatin1StringView("cover")).toString(), QUrl::StrictMode);
+            m_playlist = {{QStringLiteral("title"), listTitle},
+                          {QStringLiteral("owner"), list.value(QLatin1StringView("owner")).toString().simplified().left(120)},
+                          {QStringLiteral("cover"), cover.isValid() && cover.scheme() == QLatin1StringView("https") ? cover.toString() : QString()}};
+            m_preferences->setRoomPlaylist(m_roomId, m_playlist);
+            emit stateChanged();
+        }
         m_lastImport = imported.isEmpty() ? QVariantMap{}
                                           : QVariantMap{{QStringLiteral("added"), imported.value(QLatin1StringView("added")).toInt()},
                                                         {QStringLiteral("found"), imported.value(QLatin1StringView("found")).toInt()},

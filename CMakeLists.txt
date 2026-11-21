@@ -172,6 +172,7 @@ qt_add_qml_module(katsodi
     qml/controls/Icon.qml
     qml/controls/BrandMark.qml
     qml/controls/ServiceLogo.qml
+    qml/controls/Kawarp.qml
     qml/controls/IconButton.qml
     qml/controls/KButton.qml
     qml/controls/KTextField.qml
@@ -191,6 +192,9 @@ qt_add_qml_module(katsodi
     qml/shell/Rail.qml
     qml/shell/NowBar.qml
     qml/shell/MiniPlayer.qml
+    qml/screens/RoomNowPlaying.qml
+    qml/screens/MixDialog.qml
+    qml/screens/AddMusicDialog.qml
     qml/shell/MusicBar.qml
     qml/shell/NowPlaying.qml
     qml/shell/SearchOverlay.qml
@@ -230,7 +234,7 @@ target_link_libraries(katsodi PRIVATE katsodi_core Qt6::Quick Qt6::QuickControls
 # The backdrop shader, compiled to .qsb for every graphics API at build time.
 qt_add_shaders(katsodi "katsodi_shaders"
   PREFIX "/katsodi"
-  FILES shaders/backdrop.frag)
+  FILES shaders/backdrop.frag shaders/kawarp.frag)
 katsodi_warnings(katsodi)
 
 # Fandom posters listed in the exported catalogue, copied next to the

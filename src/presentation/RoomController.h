@@ -3,6 +3,8 @@
 #include "presentation/ChatModel.h"
 
 #include <QDateTime>
+#include <QElapsedTimer>
+#include <QSet>
 #include <QJsonObject>
 #include <QObject>
 #include <QTimer>
@@ -82,6 +84,15 @@ class RoomController : public QObject {
     Q_PROPERTY(bool sourceIsPlaylist READ sourceIsPlaylist NOTIFY stateChanged)
     /** The last playlist import: { added, found, capped } (empty before one). */
     Q_PROPERTY(QVariantMap lastImport READ lastImport NOTIFY sendChanged)
+    /** Tracks that played before the current one in this session, newest first: [{ url, media }]. */
+    Q_PROPERTY(QVariantList history READ history NOTIFY stateChanged)
+    /** The playlist loaded into this music room on this device: { title, cover, owner } or empty. */
+    Q_PROPERTY(QVariantMap playlist READ playlist NOTIFY stateChanged)
+    /**
+     * The current track's lyrics (LRCLIB through the server):
+     * { state: "loading" | "ready" | "none", synced: [{ time, text }], plain }.
+     */
+    Q_PROPERTY(QVariantMap lyrics READ lyrics NOTIFY lyricsChanged)
 public:
     RoomController(ApiClient *api, Session *session, Preferences *preferences, QObject *parent = nullptr);
 
@@ -179,6 +190,22 @@ public:
     /** Adds every track of the room's playlist source to the queue. */
     Q_INVOKABLE bool queueSourceTracks();
     QVariantMap lastImport() const { return m_lastImport; }
+    QVariantList history() const { return m_history; }
+    QVariantMap playlist() const { return m_playlist; }
+    QVariantMap lyrics() const { return m_lyrics; }
+    /** Host: the track that played before (it is queued again and played). False without one. */
+    Q_INVOKABLE bool previous();
+    /** Removes queued tracks that are already queued earlier (same link). */
+    Q_INVOKABLE void removeDuplicates();
+    /**
+     * True once, right after the host chose a track here (play, next,
+     * previous, the end of a track): the player then starts it for everyone.
+     */
+    bool takeAutoplay();
+    /** The host's newest choice is shown but the server has not confirmed it yet. */
+    bool sourcePending() const { return !m_optimisticUrl.isEmpty(); }
+    /** What the provider's own player says about the current track (title, artist, cover, length). */
+    void applyLiveMedia(const QJsonObject &meta);
     /** True for a playlist, album or set link (Spotify, YouTube, SoundCloud). */
     static bool isPlaylistLink(const QString &url);
 
@@ -202,6 +229,7 @@ signals:
     void queued();
     void invitationAccepted(const QString &roomId);
     void tracksChanged();
+    void lyricsChanged();
 
 private:
     void resolveEmbed();
@@ -238,6 +266,18 @@ private:
     QVariantMap m_media;
     QString m_playNow; // a link queued by playNow, played once it is in the queue
     bool m_playFirst = false; // after loading a playlist: the host starts its first track
+    // A track the host just chose, shown and loaded at once while the server
+    // catches up (snapshots in between keep it).
+    QString m_optimisticUrl, m_optimisticItem;
+    QElapsedTimer m_optimisticAge, m_autoplayAge;
+    QVariantList m_history;
+    QVariantMap m_playlist, m_lyrics;
+    QString m_lyricsFor; // the track the lyrics are for (title, artist, length)
+    QTimer m_lyricsDelay;
+    void requestLyrics();
+    bool m_goingBack = false; // previous(): the track left is not remembered (back walks back)
+    QSet<QString> m_importedSources; // playlists loaded in this session (not loaded twice)
+    void rememberSource(const QString &previousUrl, const QVariantMap &previousMedia);
     QVariantMap m_lastImport;
     bool m_loading = false, m_joined = false, m_sending = false, m_joining = false, m_inFlight = false;
     quint64 m_generation = 0;
