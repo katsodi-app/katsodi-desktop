@@ -145,6 +145,10 @@ QString syncSource(const QString &input)
     static const QRegularExpression spotifyTrack(QStringLiteral(R"(^(?:/intl-[a-z-]+)?/track/[A-Za-z0-9]{22}/?$)"));
     if (host == QLatin1StringView("open.spotify.com") && spotifyTrack.match(url.path()).hasMatch())
         return QStringLiteral("spotify");
+    // A SoundCloud track known by id (from a set read without API keys).
+    static const QRegularExpression soundcloudId(QStringLiteral(R"(^/tracks/\d{1,15}$)"));
+    if (host == QLatin1StringView("api.soundcloud.com") && soundcloudId.match(url.path()).hasMatch())
+        return QStringLiteral("soundcloud");
     static const QRegularExpression track(QStringLiteral(R"(^/[^/]+/[^/]+/?$)"));
     if ((host == QLatin1StringView("soundcloud.com") || host == QLatin1StringView("www.soundcloud.com")
          || host == QLatin1StringView("m.soundcloud.com"))

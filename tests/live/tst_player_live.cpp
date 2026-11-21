@@ -198,6 +198,8 @@ private slots:
         QTest::addColumn<QString>("source");
         QTest::newRow("youtube") << "youtube" << "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
         QTest::newRow("soundcloud") << "soundcloud" << "https://soundcloud.com/forss/flickermood";
+        // A set's track known only by id (a set read without API keys).
+        QTest::newRow("soundcloud id") << "soundcloud" << "https:" "//api.soundcloud.com/tracks/2441326638";
         QTest::newRow("spotify") << "spotify" << "https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b";
     }
     void musicMode()
