@@ -709,6 +709,20 @@ private slots:
         QCOMPARE(f.mid(8), QByteArray("{\"a\":1}"));
     }
 
+    void lyricsParseAndSearchTitles()
+    {
+        const QVariantList lines = RoomController::parseLrc(
+            QStringLiteral("[ar: Someone]\n[00:12.50] First line\n[01:02.3][00:05.00]Chorus\nno stamp"));
+        QCOMPARE(lines.size(), 3);
+        QCOMPARE(lines[0].toMap().value("time").toDouble(), 5.0);
+        QCOMPARE(lines[0].toMap().value("text").toString(), QStringLiteral("Chorus"));
+        QCOMPARE(lines[1].toMap().value("time").toDouble(), 12.5);
+        QCOMPARE(lines[2].toMap().value("time").toDouble(), 62.3);
+        QCOMPARE(RoomController::lyricsSearchTitle(QStringLiteral("X (from GTAVI: The Album)")), QStringLiteral("X"));
+        QCOMPARE(RoomController::lyricsSearchTitle(QStringLiteral("Flower (feat. SZA) [From GTAVI: Original Score]")), QStringLiteral("Flower"));
+        QCOMPARE(RoomController::lyricsSearchTitle(QStringLiteral("Plain Title")), QStringLiteral("Plain Title"));
+    }
+
     void sharedBrowserControlComesOnlyFromThePresenter()
     {
         ApiClient api(QUrl(QStringLiteral("http://127.0.0.1:9")));

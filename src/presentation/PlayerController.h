@@ -37,6 +37,8 @@ class PlayerController : public QObject {
     Q_PROPERTY(double position READ position NOTIFY progress)
     Q_PROPERTY(double duration READ duration NOTIFY progress)
     Q_PROPERTY(int volume READ volume WRITE setVolume NOTIFY volumeChanged)
+    /** Host: the track plays again when it ends (instead of the next one). */
+    Q_PROPERTY(bool repeat READ repeat WRITE setRepeat NOTIFY repeatChanged)
     /** True while a popup covers the stage: the helper window hides. */
     Q_PROPERTY(bool obscured READ obscured WRITE setObscured NOTIFY changed)
     /** A subscription service page (Netflix and the like): where it is now. */
@@ -74,6 +76,8 @@ public:
     /** Host only: publishes a new position. */
     Q_INVOKABLE void seek(double seconds);
     Q_INVOKABLE void retry();
+    bool repeat() const { return m_repeat; }
+    void setRepeat(bool on) { if (on != m_repeat) { m_repeat = on; emit repeatChanged(); } }
     QString pageUrl() const { return m_pageUrl; }
     QString pageTitle() const { return m_pageTitle; }
     /** A service page: one step back in its own history. */
@@ -85,6 +89,7 @@ public:
     static double expectedPosition(const QString &state, double position, qint64 elapsedMs);
 
 signals:
+    void repeatChanged();
     /** The provider's own full-screen button (the room shows its full screen). */
     void fullscreenRequested(bool on);
     void changed();
@@ -128,6 +133,7 @@ private:
     QString m_pendingState;
     double m_pendingPosition = -1;
     bool m_audio = false; // the helper runs in music mode, off screen
+    bool m_repeat = false;
     bool m_publishStart = false; // the host's new track plays here; tell the room once the server has it
     QString m_helperMode; // "", "music" or "service": the running helper's mode
     QString wantedMode() const;

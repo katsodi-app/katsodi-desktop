@@ -415,6 +415,14 @@ void PlayerController::handle(const QJsonObject &event)
     QStringList events;
     for (const QJsonValue &value : event.value(QLatin1StringView("events")).toArray())
         events.append(value.toString());
+    if (events.contains(QLatin1StringView("ended")) && m_room->canControl() && m_repeat) {
+        // Repeat: the same track from the start, for everyone.
+        m_suppress.start();
+        send({{QStringLiteral("op"), QStringLiteral("seek")}, {QStringLiteral("position"), 0}});
+        send({{QStringLiteral("op"), QStringLiteral("play")}});
+        publish(QStringLiteral("playing"), 0);
+        return;
+    }
     if (events.contains(QLatin1StringView("ended")) && m_room->canControl()) {
         const QVariantList queue = m_room->queue();
         if (!queue.isEmpty())

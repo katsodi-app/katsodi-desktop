@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="24" height="36" viewBox="0 0 24 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Music note" clip-path="url(#clip0_0_4)">
+<path id="Vector" d="M12 2C12 0.666667 13 0 15 0H24V8H17V27C17 34 12 37 6 36C2.98023e-08 35 -1 30 1 26C3 22.6667 6.66667 21.3333 12 22V2Z" fill="url(#paint0_linear_0_4)"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_4" x1="0.0639167" y1="0" x2="0.0639167" y2="36.1875" gradientUnits="userSpaceOnUse">
+<stop stop-color="white" stop-opacity="0.3"/>
+<stop offset="1" stop-color="white"/>
+</linearGradient>
+<clipPath id="clip0_0_4">
+<rect width="24" height="36" fill="white"/>
+</clipPath>
+</defs>
+</svg>

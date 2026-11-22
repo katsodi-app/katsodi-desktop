@@ -129,6 +129,13 @@ qt_add_resources(katsodi_core "katsodi_data"
     resources/fonts/manrope-cyrillic-ext.ttf
     resources/fonts/Oswald.ttf
     resources/icons/logo.svg
+    resources/player/next.svg
+    resources/player/note.svg
+    resources/player/plus.svg
+    resources/player/previous.svg
+    resources/player/repeat.svg
+    resources/player/shuffle.svg
+    resources/player/volume.svg
 )
 katsodi_warnings(katsodi_core)
 

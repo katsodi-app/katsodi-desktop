@@ -12,6 +12,11 @@
 #include "presentation/Preferences.h"
 
 #include <QJsonArray>
+#include <algorithm>
+#include <QJsonDocument>
+#include <QNetworkRequest>
+#include <QNetworkReply>
+#include <QNetworkAccessManager>
 #include <QRegularExpression>
 #include <QUrl>
 #include <QUrlQuery>
@@ -105,11 +110,11 @@ void RoomController::captureSample(const QString &format)
     applySnapshot(QJsonObject{
         {"room", QJsonObject{{"id", room}, {"owner_id", me}, {"name", music ? QStringLiteral("Lo-fi вечер") : QStringLiteral("Кино по пятницам")},
                              {"description", QStringLiteral("Смотрим вместе каждую пятницу")}, {"format", music ? "music" : "video"},
-                             {"visibility", "public"}, {"url", music ? "https://soundcloud.com/forss/flickermood" : "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}, {"art", "orbit"},
+                             {"visibility", "public"}, {"url", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}, {"art", "orbit"},
                              {"closed_at", QJsonValue::Null}, {"created_at", "2026-11-20T10:00:00.000+00:00"}, {"fandom_id", QJsonValue::Null}}},
         {"joined", true}, {"members", members}, {"profiles", profiles}, {"messages", messages}, {"queue", queue},
         {"playback", QJsonObject{{"state", "paused"}, {"position", 42.0}, {"updated_at", now},
-                                 {"source_url", music ? "https://soundcloud.com/forss/flickermood" : "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}}},
+                                 {"source_url", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}}},
         {"serverTime", now}});
     if (music) {
         // What the server would have told about the tracks (there is no server here).
@@ -649,12 +654,113 @@ void RoomController::requestLyrics()
                 break;
         }
         const QString plain = found.value(QLatin1StringView("plain")).toString().left(20000);
-        const bool any = !error && (!synced.isEmpty() || !plain.isEmpty());
-        m_lyrics = {{QStringLiteral("state"), any ? QStringLiteral("ready") : QStringLiteral("none")},
-                    {QStringLiteral("synced"), synced},
-                    {QStringLiteral("plain"), plain},
-                    {QStringLiteral("instrumental"), found.value(QLatin1StringView("instrumental")).toBool()}};
-        emit lyricsChanged();
+        if (error || (synced.isEmpty() && plain.isEmpty() && !found.value(QLatin1StringView("instrumental")).toBool())) {
+            // The server may not reach LRCLIB (it refuses some data centres): ask it from here.
+            requestLyricsDirect(key, m_media.value(QStringLiteral("title")).toString(),
+                                m_media.value(QStringLiteral("author")).toString(),
+                                m_media.value(QStringLiteral("duration")).toDouble());
+            return;
+        }
+        setLyrics(key, synced, plain, found.value(QLatin1StringView("instrumental")).toBool());
+    });
+}
+
+void RoomController::setLyrics(const QString &key, const QVariantList &synced, const QString &plain, bool instrumental)
+{
+    if (key != m_lyricsFor)
+        return;
+    const bool any = !synced.isEmpty() || !plain.isEmpty() || instrumental;
+    m_lyrics = {{QStringLiteral("state"), any ? QStringLiteral("ready") : QStringLiteral("none")},
+                {QStringLiteral("synced"), synced},
+                {QStringLiteral("plain"), plain},
+                {QStringLiteral("instrumental"), instrumental}};
+    emit lyricsChanged();
+}
+
+QVariantList RoomController::parseLrc(const QString &lrc)
+{
+    static const QRegularExpression stamp(QStringLiteral(R"(\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\])"));
+    static const QRegularExpression tags(QStringLiteral(R"(\[[^\]]*\])"));
+    QList<QPair<double, QString>> lines;
+    for (const QString &raw : lrc.split(u'\n')) {
+        QString text = raw;
+        text.remove(tags);
+        text = text.trimmed().left(300);
+        auto it = stamp.globalMatch(raw);
+        while (it.hasNext()) {
+            const auto m = it.next();
+            QString seconds = m.captured(2);
+            seconds.replace(u':', u'.');
+            const double time = m.captured(1).toDouble() * 60 + seconds.toDouble();
+            if (time >= 0 && time < 172800)
+                lines.append({std::round(time * 100) / 100, text});
+        }
+        if (lines.size() >= 1000)
+            break;
+    }
+    std::stable_sort(lines.begin(), lines.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    QVariantList out;
+    for (const auto &line : lines)
+        out.append(QVariantMap{{QStringLiteral("time"), line.first}, {QStringLiteral("text"), line.second}});
+    return out;
+}
+
+QString RoomController::lyricsSearchTitle(const QString &title)
+{
+    static const QRegularExpression extra(QStringLiteral(R"(\s*[(\[][^)\]]*(?:feat\.?|ft\.|from|prod\.?|remaster|version|live|edit)[^)\]]*[)\]])"),
+                                          QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression tail(QStringLiteral(R"(\s+-\s+(?:remaster|live|radio edit).*$)"), QRegularExpression::CaseInsensitiveOption);
+    QString out = title;
+    out.remove(extra);
+    out.remove(tail);
+    return out.simplified();
+}
+
+void RoomController::requestLyricsDirect(const QString &key, const QString &title, const QString &artist, double length)
+{
+    const QString name = lyricsSearchTitle(title).left(200);
+    if (name.isEmpty()) {
+        setLyrics(key, {}, {}, false);
+        return;
+    }
+    if (!m_lyricsNet)
+        m_lyricsNet = new QNetworkAccessManager(this);
+    QUrl url(QStringLiteral("https://lrclib.net/api/search"));
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("track_name"), name);
+    if (!artist.isEmpty())
+        query.addQueryItem(QStringLiteral("artist_name"), artist.left(120));
+    url.setQuery(query);
+    QNetworkRequest request(url);
+    // Only the track's title, artist and length leave this computer.
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Katsodi (https://katsodi.watch)"));
+    request.setTransferTimeout(8000);
+    QNetworkReply *reply = m_lyricsNet->get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, key, length] {
+        reply->deleteLater();
+        if (key != m_lyricsFor)
+            return;
+        const QByteArray body = reply->error() == QNetworkReply::NoError ? reply->read(2 * 1024 * 1024) : QByteArray();
+        const QJsonArray found = QJsonDocument::fromJson(body).array();
+        // Timed lyrics first, then the closest length (within 8 s when known).
+        QJsonObject best;
+        int bestScore = -1;
+        for (const QJsonValue &value : found) {
+            const QJsonObject record = value.toObject();
+            const double duration = record.value(QLatin1StringView("duration")).toDouble();
+            if (length > 0 && duration > 0 && std::abs(duration - length) > 8)
+                continue;
+            const bool timed = record.value(QLatin1StringView("syncedLyrics")).isString();
+            const bool words = record.value(QLatin1StringView("plainLyrics")).isString();
+            const int score = (timed ? 2 : 0) + (words ? 1 : 0);
+            if (score > bestScore) {
+                bestScore = score;
+                best = record;
+            }
+        }
+        const QVariantList synced = parseLrc(best.value(QLatin1StringView("syncedLyrics")).toString().left(200000));
+        setLyrics(key, synced, best.value(QLatin1StringView("plainLyrics")).toString().trimmed().left(20000),
+                  best.value(QLatin1StringView("instrumental")).toBool());
     });
 }
 

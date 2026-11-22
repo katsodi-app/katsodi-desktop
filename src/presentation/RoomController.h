@@ -11,6 +11,7 @@
 #include <QVariantList>
 
 class QImage;
+class QNetworkAccessManager;
 
 namespace katsodi {
 
@@ -275,6 +276,16 @@ private:
     QString m_lyricsFor; // the track the lyrics are for (title, artist, length)
     QTimer m_lyricsDelay;
     void requestLyrics();
+    /** LRCLIB asked directly (when the server found nothing or failed). */
+    void requestLyricsDirect(const QString &key, const QString &title, const QString &artist, double length);
+    void setLyrics(const QString &key, const QVariantList &synced, const QString &plain, bool instrumental);
+    QNetworkAccessManager *m_lyricsNet = nullptr;
+public:
+    /** "[01:02.34] words" lines into [{ time, text }] in time order (public for tests). */
+    static QVariantList parseLrc(const QString &lrc);
+    /** The words a lyrics search matches on: no "(from …)", "(feat. …)", "[…]" (public for tests). */
+    static QString lyricsSearchTitle(const QString &title);
+private:
     bool m_goingBack = false; // previous(): the track left is not remembered (back walks back)
     QSet<QString> m_importedSources; // playlists loaded in this session (not loaded twice)
     void rememberSource(const QString &previousUrl, const QVariantMap &previousMedia);

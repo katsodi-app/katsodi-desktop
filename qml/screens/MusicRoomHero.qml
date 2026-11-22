@@ -721,7 +721,7 @@ Rectangle {
         }
     }
 
-    // Development capture only (RoomScreen.captureDemo).
+    // Opens the mix or Add music window (the room player's shuffle; development captures).
     function captureDialog(name) { if (name === "mix") mixDialog.open(); else addDialog.open() }
 
     MixDialog { id: mixDialog; contributors: hero.contributors; details: hero.details }

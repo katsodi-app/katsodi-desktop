@@ -12,7 +12,7 @@ import Katsodi.Ui
 Item {
     id: screen
     ConfirmDialog { id: confirmDialog }
-    RoomNowPlaying { id: roomNowPlaying }
+    RoomNowPlaying { id: roomNowPlaying; onMixRequested: { roomNowPlaying.close(); musicHero.captureDialog("mix") } }
     property string roomId
     signal back()
     signal navigate(string name, string id)
