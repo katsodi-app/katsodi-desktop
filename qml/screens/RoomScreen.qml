@@ -107,24 +107,22 @@ Item {
     // conversation under the room bar. Full screen keeps only the stage and,
     // if wanted, the conversation (at most 20% wide).
     readonly property bool sideShown: stageFull ? fullChat : (!narrow && !chatCollapsed)
-    readonly property int sideWidth: stageFull ? Math.round(width * 0.2) : width >= 1500 ? 380 : 340
+    // Music rooms give the player more room (the chat is a side note there).
+    readonly property int sideWidth: stageFull ? Math.round(width * 0.2)
+                                     : Room.format === "music" ? (width >= 1500 ? 320 : 296)
+                                     : width >= 1500 ? 380 : 340
     // The main column fills the height (no page scroll) for the music player,
     // the services, a screen share, the shared browser and full screen.
     readonly property bool fixedMain: stageFull || (!narrow && (Room.format === "music" || stageMode !== "player"))
     readonly property bool videoRoom: Room.name !== "" && Room.format !== "music"
     readonly property bool hasPicture: (Room.syncKind !== "" || Room.embedUrl !== "") && Player.available
 
-    // A music room takes its cover's colour, as music apps do (the page and the chat).
-    readonly property color tone: Room.format === "music" && musicHero.visible ? musicHero.tone : "transparent"
-    Rectangle {
-        anchors.fill: parent
-        visible: screen.tone.a > 0
-        opacity: 0.55
-        gradient: Gradient {
-            GradientStop { position: 0; color: screen.tone }
-            GradientStop { position: 0.7; color: "transparent" }
-        }
-    }
+    // A music room takes its cover's colour, as music apps do: the window
+    // draws the cover behind everything (Main's cover field) and the room's
+    // own surfaces turn to neutral glass over it.
+    readonly property bool musicLook: Room.format === "music" && musicHero.visible
+    readonly property color tone: musicLook ? musicHero.tone : "transparent"
+    readonly property string cover: musicLook ? musicHero.albumCover : ""
 
     RowLayout {
         anchors.fill: parent
@@ -219,7 +217,7 @@ Item {
                         }
                         KButton {
                             visible: Room.name !== "" && !Room.joined && Account.signedIn && !Room.closed
-                            kind: "accent"
+                            kind: screen.musicLook ? "primary" : "accent"
                             text: Room.joining ? I18n.s.loading : I18n.s.roomJoin
                             enabled: !Room.joining
                             onClicked: Room.join()
@@ -733,9 +731,10 @@ Item {
         id: chatPanel
         Rectangle {
             radius: K.rPanel
-            color: screen.tone.a > 0 ? Qt.tint(Theme.c.surfaceElevated, Qt.alpha(screen.tone, 0.24)) : Theme.c.surfaceElevated
+            // Over a music room's cover: glass, so the cover's colour runs on through it.
+            color: screen.musicLook ? Qt.alpha(Theme.c.surfaceElevated, Theme.dark ? 0.34 : 0.5) : Theme.c.surfaceElevated
             border.width: 1
-            border.color: screen.tone.a > 0 ? Qt.alpha(screen.tone, 0.5) : K.stroke
+            border.color: screen.musicLook ? Qt.alpha(K.text, 0.08) : K.stroke
             Behavior on color { ColorAnimation { duration: K.slow } }
             ColumnLayout {
                 anchors.fill: parent
@@ -793,6 +792,8 @@ Item {
                 VoiceStrip {
                     Layout.fillWidth: true
                     Layout.margins: 10
+                    // In a music room the colour comes from the cover alone (as Play all).
+                    joinKind: screen.musicLook ? "primary" : "accent"
                     onSignInRequested: screen.navigate("signin", "")
                 }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: K.stroke }

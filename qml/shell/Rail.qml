@@ -12,6 +12,8 @@ Glass {
     property string current: "home"
     signal navigate(string name, string id)
     signal searchRequested()
+    /** Over a music room's cover: the marker in the text colour, not the theme's (the cover gives the colour). */
+    property bool neutral: false
     implicitWidth: 64
     radius: 28
     strong: true
@@ -45,7 +47,8 @@ Glass {
         x: (rail.width - width) / 2
         // Layout positions are properties, so the marker follows reactively.
         y: rail.activeItem ? column.y + rail.activeItem.y + (rail.activeItem.height - height) / 2 : 0
-        color: Theme.c.primary
+        color: rail.neutral ? Theme.c.foreground : Theme.c.primary
+        Behavior on color { ColorAnimation { duration: K.slow } }
         Behavior on y { NumberAnimation { duration: K.base; easing.type: K.easing } }
     }
 
@@ -188,7 +191,7 @@ Glass {
                 anchors.centerIn: parent
                 name: button.iconName
                 size: 21
-                color: button.on ? Theme.c.primaryForeground : (button.hovered ? Theme.c.foreground : Theme.c.mutedForeground)
+                color: button.on ? (rail.neutral ? Theme.c.background : Theme.c.primaryForeground) : (button.hovered ? Theme.c.foreground : Theme.c.mutedForeground)
                 Behavior on color { ColorAnimation { duration: K.fast } }
             }
         }

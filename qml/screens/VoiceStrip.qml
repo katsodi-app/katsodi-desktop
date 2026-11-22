@@ -11,6 +11,8 @@ import Katsodi.Ui
 RowLayout {
     id: strip
     signal signInRequested()
+    /** The join button's KButton kind. */
+    property string joinKind: "accent"
     spacing: 8
     readonly property bool inCall: Voice.state === "connected" || Voice.state === "reconnecting"
 
@@ -20,7 +22,7 @@ RowLayout {
         Layout.fillWidth: true
         small: true
         corner: 10
-        kind: "accent"
+        kind: strip.joinKind
         iconName: !Account.signedIn ? "leave" : "headphones"
         text: !Account.signedIn ? I18n.s.signIn
               : !Room.joined ? I18n.s.roomJoin

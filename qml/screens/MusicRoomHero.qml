@@ -6,14 +6,15 @@ import Katsodi.App
 import Katsodi.Ui
 
 // A music room laid out like a music player's playlist page: the cover's
-// colours flow behind the top of the page (kawarp), the album header (its
+// colours flow behind the whole window (Main's cover field, so this page has
+// no background or edges of its own), the album header (its
 // cover, title, description, "N tracks · length", Play all, Mix, search,
 // add), the tracks as rows, and the player bar. The chrome stays neutral;
 // the cover gives the colour. Played tracks stay in the list (dimmed), so
 // the room keeps its playlist and can go back.
 // The sound comes from the provider's official player, kept off screen
 // (Player.setAudioSurface); everyone hears the same moment.
-Rectangle {
+Item {
     id: hero
     signal nowPlayingRequested(bool lyrics)
     /** The source plays on the room's shared timeline (a track, not a playlist). */
@@ -22,9 +23,6 @@ Rectangle {
     readonly property bool narrow: width < 860
     /** The colour the page and the chat take (from the album cover). */
     property color tone: "transparent"
-    radius: 20
-    color: Theme.dark ? Qt.darker(Theme.c.background, 1.35) : Theme.c.background
-    clip: true
 
     function clock(seconds) {
         const s = Math.max(0, Math.floor(seconds))
@@ -112,26 +110,6 @@ Rectangle {
         onStatusChanged: if (status === Image.Ready) Qt.callLater(() => toneSource.grabToImage((r) => hero.tone = Links.coverTone(r.image)))
     }
 
-    // The page backdrop: the cover's colours flowing behind the top, fading out.
-    Kawarp {
-        id: backdrop
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        height: parent.height * 0.62
-        source: hero.albumCover
-        opacity: ready ? (Theme.dark ? 0.75 : 0.45) : 0
-        Behavior on opacity { NumberAnimation { duration: K.slow } }
-    }
-    Rectangle {
-        anchors.fill: backdrop
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.alpha(hero.color, 0.15) }
-            GradientStop { position: 0.55; color: Qt.alpha(hero.color, 0.72) }
-            GradientStop { position: 1; color: hero.color }
-        }
-    }
-
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -139,14 +117,15 @@ Rectangle {
         // Album header.
         RowLayout {
             Layout.fillWidth: true
-            Layout.margins: hero.narrow ? 18 : 28
-            Layout.bottomMargin: 14
+            Layout.margins: hero.narrow ? 18 : 24
+            Layout.topMargin: 6
+            Layout.bottomMargin: 18
             spacing: hero.narrow ? 16 : 26
 
             AbstractButton {
                 id: art
                 Layout.alignment: Qt.AlignTop
-                implicitWidth: hero.narrow ? 132 : Math.min(232, Math.max(168, hero.height * 0.27))
+                implicitWidth: hero.narrow ? 140 : Math.min(264, Math.max(180, hero.height * 0.3))
                 implicitHeight: implicitWidth
                 hoverEnabled: true
                 Accessible.name: I18n.s.musicRoomOpenPlayer
@@ -156,7 +135,7 @@ Rectangle {
                     color: Theme.c.selected
                     clip: true
                     layer.enabled: true
-                    Icon { anchors.centerIn: parent; name: "music"; size: 48; color: Theme.c.accent
+                    Icon { anchors.centerIn: parent; name: "music"; size: 48; color: K.muted
                            visible: !hero.mix && one.status !== Image.Ready && hero.mosaic.length < 4 }
                     // One cover: the playlist's own, or the only one known.
                     Image {
@@ -229,7 +208,7 @@ Rectangle {
                     text: hero.mix ? I18n.s.musicRoomMixTitle : (Room.playlist.title || Room.name)
                     color: K.text
                     font.family: Theme.fontFamily
-                    font.pixelSize: hero.narrow ? 26 : 36
+                    font.pixelSize: hero.narrow ? 28 : 42
                     font.weight: Font.Bold
                     font.letterSpacing: -0.5
                     elide: Text.ElideRight
@@ -402,7 +381,14 @@ Rectangle {
             clip: true
             spacing: 2
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
+            // The last rows fade out above the player bar (and the first under the header when scrolled).
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                maskEnabled: true
+                maskSource: listFade
+                maskThresholdMin: 0
+                maskSpreadAtMin: 1
+            }
             readonly property string query: search.text.trim().toLowerCase()
             model: list.query ? hero.rows.filter((row) => ((row.info.title || row.url) + " " + (row.info.author || "") + " " + row.addedBy)
                                                             .toLowerCase().indexOf(list.query) >= 0)
@@ -415,7 +401,7 @@ Rectangle {
                 required property var modelData
                 readonly property bool current: modelData.state === "now"
                 readonly property bool canPlay: Room.canControl && !current && !Room.queueing
-                width: list.width - 10
+                width: list.width - 14
                 height: 62
                 radius: 12
                 color: current ? Qt.alpha(K.text, 0.09) : over.hovered ? Qt.alpha(K.text, 0.06) : "transparent"
@@ -450,7 +436,7 @@ Rectangle {
                             radius: 7
                             color: Theme.c.selected
                             clip: true
-                            Icon { anchors.centerIn: parent; name: "music"; size: 18; color: Theme.c.accent; visible: thumb.status !== Image.Ready }
+                            Icon { anchors.centerIn: parent; name: "music"; size: 18; color: K.muted; visible: thumb.status !== Image.Ready }
                             Image {
                                 id: thumb
                                 anchors.fill: parent
@@ -474,10 +460,10 @@ Rectangle {
                         Text {
                             Layout.fillWidth: true
                             text: row.modelData.info.title || Links.host(row.modelData.url) || row.modelData.url
-                            color: row.current ? Theme.c.accent : K.text
+                            color: K.text
                             font.family: Theme.fontFamily
                             font.pixelSize: 15
-                            font.weight: Font.Medium
+                            font.weight: row.current ? Font.Bold : Font.Medium
                             elide: Text.ElideRight
                         }
                         RowLayout {
@@ -539,14 +525,40 @@ Rectangle {
                 font.pixelSize: 14
                 wrapMode: Text.WordWrap
             }
+            // Room under the last row, so it can scroll clear of the fade.
+            footer: Item { width: 1; height: 64 }
+            ScrollBar.vertical: ScrollBar {}
+        }
+        Item {
+            id: listFade
+            visible: false
+            width: list.width
+            height: list.height
+            layer.enabled: true
+            readonly property real head: list.contentY > list.originY + 1 ? Math.min(0.08, 28 / Math.max(1, height)) : 0
+            Rectangle {
+                anchors.fill: parent
+                gradient: Gradient {
+                    GradientStop { position: 0; color: listFade.head > 0 ? "transparent" : "white" }
+                    GradientStop { position: Math.max(0.001, listFade.head); color: "white" }
+                    GradientStop { position: Math.max(0.002, 1 - Math.min(0.2, 90 / Math.max(1, listFade.height))); color: "white" }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+            }
         }
 
         // The player bar: what plays, transport with the shared timeline, volume.
+        // Glass over the cover, like the header's buttons: no line, no own colour.
         Rectangle {
             Layout.fillWidth: true
+            Layout.leftMargin: hero.narrow ? 4 : 8
+            Layout.rightMargin: hero.narrow ? 4 : 8
+            Layout.topMargin: 6
             implicitHeight: 84
-            color: Qt.alpha(Theme.c.background, 0.55)
-            Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: K.stroke }
+            radius: 18
+            color: Qt.alpha(K.text, Theme.dark ? 0.07 : 0.05)
+            border.width: 1
+            border.color: Qt.alpha(K.text, 0.07)
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 16
@@ -567,7 +579,7 @@ Rectangle {
                             implicitWidth: 52; implicitHeight: 52; radius: 7
                             color: Theme.c.selected
                             clip: true
-                            Icon { anchors.centerIn: parent; name: "music"; size: 20; color: Theme.c.accent; visible: barArt.status !== Image.Ready }
+                            Icon { anchors.centerIn: parent; name: "music"; size: 20; color: K.muted; visible: barArt.status !== Image.Ready }
                             Image {
                                 id: barArt
                                 anchors.fill: parent
@@ -653,7 +665,6 @@ Rectangle {
                     IconButton {
                         flat: true; diameter: 36; iconScale: 0.5
                         iconName: "shuffle"
-                        active: hero.mix
                         tip: I18n.s.musicRoomMix
                         onClicked: mixDialog.open()
                     }
@@ -705,7 +716,7 @@ Rectangle {
         Accessible.name: text || tip
         background: Rectangle {
             radius: 10
-            color: glassButton.on ? Qt.alpha(Theme.c.accent, 0.22) : glassButton.hovered ? hero.glassHover : hero.glass
+            color: glassButton.on ? Qt.alpha(K.text, 0.2) : glassButton.hovered ? hero.glassHover : hero.glass
             border.width: glassButton.visualFocus ? 2 : 0
             border.color: Theme.c.focusRing
         }
@@ -714,7 +725,7 @@ Rectangle {
                 id: glassRow
                 anchors.centerIn: parent
                 spacing: 8
-                Icon { name: glassButton.iconName; size: 17; color: glassButton.on ? Theme.c.accent : K.text }
+                Icon { name: glassButton.iconName; size: 17; color: K.text }
                 Text { visible: glassButton.text !== ""; text: glassButton.text; color: K.text
                        font.family: Theme.fontFamily; font.pixelSize: 14; font.weight: Font.DemiBold }
             }

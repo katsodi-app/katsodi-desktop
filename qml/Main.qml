@@ -151,6 +151,37 @@ ApplicationWindow {
         tintB: window.tone[1]
         running: window.active && window.visibility !== Window.Minimized && window.visibility !== Window.Hidden
     }
+    // A music room: its album cover flows behind the whole window (title bar,
+    // rail, page and chat alike), so nothing has an edge of its own colour.
+    Item {
+        id: coverField
+        anchors.fill: parent
+        readonly property string wanted: route.name === "room" && screen.item && screen.item.cover ? screen.item.cover : ""
+        // The last cover stays while the field fades out.
+        property string shown: ""
+        onWantedChanged: if (wanted !== "") shown = wanted
+        opacity: wanted !== "" && field.ready ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: K.slow * 2 } }
+        Kawarp {
+            id: field
+            anchors.fill: parent
+            source: coverField.shown
+            zoom: 1.35
+            saturation: 1.35
+            speed: 0.6
+            opacity: Theme.dark ? 0.7 : 0.5
+        }
+        // Calmer towards the bottom, where the list and the player bar sit.
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.alpha(Theme.c.background, Theme.dark ? 0.18 : 0.30) }
+                GradientStop { position: 0.55; color: Qt.alpha(Theme.c.background, Theme.dark ? 0.46 : 0.55) }
+                GradientStop { position: 1; color: Qt.alpha(Theme.c.background, Theme.dark ? 0.66 : 0.72) }
+            }
+        }
+    }
 
     Rail {
         id: rail
@@ -160,6 +191,7 @@ ApplicationWindow {
         anchors.bottom: parent.bottom
         anchors.margins: 14
         current: window.route.name
+        neutral: coverField.wanted !== ""
         onNavigate: (name, id) => window.navigate(name, id || "")
         onSearchRequested: search.open()
     }
