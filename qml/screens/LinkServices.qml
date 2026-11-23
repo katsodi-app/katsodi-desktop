@@ -23,7 +23,6 @@ ColumnLayout {
         { id: "vimeo", example: "https://vimeo.com/…" },
         { id: "rutube", example: "https://rutube.ru/video/…" },
         { id: "ok", example: "https://ok.ru/video/…" },
-        { id: "dailymotion", example: "https://www.dailymotion.com/video/…" },
         { id: "googledrive", example: "https://drive.google.com/file/d/…/view" }
     ]
     property int picked: 0

@@ -990,15 +990,11 @@ QString RoomController::allowedEmbed(const QJsonObject &player, QString *provide
     static const QRegularExpression drive(QStringLiteral(R"(^/file/d/[A-Za-z0-9_-]{20,80}/preview$)"));
     static const QRegularExpression rutube(QStringLiteral(R"(^/play/embed/[0-9a-f]{32}/?$)"));
     static const QRegularExpression ok(QStringLiteral(R"(^/videoembed/d{3,20}/?$)"));
-    static const QRegularExpression dailymotion(QStringLiteral(R"(^[A-Za-z0-9]{5,12}$)"));
     const QString path = url.path();
     const QString name = host == QLatin1StringView("player.kick.com") && kick.match(path).hasMatch() ? QStringLiteral("Kick")
                          : host == QLatin1StringView("drive.google.com") && drive.match(path).hasMatch() ? QStringLiteral("Google Drive")
                          : host == QLatin1StringView("rutube.ru") && rutube.match(path).hasMatch() ? QStringLiteral("Rutube")
                          : host == QLatin1StringView("ok.ru") && ok.match(path).hasMatch() ? QStringLiteral("OK")
-                         : host == QLatin1StringView("geo.dailymotion.com") && path == QLatin1StringView("/player.html")
-                                   && dailymotion.match(QUrlQuery(url).queryItemValue(QStringLiteral("video"))).hasMatch()
-                               ? QStringLiteral("Dailymotion")
                          : QString();
     if (!name.isEmpty()) {
         *provider = name;

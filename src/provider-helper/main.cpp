@@ -298,7 +298,7 @@ const wchar_t *const serviceScript = LR"JS((() => {
 
 // Player mode's frame script: runs in the embedded players' frames only
 // (never the player page itself), so players without a control API (Kick,
-// Google Drive, Rutube, OK, Dailymotion, Twitch clips) can still follow the
+// Google Drive, Rutube, OK, Twitch clips) can still follow the
 // room. Each frame reports its largest <video> to the player page, which
 // sends play, pause, seek and volume back (window.katsodi's "frame" kind).
 // Videos inside open shadow roots count too. A "click to play" cover gets a

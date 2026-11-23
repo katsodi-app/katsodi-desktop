@@ -198,12 +198,6 @@ QString syncSource(const QString &input)
     if ((host == QLatin1StringView("ok.ru") || host == QLatin1StringView("www.ok.ru") || host == QLatin1StringView("m.ok.ru"))
         && ok.match(path).hasMatch())
         return QStringLiteral("frame");
-    static const QRegularExpression dailymotion(QStringLiteral(R"(^/(?:embed/)?video/[A-Za-z0-9]{5,12}(?:_[^/]*)?/?$)"));
-    static const QRegularExpression daily(QStringLiteral(R"(^/[A-Za-z0-9]{5,12}/?$)"));
-    if (((host == QLatin1StringView("dailymotion.com") || host == QLatin1StringView("www.dailymotion.com"))
-         && dailymotion.match(path).hasMatch())
-        || (host == QLatin1StringView("dai.ly") && daily.match(path).hasMatch()))
-        return QStringLiteral("frame");
     return {};
 }
 

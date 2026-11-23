@@ -426,7 +426,7 @@ private slots:
         QCOMPARE(syncSource(QStringLiteral("https://soundcloud.com/soundcloud-scenes/sets/dreams")), QString());
         QCOMPARE(syncSource(QStringLiteral("https://open.spotify.com/track/x")), QString());
         // Twitch (its Embed API) and the players kept in step through their
-        // <video> (Kick, Google Drive, Rutube, OK, Dailymotion).
+        // <video> (Kick, Google Drive, Rutube, OK).
         QCOMPARE(syncSource(QStringLiteral("https://www.twitch.tv/SkyWhyWalker")), QStringLiteral("twitch"));
         QCOMPARE(syncSource(QStringLiteral("https://www.twitch.tv/videos/2290112233")), QStringLiteral("twitch"));
         QCOMPARE(syncSource(QStringLiteral("https://clips.twitch.tv/FunnyClipSlug")), QStringLiteral("twitch"));
@@ -438,8 +438,7 @@ private slots:
         QCOMPARE(syncSource(QStringLiteral("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345")), QString());
         QCOMPARE(syncSource(QStringLiteral("https://rutube.ru/video/0123456789abcdef0123456789abcdef/")), QStringLiteral("frame"));
         QCOMPARE(syncSource(QStringLiteral("https://ok.ru/video/8540390816")), QStringLiteral("frame"));
-        QCOMPARE(syncSource(QStringLiteral("https://www.dailymotion.com/video/x2kdx9f")), QStringLiteral("frame"));
-        QCOMPARE(syncSource(QStringLiteral("https://dai.ly/x2kdx9f")), QStringLiteral("frame"));
+        QCOMPARE(syncSource(QStringLiteral("https://www.dailymotion.com/video/x2kdx9f")), QString());
         QCOMPARE(syncSource(QStringLiteral("https://kick.com.evil.org/xqc")), QString());
 
         // The shared timeline advances only while playing.

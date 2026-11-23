@@ -166,7 +166,6 @@ private slots:
     void framePlayers_data()
     {
         QTest::addColumn<QString>("source");
-        QTest::newRow("dailymotion") << "https://geo.dailymotion.com/player.html?video=x2kdx9f";
         QTest::newRow("ok") << "https://ok.ru/videoembed/8540390816";
         // Any other one by hand: KATSODI_FRAME_EMBED (a Kick, Drive or Rutube player link).
         if (qEnvironmentVariableIsSet("KATSODI_FRAME_EMBED"))
