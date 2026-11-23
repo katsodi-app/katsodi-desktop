@@ -43,7 +43,10 @@
 #include <QElapsedTimer>
 #include <QHostAddress>
 #include <QRegularExpression>
+#include <QCryptographicHash>
 #include <QDir>
+#include <QDirIterator>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -293,6 +296,56 @@ const wchar_t *const serviceScript = LR"JS((() => {
   });
 })();)JS";
 
+// Player mode's frame script: runs in the embedded players' frames only
+// (never the player page itself), so players without a control API (Kick,
+// Google Drive, Rutube, OK, Dailymotion, Twitch clips) can still follow the
+// room. Each frame reports its largest <video> to the player page, which
+// sends play, pause, seek and volume back (window.katsodi's "frame" kind).
+// Videos inside open shadow roots count too. A "click to play" cover gets a
+// real click from the helper when the page asks (poll's "press").
+const wchar_t *const frameScript = LR"JS((() => {
+  if (window.top === window || window.__katsodiFrame) return;
+  window.__katsodiFrame = true;
+  let video = null, events = [];
+  function all(root, out, depth) {
+    for (const v of root.querySelectorAll("video")) out.push(v);
+    if (depth < 4) for (const el of root.querySelectorAll("*")) if (el.shadowRoot) all(el.shadowRoot, out, depth + 1);
+    return out;
+  }
+  function find() {
+    let best = null, area = 0;
+    for (const v of all(document, [], 0)) {
+      const r = v.getBoundingClientRect(), a = r.width * r.height;
+      if ((best === null || a > area) && (v.readyState > 0 || v.duration > 0 || v.currentSrc)) { best = v; area = a; }
+    }
+    return best;
+  }
+  function attach(v) {
+    if (v === video) return;
+    video = v;
+    if (!v) return;
+    for (const [name, ev] of [["play", "play"], ["pause", "pause"], ["ended", "ended"], ["seeked", "seek"]])
+      v.addEventListener(name, () => { if (video === v) events.push(ev); });
+  }
+  setInterval(() => {
+    attach(find());
+    const s = video ? { video: true, playing: !video.paused && !video.ended, position: video.currentTime || 0,
+                        duration: isFinite(video.duration) ? video.duration : 0, events: events.splice(0, 8) }
+                    : { video: false };
+    try { window.top.postMessage({ katsodiFrame: s }, "*"); } catch {}
+  }, 500);
+  window.addEventListener("message", (e) => {
+    const c = e.source === window.top && e.data && e.data.katsodiCommand;
+    if (!c || typeof c.op !== "string") return;
+    const value = Number(c.value) || 0;
+    if (!video) return;
+    if (c.op === "play") { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
+    else if (c.op === "pause") video.pause();
+    else if (c.op === "seek" && isFinite(video.duration) && value >= 0 && value <= video.duration) video.currentTime = value;
+    else if (c.op === "volume") { video.muted = value === 0; video.volume = Math.max(0, Math.min(1, value / 100)); }
+  });
+})();)JS";
+
 bool browsable(const QUrl &url)
 {
     const QString scheme = url.scheme();
@@ -379,9 +432,64 @@ struct Player {
     // uBlock Origin Lite from <app>/extensions/ubolite, added to this
     // (throwaway) profile before the first page loads. Without it the
     // built-in list still applies; either way `then` runs once.
+    // The browser writes its indexed rule lists into an unpacked extension's
+    // own folder (_metadata), which fails under Program Files (read only for
+    // the user): the blocker then never loads. So it runs from a per-user
+    // copy, made once per version (%LOCALAPPDATA%\Katsodi\extensions).
+    static QString writableExtension(const QString &shipped)
+    {
+        const QString local = qEnvironmentVariable("LOCALAPPDATA");
+        QFile manifestFile(shipped + QStringLiteral("/manifest.json"));
+        if (local.isEmpty() || !manifestFile.open(QIODevice::ReadOnly))
+            return shipped;
+        const QByteArray manifest = manifestFile.readAll();
+        QString version = QJsonDocument::fromJson(manifest).object().value(QLatin1StringView("version")).toString();
+        version.remove(QRegularExpression(QStringLiteral("[^0-9A-Za-z._-]")));
+        if (version.isEmpty())
+            return shipped;
+        // The version and the manifest (its lists on by default) name the copy.
+        version += u'-' + QString::fromLatin1(QCryptographicHash::hash(manifest, QCryptographicHash::Sha256).toHex().left(10));
+        const QDir root(QDir(local).filePath(QStringLiteral("Katsodi/extensions")));
+        const QString target = root.filePath(QStringLiteral("ubolite-") + version);
+        const QString marker = target + QStringLiteral("/.katsodi-complete");
+        if (QFileInfo::exists(marker))
+            return target;
+        // Copied under a private name, then renamed: a second helper starting
+        // at the same time never sees half a copy.
+        const QString partial = target + QStringLiteral(".part-") + QString::number(QCoreApplication::applicationPid());
+        QDir(partial).removeRecursively();
+        bool ok = QDir().mkpath(partial);
+        QDirIterator files(shipped, QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+        while (ok && files.hasNext()) {
+            const QString from = files.next();
+            const QString relative = QDir(shipped).relativeFilePath(from);
+            if (relative.startsWith(QLatin1StringView("_metadata")))
+                continue; // the browser's own, written on load
+            const QString to = partial + u'/' + relative;
+            ok = QDir().mkpath(QFileInfo(to).absolutePath()) && QFile::copy(from, to);
+        }
+        if (ok) {
+            QFile done(partial + QStringLiteral("/.katsodi-complete"));
+            ok = done.open(QIODevice::WriteOnly);
+        }
+        if (ok && !QFileInfo::exists(marker)) {
+            QDir(target).removeRecursively();
+            ok = QDir().rename(partial, target);
+        }
+        QDir(partial).removeRecursively();
+        if (!QFileInfo::exists(marker))
+            return shipped;
+        // Older versions' copies go.
+        for (const QFileInfo &old : root.entryInfoList({QStringLiteral("ubolite-*")}, QDir::Dirs | QDir::NoDotAndDotDot))
+            if (old.absoluteFilePath() != QFileInfo(target).absoluteFilePath() && !old.fileName().contains(QLatin1StringView(".part-")))
+                QDir(old.absoluteFilePath()).removeRecursively();
+        return target;
+    }
+
     void loadBlocker(std::function<void()> then)
     {
-        const QString folder = QCoreApplication::applicationDirPath() + QStringLiteral("/extensions/ubolite");
+        const QString shipped = QCoreApplication::applicationDirPath() + QStringLiteral("/extensions/ubolite");
+        const QString folder = QFileInfo::exists(shipped + QStringLiteral("/manifest.json")) ? writableExtension(shipped) : shipped;
         ComPtr<ICoreWebView2_13> view13;
         ComPtr<ICoreWebView2Profile> profile;
         ComPtr<ICoreWebView2Profile7> profile7;
@@ -699,7 +807,7 @@ struct Player {
         }
         static const QStringList kinds{QStringLiteral("youtube"), QStringLiteral("vimeo"), QStringLiteral("soundcloud"),
                                         QStringLiteral("spotify"), QStringLiteral("embed"),
-                                        QStringLiteral("vk")};
+                                        QStringLiteral("vk"), QStringLiteral("twitch"), QStringLiteral("frame")};
         if (!kinds.contains(kind) || source.size() > 2048)
             return;
         run(QStringLiteral("katsodi.load(%1, %2, %3, %4)")
@@ -772,6 +880,8 @@ struct Player {
             configureService();
             return;
         }
+        // The embedded players' frames report their <video> (players without an API).
+        view->AddScriptToExecuteOnDocumentCreated(frameScript, nullptr);
         // Only the provider-only page may be the top document.
         view->add_NavigationStarting(Callback<ICoreWebView2NavigationStartingEventHandler>(
             [this](ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args) -> HRESULT {
@@ -1280,6 +1390,20 @@ int main(int argc, char *argv[])
             out.insert(QStringLiteral("ev"), QStringLiteral("state"));
             if (player.service)
                 out.insert(QStringLiteral("generation"), double(player.serviceGeneration));
+            // A frame player's cover: one real click in the player's middle
+            // (CSS pixels of this page; the page asks at most twice per source).
+            const QJsonObject press = state.value(QLatin1StringView("press")).toObject();
+            out.remove(QStringLiteral("press"));
+            if (!player.service && !press.isEmpty()) {
+                const double x = press.value(QLatin1StringView("x")).toDouble(-1), y = press.value(QLatin1StringView("y")).toDouble(-1);
+                if (x >= 0 && y >= 0 && x <= 8192 && y <= 8192) {
+                    player.cdp(QStringLiteral("Input.dispatchMouseEvent"), {{"type", "mouseMoved"}, {"x", x}, {"y", y}});
+                    player.cdp(QStringLiteral("Input.dispatchMouseEvent"),
+                               {{"type", "mousePressed"}, {"x", x}, {"y", y}, {"button", "left"}, {"clickCount", 1}});
+                    player.cdp(QStringLiteral("Input.dispatchMouseEvent"),
+                               {{"type", "mouseReleased"}, {"x", x}, {"y", y}, {"button", "left"}, {"clickCount", 1}});
+                }
+            }
             emitLine(out);
         });
     });

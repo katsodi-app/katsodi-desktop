@@ -154,6 +154,56 @@ QString syncSource(const QString &input)
          || host == QLatin1StringView("m.soundcloud.com"))
         && track.match(url.path()).hasMatch())
         return QStringLiteral("soundcloud");
+    // Twitch: its Embed API (channels, past broadcasts; clips through their frame).
+    const QString path = url.path();
+    static const QStringList twitchReserved{
+        QStringLiteral("directory"), QStringLiteral("downloads"), QStringLiteral("jobs"), QStringLiteral("p"),
+        QStringLiteral("payments"), QStringLiteral("search"), QStringLiteral("settings"), QStringLiteral("subscriptions"),
+        QStringLiteral("turbo"), QStringLiteral("videos"), QStringLiteral("wallet"), QStringLiteral("inventory"),
+        QStringLiteral("drops")};
+    static const QRegularExpression twitchVideo(QStringLiteral(R"(^/videos/\d{1,12}/?$)"));
+    static const QRegularExpression twitchClip(QStringLiteral(R"(^/[A-Za-z0-9_]{3,25}/clip/[A-Za-z0-9_-]{4,100}/?$)"));
+    static const QRegularExpression twitchChannel(QStringLiteral(R"(^/([A-Za-z0-9_]{3,25})/?$)"));
+    static const QRegularExpression clipPage(QStringLiteral(R"(^/[A-Za-z0-9_-]{4,100}/?$)"));
+    if (host == QLatin1StringView("twitch.tv") || host == QLatin1StringView("www.twitch.tv") || host == QLatin1StringView("m.twitch.tv")) {
+        const auto channel = twitchChannel.match(path);
+        if (twitchVideo.match(path).hasMatch() || twitchClip.match(path).hasMatch()
+            || (channel.hasMatch() && !twitchReserved.contains(channel.captured(1).toLower())))
+            return QStringLiteral("twitch");
+    }
+    if (host == QLatin1StringView("clips.twitch.tv") && clipPage.match(path).hasMatch())
+        return QStringLiteral("twitch");
+    // Players without an API, kept in step by the <video> in their frame.
+    static const QStringList kickReserved{
+        QStringLiteral("browse"), QStringLiteral("categories"), QStringLiteral("category"), QStringLiteral("following"),
+        QStringLiteral("search"), QStringLiteral("settings"), QStringLiteral("dashboard"), QStringLiteral("terms-of-service"),
+        QStringLiteral("privacy-policy"), QStringLiteral("community-guidelines"), QStringLiteral("video"), QStringLiteral("clips")};
+    static const QRegularExpression kickVideo(QStringLiteral(R"(^/[A-Za-z0-9_-]{2,40}/videos/[0-9a-fA-F-]{36}/?$)"));
+    static const QRegularExpression kickChannel(QStringLiteral(R"(^/([A-Za-z0-9_-]{2,40})/?$)"));
+    if (host == QLatin1StringView("kick.com") || host == QLatin1StringView("www.kick.com")) {
+        const auto channel = kickChannel.match(path);
+        if (kickVideo.match(path).hasMatch() || (channel.hasMatch() && !kickReserved.contains(channel.captured(1).toLower())))
+            return QStringLiteral("frame");
+    }
+    static const QRegularExpression driveFile(QStringLiteral(R"(^/file/d/[A-Za-z0-9_-]{20,80}(?:/(?:view|preview|edit))?/?$)"));
+    if (host == QLatin1StringView("drive.google.com")
+        && (driveFile.match(path).hasMatch()
+            || ((path == QLatin1StringView("/open") || path == QLatin1StringView("/uc"))
+                && QUrlQuery(url).hasQueryItem(QStringLiteral("id")))))
+        return QStringLiteral("frame");
+    static const QRegularExpression rutube(QStringLiteral(R"(^/(?:video|play/embed)/[0-9a-fA-F]{32}/?$)"));
+    if ((host == QLatin1StringView("rutube.ru") || host == QLatin1StringView("www.rutube.ru")) && rutube.match(path).hasMatch())
+        return QStringLiteral("frame");
+    static const QRegularExpression ok(QStringLiteral(R"(^/(?:video|videoembed|live)/\d{3,20}/?$)"));
+    if ((host == QLatin1StringView("ok.ru") || host == QLatin1StringView("www.ok.ru") || host == QLatin1StringView("m.ok.ru"))
+        && ok.match(path).hasMatch())
+        return QStringLiteral("frame");
+    static const QRegularExpression dailymotion(QStringLiteral(R"(^/(?:embed/)?video/[A-Za-z0-9]{5,12}(?:_[^/]*)?/?$)"));
+    static const QRegularExpression daily(QStringLiteral(R"(^/[A-Za-z0-9]{5,12}/?$)"));
+    if (((host == QLatin1StringView("dailymotion.com") || host == QLatin1StringView("www.dailymotion.com"))
+         && dailymotion.match(path).hasMatch())
+        || (host == QLatin1StringView("dai.ly") && daily.match(path).hasMatch()))
+        return QStringLiteral("frame");
     return {};
 }
 

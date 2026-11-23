@@ -4,8 +4,9 @@ import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// A video room's subscription services, watched together the way Rave does
-// it: everyone signs in to their own account in the room's player (the
+// What a video room plays: first the players a link opens (YouTube, VK,
+// Twitch, Kick and others, all on the room's timeline), then the
+// subscription services, watched together the way Rave does it: everyone signs in to their own account in the room's player (the
 // sign-in stays on this computer) and the room keeps play, pause and the
 // position shared. Nothing is restreamed; each person needs a subscription.
 Item {
@@ -27,6 +28,45 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         spacing: 16
+
+        // Players a link opens.
+        Glass {
+            Layout.fillWidth: true
+            implicitHeight: links.implicitHeight + 36
+            radius: 18
+            LinkServices {
+                id: links
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 18
+                onPlayed: panel.opened()
+            }
+        }
+
+        // Subscription services.
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+            spacing: 3
+            Text {
+                Layout.fillWidth: true
+                text: I18n.s.servicesSubsTitle
+                color: K.text
+                font.family: Theme.fontFamily
+                font.pixelSize: 17
+                font.weight: Font.Bold
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                Layout.fillWidth: true
+                text: I18n.s.servicesSubsAbout
+                color: K.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+            }
+        }
 
         // How it works, in three short steps.
         RowLayout {

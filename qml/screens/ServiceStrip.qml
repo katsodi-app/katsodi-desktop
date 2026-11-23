@@ -13,7 +13,8 @@ ColumnLayout {
     spacing: 10
 
     readonly property var music: ["spotify", "soundcloud"]
-    readonly property var all: ["youtube", "vk", "twitch", "vimeo", "spotify", "soundcloud",
+    readonly property var all: ["youtube", "vk", "twitch", "kick", "vimeo", "rutube", "ok", "dailymotion", "googledrive",
+                                "spotify", "soundcloud",
                                 "netflix", "hbomax", "primevideo", "disneyplus", "crunchyroll", "browser"]
 
     Text {

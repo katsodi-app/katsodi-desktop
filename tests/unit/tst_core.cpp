@@ -425,6 +425,22 @@ private slots:
         // A SoundCloud set is a playlist, not one track: not synchronized.
         QCOMPARE(syncSource(QStringLiteral("https://soundcloud.com/soundcloud-scenes/sets/dreams")), QString());
         QCOMPARE(syncSource(QStringLiteral("https://open.spotify.com/track/x")), QString());
+        // Twitch (its Embed API) and the players kept in step through their
+        // <video> (Kick, Google Drive, Rutube, OK, Dailymotion).
+        QCOMPARE(syncSource(QStringLiteral("https://www.twitch.tv/SkyWhyWalker")), QStringLiteral("twitch"));
+        QCOMPARE(syncSource(QStringLiteral("https://www.twitch.tv/videos/2290112233")), QStringLiteral("twitch"));
+        QCOMPARE(syncSource(QStringLiteral("https://clips.twitch.tv/FunnyClipSlug")), QStringLiteral("twitch"));
+        QCOMPARE(syncSource(QStringLiteral("https://www.twitch.tv/directory")), QString());
+        QCOMPARE(syncSource(QStringLiteral("https://kick.com/xqc")), QStringLiteral("frame"));
+        QCOMPARE(syncSource(QStringLiteral("https://kick.com/xqc/videos/0b6f1b1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b")), QStringLiteral("frame"));
+        QCOMPARE(syncSource(QStringLiteral("https://kick.com/categories")), QString());
+        QCOMPARE(syncSource(QStringLiteral("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view")), QStringLiteral("frame"));
+        QCOMPARE(syncSource(QStringLiteral("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345")), QString());
+        QCOMPARE(syncSource(QStringLiteral("https://rutube.ru/video/0123456789abcdef0123456789abcdef/")), QStringLiteral("frame"));
+        QCOMPARE(syncSource(QStringLiteral("https://ok.ru/video/8540390816")), QStringLiteral("frame"));
+        QCOMPARE(syncSource(QStringLiteral("https://www.dailymotion.com/video/x2kdx9f")), QStringLiteral("frame"));
+        QCOMPARE(syncSource(QStringLiteral("https://dai.ly/x2kdx9f")), QStringLiteral("frame"));
+        QCOMPARE(syncSource(QStringLiteral("https://kick.com.evil.org/xqc")), QString());
 
         // The shared timeline advances only while playing.
         QCOMPARE(PlayerController::expectedPosition(QStringLiteral("playing"), 10, 2500), 12.5);

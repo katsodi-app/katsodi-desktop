@@ -110,7 +110,11 @@ class PlayerLive : public QObject {
         send({{"op", "volume"}, {"value", 0}});
         timer.restart();
         send({{"op", "play"}});
-        QVERIFY2(waitFor([&] { return playing() && position() > 1.0; }, 30000), "did not play");
+        const bool started = waitFor([&] { return playing() && position() > 1.0; }, 30000);
+        if (!started && !qEnvironmentVariableIsEmpty("KATSODI_PLAYER_SHOTS"))
+            ownWindowImage().save(qEnvironmentVariable("KATSODI_PLAYER_SHOTS") + "/" + kind + "-not-playing.png");
+        QVERIFY2(started,
+                 qPrintable("did not play: " + QString::fromUtf8(QJsonDocument(m_last).toJson(QJsonDocument::Compact))));
         qInfo("%s playing after %lld ms, position %.1f s, duration %.1f s", qPrintable(kind), timer.elapsed(),
               position(), m_last.value("duration").toDouble());
         if (!qEnvironmentVariableIsEmpty("KATSODI_PLAYER_SHOTS")) {
@@ -155,6 +159,31 @@ private slots:
         if (!qEnvironmentVariableIsSet("KATSODI_VK_EMBED"))
             QSKIP("set KATSODI_VK_EMBED and KATSODI_API_ORIGIN=https://katsodi.watch");
         exercise("vk", qEnvironmentVariable("KATSODI_VK_EMBED"));
+    }
+    // Players without an API (kind "frame"): the helper's frame script finds
+    // the <video> in their frame and the page drives it on the timeline.
+    // Public copies of Big Buck Bunny (Blender Foundation, CC BY).
+    void framePlayers_data()
+    {
+        QTest::addColumn<QString>("source");
+        QTest::newRow("dailymotion") << "https://geo.dailymotion.com/player.html?video=x2kdx9f";
+        QTest::newRow("ok") << "https://ok.ru/videoembed/8540390816";
+        // Any other one by hand: KATSODI_FRAME_EMBED (a Kick, Drive or Rutube player link).
+        if (qEnvironmentVariableIsSet("KATSODI_FRAME_EMBED"))
+            QTest::newRow("manual") << qEnvironmentVariable("KATSODI_FRAME_EMBED");
+    }
+    void framePlayers()
+    {
+        QFETCH(QString, source);
+        exercise("frame", source);
+    }
+    // Twitch's Embed API: KATSODI_TWITCH_EMBED, a player.twitch.tv link of a
+    // past broadcast (?video=v…&parent=…) still online.
+    void twitch()
+    {
+        if (!qEnvironmentVariableIsSet("KATSODI_TWITCH_EMBED"))
+            QSKIP("set KATSODI_TWITCH_EMBED to a player.twitch.tv past-broadcast link");
+        exercise("twitch", qEnvironmentVariable("KATSODI_TWITCH_EMBED"));
     }
     // Spotify and VK embeds (no shared timeline): their own player in the
     // frame; other hosts are refused by the page.

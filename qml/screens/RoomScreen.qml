@@ -333,15 +333,17 @@ Item {
                             }
                         }
                     }
-                    // No picture: say why, with the link at hand.
+                    // No picture: say why, with the link at hand, and the players a
+                    // link opens (a host pastes one there).
                     Glass {
                         Layout.fillWidth: true
                         visible: screen.videoRoom && screen.stageMode === "player" && !screen.hasPicture && !screen.stageFull
-                        implicitHeight: Math.round(width * 9 / 32) + 40
+                        implicitHeight: Math.max(Math.round(width * 9 / 32), why.implicitHeight + 48) + 40
                         radius: 16
                         ColumnLayout {
+                            id: why
                             anchors.centerIn: parent
-                            width: Math.min(parent.width - 48, 460)
+                            width: Math.min(parent.width - 48, 760)
                             spacing: 12
                             Icon { Layout.alignment: Qt.AlignHCenter; name: "video"; size: 32; color: Theme.c.accent }
                             Text {
@@ -361,6 +363,12 @@ Item {
                                 iconName: "link"
                                 text: I18n.s.stageOpenSource
                                 onClicked: Links.openExternal(Room.source)
+                            }
+                            Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; implicitHeight: 1; color: K.stroke }
+                            LinkServices {
+                                Layout.fillWidth: true
+                                Layout.topMargin: 6
+                                compact: true
                             }
                         }
                     }

@@ -163,9 +163,11 @@ void PlayerController::roomChanged()
 {
     const bool open = !m_room->roomId().isEmpty() && !m_room->closed();
     const bool synced = !m_room->syncKind().isEmpty();
-    const bool vk = m_room->syncKind() == QLatin1StringView("vk");
-    // VK: its own player (resolved by the server), driven like YouTube.
-    const QString source = !open ? QString() : vk ? m_room->embedUrl() : synced ? m_room->source() : m_room->embedUrl();
+    // VK, Twitch and the players without an API ("frame"): the embed the
+    // server resolves, driven like YouTube.
+    const QString kind = m_room->syncKind();
+    const bool embedded = kind == QLatin1StringView("vk") || kind == QLatin1StringView("twitch") || kind == QLatin1StringView("frame");
+    const QString source = !open ? QString() : embedded ? m_room->embedUrl() : synced ? m_room->source() : m_room->embedUrl();
     if (source.isEmpty()) {
         m_wantedByStage = m_wantedByStage && open;
         if (!m_loadedSource.isEmpty()) {
