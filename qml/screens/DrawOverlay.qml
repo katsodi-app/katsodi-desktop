@@ -15,6 +15,9 @@ Item {
     property Item picture
     /** "" (not drawing), pen, highlighter, arrow, box, text, hint, pointer, or stamp:<kind>. */
     property string tool: ""
+    /** The tool bar folded away (a small pen button in the corner brings it back). */
+    property bool toolsHidden: false
+    onToolsHiddenChanged: if (toolsHidden) tool = ""
     readonly property rect area: picture ? picture.contentRect : Qt.rect(0, 0, 0, 0)
     readonly property bool drawing: tool !== "" && Demo.canDraw
     property var stroke: null      // the stroke being drawn: {id, tool, points}
@@ -255,7 +258,7 @@ Item {
     // --- Tools -------------------------------------------------------------
     Rectangle {
         id: tools
-        visible: Demo.canDraw
+        visible: Demo.canDraw && !overlay.toolsHidden
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 12
@@ -318,6 +321,25 @@ Item {
                 ToolTip.text: Demo.drawingOpen ? I18n.s.drawOpenOn : I18n.s.drawOpenOff
                 onClicked: Demo.setDrawingOpen(!Demo.drawingOpen)
             }
+            Rectangle { implicitWidth: 1; implicitHeight: 24; color: K.stroke }
+            // Folds the bar away, so it covers nothing of the picture.
+            IconButton {
+                flat: true; diameter: 36; iconName: "down"; tip: I18n.s.drawHideTools
+                onClicked: overlay.toolsHidden = true
+            }
         }
+    }
+    // The folded bar: one small button in the corner.
+    IconButton {
+        visible: Demo.canDraw && overlay.toolsHidden
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: 12
+        diameter: 36
+        iconScale: 0.5
+        iconName: "pen"
+        tip: I18n.s.drawShowTools
+        opacity: hovered ? 1 : 0.6
+        onClicked: overlay.toolsHidden = false
     }
 }

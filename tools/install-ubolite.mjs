@@ -4,10 +4,11 @@
 // The version and its SHA-256 are pinned; a different file is refused.
 // uBO Lite is GPL-3.0 and shipped with its licence
 // (https://github.com/uBlockOrigin/uBOL-home). The one change: the Russian
-// lists (RU AdList and its counters) are on by default, since uBO Lite only
+// lists (RU AdList and its counters, and the Ukrainian one) are on by default, since uBO Lite only
 // enables them when the browser language is Russian, and the shared browser
-// is mostly pointed at Russian-language film sites.
-const extraRulesets = ["rus-0", "rus-1"];
+// is mostly pointed at Russian-language film sites; so are the cookie-banner
+// and overlay lists (consent walls and "close the ad" layers over players).
+const extraRulesets = ["rus-0", "rus-1", "ukr-0", "annoyances-cookies", "annoyances-overlays"];
 function enableExtraRulesets(folder) {
   const manifestFile = path.join(folder, "manifest.json");
   const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));

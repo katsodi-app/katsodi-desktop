@@ -23,7 +23,6 @@ Scroller {
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
             Layout.topMargin: Math.max(28, page.height * 0.05)
-            badge: I18n.s.homeBadge
             title: I18n.s.homeDisplay
             accent: I18n.s.homeAccent
             lead: I18n.s.homeIntro
