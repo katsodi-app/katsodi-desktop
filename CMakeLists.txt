@@ -163,6 +163,19 @@ if(LiveKit_FOUND)
 endif()
 set_tests_properties(core PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The app's own Qt Quick Controls style: tooltips and menus in the theme;
+# every other control falls back to Basic.
+qt_add_library(katsodi_style STATIC)
+qt_add_qml_module(katsodi_style
+  URI Katsodi.Style
+  VERSION 1.0
+  IMPORTS QtQuick.Controls.Basic
+  QML_FILES
+    qml/style/ToolTip.qml
+    qml/style/Menu.qml
+    qml/style/MenuItem.qml
+    qml/style/MenuSeparator.qml)
+
 # --- Application ----------------------------------------------------------
 qt_add_executable(katsodi WIN32 src/app/main.cpp src/app/katsodi.rc
   src/app/PosterImageProvider.h src/app/PosterImageProvider.cpp
@@ -238,7 +251,7 @@ qt_add_qml_module(katsodi
     qml/screens/SettingsScreen.qml
     qml/screens/SignInScreen.qml
 )
-target_link_libraries(katsodi PRIVATE katsodi_core Qt6::Quick Qt6::QuickControls2)
+target_link_libraries(katsodi PRIVATE katsodi_styleplugin katsodi_core Qt6::Quick Qt6::QuickControls2)
 # The backdrop shader, compiled to .qsb for every graphics API at build time.
 qt_add_shaders(katsodi "katsodi_shaders"
   PREFIX "/katsodi"

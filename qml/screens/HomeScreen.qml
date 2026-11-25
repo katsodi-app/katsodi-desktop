@@ -10,6 +10,8 @@ Scroller {
     id: page
     signal navigate(string name, string id)
     signal createRequested()
+    /** Typing in the home screen's search field: the full search takes over. */
+    signal searchRequested(string text)
     readonly property int side: width < 760 ? 20 : 48
     contentHeight: column.implicitHeight + 120
 
@@ -29,6 +31,67 @@ Scroller {
             size: Math.max(44, Math.min(84, page.width * 0.062))
             KButton { text: I18n.s.homeOpenRooms; iconName: "rooms"; onClicked: page.navigate("rooms", "") }
             KButton { kind: "ghost"; text: I18n.s.homeCreate; iconName: "plus"; onClicked: page.createRequested() }
+        }
+
+        // Search, in plain sight: the first letter opens the full search
+        // (videos, rooms, fandoms) with what was typed.
+        AbstractButton {
+            id: searchBar
+            Layout.fillWidth: true
+            Layout.maximumWidth: 860
+            Layout.leftMargin: page.side
+            Layout.rightMargin: page.side
+            implicitHeight: 60
+            hoverEnabled: true
+            focusPolicy: Qt.NoFocus
+            Accessible.name: I18n.s.searchPlaceholder
+            onClicked: { homeField.forceActiveFocus(); page.searchRequested("") }
+            background: Rectangle {
+                radius: 30
+                color: searchBar.hovered || homeField.activeFocus ? K.glassHover : K.glass
+                border.width: homeField.activeFocus ? 2 : 1
+                border.color: homeField.activeFocus ? Theme.c.focusRing : K.stroke
+                Behavior on color { ColorAnimation { duration: K.fast } }
+            }
+            contentItem: RowLayout {
+                spacing: 14
+                Icon { Layout.leftMargin: 22; name: "search"; size: 22; color: K.muted }
+                TextField {
+                    id: homeField
+                    Layout.fillWidth: true
+                    background: null
+                    color: K.text
+                    placeholderText: I18n.s.searchPlaceholder
+                    placeholderTextColor: K.muted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 17
+                    maximumLength: 120
+                    onTextEdited: {
+                        const typed = text
+                        text = ""
+                        page.searchRequested(typed)
+                    }
+                    Keys.onReturnPressed: page.searchRequested(text)
+                }
+                Rectangle {
+                    Layout.rightMargin: 14
+                    implicitWidth: hint.implicitWidth + 16
+                    implicitHeight: 26
+                    radius: 8
+                    color: K.glass
+                    border.width: 1
+                    border.color: K.stroke
+                    Text {
+                        id: hint
+                        anchors.centerIn: parent
+                        text: "Ctrl K"
+                        color: K.muted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                    }
+                }
+            }
         }
 
         // What plays together (logos) and, beside it, the Discord invitation.

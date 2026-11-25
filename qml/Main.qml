@@ -72,6 +72,10 @@ ApplicationWindow {
             // Development capture only: a made-up room (RoomController.captureSample).
             navigate("room", "")
             Qt.callLater(() => Room.captureSample(id || "video"))
+        } else if (name === "tips") {
+            // Development capture only: the themed menu and tooltip.
+            styleMenu.popup(rail.width + 380, 300)
+            styleTip.open()
         } else if (name === "services") {
             // Development capture only: the Services panel on its own.
             servicesPreview.open()
@@ -235,7 +239,8 @@ ApplicationWindow {
         NumberAnimation { target: screen.item; property: "y"; from: 14; to: 0; duration: K.slow; easing.type: K.easing }
     }
 
-    Component { id: homeScreen; HomeScreen { onNavigate: (name, id) => window.navigate(name, id); onCreateRequested: create.open() } }
+    Component { id: homeScreen; HomeScreen { onNavigate: (name, id) => window.navigate(name, id); onCreateRequested: create.open()
+                                             onSearchRequested: (text) => search.openWith(text) } }
     Component { id: roomsScreen; RoomsScreen { onNavigate: (name, id) => window.navigate(name, id); onCreateRequested: create.open() } }
     Component { id: fandomsScreen; FandomsScreen { onNavigate: (name, id) => window.navigate(name, id) } }
     Component { id: musicScreen; MusicScreen { onNavigate: (name, id) => window.navigate(name, id) } }
@@ -380,6 +385,15 @@ ApplicationWindow {
         function onExternalRequested(url) { Links.openExternal(url) }
     }
 
+    // Development capture only ("tips"): the style's menu and tooltip.
+    Menu {
+        id: styleMenu
+        MenuItem { text: I18n.s.musicRoomLoadTracks }
+        MenuItem { text: I18n.s.stageOpenSource; checkable: true; checked: true }
+        MenuSeparator {}
+        MenuItem { text: I18n.s.queueRemove; enabled: false }
+    }
+    ToolTip { id: styleTip; parent: rail; x: rail.width + 12; y: 260; text: I18n.s.homeServiceSync }
     SearchOverlay {
         id: search
         parent: Overlay.overlay

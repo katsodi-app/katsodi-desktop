@@ -47,6 +47,7 @@
 #include <QLockFile>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
+#include <QtQml/qqmlextensionplugin.h>
 #include <QQuickWindow>
 #include <QScreen>
 #include <QStandardPaths>
@@ -155,6 +156,9 @@ void restoreGeometry(QQuickWindow *window, const Preferences &preferences)
 
 } // namespace
 
+// The app's Qt Quick style (CMake target katsodi_style), linked in statically.
+Q_IMPORT_QML_PLUGIN(Katsodi_StylePlugin)
+
 int main(int argc, char *argv[])
 {
     // The interface size chosen in Settings (Qt reads it only at start).
@@ -198,7 +202,8 @@ int main(int argc, char *argv[])
     focusServer.setSocketOptions(QLocalServer::UserAccessOption);
     focusServer.listen(instance);
 
-    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    // Katsodi.Style: tooltips and menus in the theme; the rest is Basic.
+    QQuickStyle::setStyle(QStringLiteral("Katsodi.Style"));
 
     Preferences preferences(application);
     preferences.setStartedScale(interfaceScale);

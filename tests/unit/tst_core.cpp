@@ -151,6 +151,24 @@ private slots:
         QVERIFY(matchesSearch(QStringLiteral("ведьмак ЁЖ"), {QStringLiteral("Ведьмак и ёж")}));
         QVERIFY(matchesSearch(QStringLiteral("star wars"), {QStringLiteral("Star"), QStringLiteral("Wars")}));
         QVERIFY(!matchesSearch(QStringLiteral("star trek"), {QStringLiteral("Star Wars")}));
+        // Across alphabets and spellings, by sound (no word list).
+        QCOMPARE(soundKey(QStringLiteral("блич")), soundKey(QStringLiteral("Bleach")));
+        QVERIFY(matchesSearch(QStringLiteral("блич"), {QStringLiteral("Bleach")}));
+        QVERIFY(matchesSearch(QStringLiteral("наруто"), {QStringLiteral("Naruto")}));
+        QVERIFY(matchesSearch(QStringLiteral("гарри поттер"), {QStringLiteral("Harry Potter")}));
+        QVERIFY(matchesSearch(QStringLiteral("майнкрафт"), {QStringLiteral("Minecraft")}));
+        QVERIFY(matchesSearch(QStringLiteral("тейлор свифт"), {QStringLiteral("Taylor Swift")}));
+        QVERIFY(matchesSearch(QStringLiteral("геншин"), {QStringLiteral("Genshin Impact")}));
+        QVERIFY(matchesSearch(QStringLiteral("джуджуцу"), {QStringLiteral("Jujutsu Kaisen")}));
+        QVERIFY(matchesSearch(QStringLiteral("покемон"), {QStringLiteral("Pokémon")}));
+        QVERIFY(matchesSearch(QStringLiteral("хоббит"), {QStringLiteral("The Hobbit")}));
+        QVERIFY(matchesSearch(QStringLiteral("киберпанк"), {QStringLiteral("Cyberpunk 2077")}));
+        QVERIFY(matchesSearch(QStringLiteral("блэкпинк"), {QStringLiteral("BLACKPINK")}));
+        QVERIFY(matchesSearch(QStringLiteral("фоллаут"), {QStringLiteral("Fallout")}));
+        QVERIFY(matchesSearch(QStringLiteral("naruto"), {QStringLiteral("Наруто: Деревня Листа")}));
+        QVERIFY(!matchesSearch(QStringLiteral("блюз"), {QStringLiteral("Bleach")}));
+        QVERIFY(!matchesSearch(QStringLiteral("дом"), {QStringLiteral("Dome")})); // too short a key
+        QVERIFY(!matchesSearch(QStringLiteral("марвел"), {QStringLiteral("Naruto")}));
         QVERIFY(matchesSearch(QString(), {QStringLiteral("anything")}));
     }
 
@@ -1009,7 +1027,8 @@ private slots:
         SearchModel search(&rooms, &fandoms, nullptr); // no video search here
         QCOMPARE(search.count(), 0); // empty query: nothing, no work
         search.setQuery(QStringLiteral("вечер"));
-        QCOMPARE(search.count(), 1);
+        // The room first; a fandom that sounds alike ("Witcher") may follow.
+        QVERIFY(search.count() >= 1);
         QCOMPARE(search.data(search.index(0), SearchModel::TypeRole).toString(), QStringLiteral("room"));
         search.setQuery(QStringLiteral("star"));
         QVERIFY(search.count() >= 2);

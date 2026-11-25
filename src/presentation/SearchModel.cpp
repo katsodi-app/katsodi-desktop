@@ -5,6 +5,7 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QDebug>
 #include <QUrl>
 #include "presentation/FandomModel.h"
 #include "presentation/RoomListModel.h"
@@ -55,6 +56,8 @@ void SearchModel::searchVideos()
             return;
         m_videosLoading = false;
         m_videosFailed = error != nullptr;
+        if (error) // status and code only: nothing personal
+            qWarning("video search failed: HTTP %d %s", error->status, qPrintable(error->code));
         m_videos.clear();
         for (const QJsonValue &value : body.value(QLatin1StringView("videos")).toArray()) {
             const QJsonObject video = value.toObject();

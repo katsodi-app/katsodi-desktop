@@ -11,6 +11,10 @@ namespace katsodi {
 QString searchText(const QString &value);
 
 /** Every query word appears somewhere in the joined values. */
+/** A spelling-free key of how text sounds, across Cyrillic and Latin: Cyrillic
+ * transliterated, one symbol per sound, consonants only ("блич" and "Bleach"
+ * are both "bl%"). Used when a search word does not match as written. */
+QString soundKey(const QString &value);
 bool matchesSearch(const QString &query, const QStringList &values);
 
 /** Canonical UUID text (any case). */

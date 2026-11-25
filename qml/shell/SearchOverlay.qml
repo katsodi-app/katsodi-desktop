@@ -28,7 +28,21 @@ Popup {
     readonly property bool showVideos: Search.filter === "all" || Search.filter === "videos"
     readonly property int columns: Math.max(2, Math.min(4, Math.floor((width - 40) / 230)))
 
-    onOpened: { field.text = Search.query; field.forceActiveFocus(); field.selectAll(); results.currentIndex = 0 }
+    /** Opened by typing elsewhere (the home screen's field): keep typing on. */
+    property bool continueTyping: false
+    function openWith(text) {
+        Search.query = text
+        continueTyping = true
+        open()
+    }
+    onOpened: {
+        field.text = Search.query
+        field.forceActiveFocus()
+        if (continueTyping) field.cursorPosition = field.length
+        else field.selectAll()
+        continueTyping = false
+        results.currentIndex = 0
+    }
 
     Overlay.modal: Rectangle {
         color: Qt.alpha(Theme.c.background, 0.8)

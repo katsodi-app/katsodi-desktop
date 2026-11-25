@@ -34,14 +34,96 @@ QString searchText(const QString &value)
     return out;
 }
 
+QString soundKey(const QString &value)
+{
+    // 1. Cyrillic to Latin (ГОСТ-like, as names are usually written).
+    static const QHash<QChar, QString> cyrillic{
+        {u'а', "a"}, {u'б', "b"}, {u'в', "v"}, {u'г', "g"}, {u'д', "d"}, {u'е', "e"}, {u'ж', "zh"},
+        {u'з', "z"}, {u'и', "i"}, {u'й', "i"}, {u'к', "k"}, {u'л', "l"}, {u'м', "m"}, {u'н', "n"},
+        {u'о', "o"}, {u'п', "p"}, {u'р', "r"}, {u'с', "s"}, {u'т', "t"}, {u'у', "u"}, {u'ф', "f"},
+        {u'х', "h"}, {u'ц', "ts"}, {u'ч', "ch"}, {u'ш', "sh"}, {u'щ', "sch"}, {u'ъ', ""}, {u'ы', "y"},
+        {u'ь', ""}, {u'э', "e"}, {u'ю', "yu"}, {u'я', "ya"}, {u'і', "i"}, {u'ї', "i"}, {u'є', "e"}, {u'ґ', "g"}};
+    QStringList words;
+    for (const QString &word : searchText(value).split(u' ', Qt::SkipEmptyParts)) {
+        QString latin;
+        for (const QChar ch : word) {
+            if (const auto found = cyrillic.constFind(ch); found != cyrillic.constEnd())
+                latin += *found;
+            else if (ch.isLetterOrNumber())
+                latin += ch;
+        }
+        // 2. Spellings of one sound become one symbol: sh $, ch %, zh &;
+        //    c is k (s before e/i), w is v, ph f, j dzh, q k, x ks; h and g
+        //    sound alike across the alphabets (Гарри/Harry, Хоббит/Hobbit).
+        latin.replace(QStringLiteral("sch"), QStringLiteral("s%"));
+        latin.replace(QStringLiteral("tch"), QStringLiteral("%"));
+        latin.replace(QStringLiteral("sh"), QStringLiteral("$"));
+        latin.replace(QStringLiteral("ch"), QStringLiteral("%"));
+        latin.replace(QStringLiteral("zh"), QStringLiteral("&"));
+        latin.replace(QStringLiteral("kh"), QStringLiteral("h"));
+        latin.replace(QStringLiteral("ph"), QStringLiteral("f"));
+        latin.replace(QStringLiteral("th"), QStringLiteral("t"));
+        latin.replace(QStringLiteral("ck"), QStringLiteral("k"));
+        latin.replace(u'j', QStringLiteral("d&"));
+        latin.replace(u'q', u'k');
+        latin.replace(u'x', QStringLiteral("ks"));
+        latin.replace(u'w', u'v');
+        latin.replace(u'h', u'g');
+        QString sounded;
+        for (int i = 0; i < latin.size(); ++i) {
+            const QChar ch = latin.at(i);
+            if (ch == u'c') {
+                const QChar next = i + 1 < latin.size() ? latin.at(i + 1) : QChar();
+                sounded += next == u'e' || next == u'i' ? u's' : u'k';
+            } else {
+                sounded += ch;
+            }
+        }
+        // 3. The consonant skeleton: vowels go (not a word's first letter),
+        //    doubled letters collapse.
+        QString key;
+        for (int i = 0; i < sounded.size(); ++i) {
+            const QChar ch = sounded.at(i);
+            if (i > 0 && QStringLiteral("aeiouy").contains(ch))
+                continue;
+            if (!key.isEmpty() && key.back() == ch)
+                continue;
+            key += ch;
+        }
+        if (!key.isEmpty())
+            words.append(key);
+    }
+    return words.join(QString());
+}
+
 bool matchesSearch(const QString &query, const QStringList &values)
 {
     const QString text = searchText(values.join(u' '));
     const QStringList tokens = searchText(query).split(u' ', Qt::SkipEmptyParts);
+    bool written = true;
     for (const QString &token : tokens)
-        if (!text.contains(token))
-            return false;
-    return true;
+        if (!text.contains(token)) {
+            written = false;
+            break;
+        }
+    if (written)
+        return true;
+    // Spelled in another alphabet or another way ("блич" for "Bleach",
+    // "гарри поттер" for "Harry Potter"): the whole query's sound key, from
+    // the start of a word of the values on. Short keys would match too much.
+    const QString key = soundKey(query);
+    if (key.size() < 3)
+        return false;
+    QString sound;                // the values' words' keys, joined
+    QList<qsizetype> wordStarts;  // where each word begins in it
+    for (const QString &word : text.split(u' ', Qt::SkipEmptyParts)) {
+        wordStarts.append(sound.size());
+        sound += soundKey(word);
+    }
+    for (const qsizetype start : wordStarts)
+        if (QStringView(sound).mid(start).startsWith(key))
+            return true;
+    return false;
 }
 
 bool isUuid(const QString &value)
