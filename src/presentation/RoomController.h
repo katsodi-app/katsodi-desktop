@@ -40,6 +40,8 @@ class RoomController : public QObject {
     Q_PROPERTY(bool closed READ closed NOTIFY stateChanged)
     Q_PROPERTY(QString role READ role NOTIFY stateChanged)
     Q_PROPERTY(QVariantList members READ members NOTIFY stateChanged)
+    /** Bots in the room now: [{ id, name, username, initials, fandom }] (fandom rooms). */
+    Q_PROPERTY(QVariantList bots READ bots NOTIFY stateChanged)
     Q_PROPERTY(bool sending READ sending NOTIFY sendChanged)
     Q_PROPERTY(bool joining READ joining NOTIFY sendChanged)
     Q_PROPERTY(QString actionErrorKey READ actionErrorKey NOTIFY sendChanged)
@@ -183,6 +185,7 @@ public:
     Q_INVOKABLE bool sendClipboardImage();
     /** The stickers the website has, in its order. */
     Q_INVOKABLE QStringList stickers() const;
+    QVariantList bots() const { return m_bots; }
     Q_INVOKABLE void retry() { load(true); }
     int tracksVersion() const { return m_tracksVersion; }
     bool sourceIsPlaylist() const;
@@ -251,7 +254,7 @@ private:
     QString m_roomId, m_errorKey, m_role, m_actionErrorKey;
     QString m_viewer; // the account the current state was loaded for
     RoomRecord m_room;
-    QVariantList m_members, m_queue, m_invites;
+    QVariantList m_members, m_queue, m_invites, m_bots;
     QVariantMap m_issuedInvite;
     bool m_moderating = false;
     void roomAction(const QString &path, const QJsonObject &body, bool remove);

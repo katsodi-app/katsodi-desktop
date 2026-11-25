@@ -38,6 +38,12 @@ Item {
     function escaped(text) {
         return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>")
     }
+    /** Escaped text with ||spoilers|| hidden behind a link until revealed. */
+    function spoilered(text, revealed) {
+        return escaped(text).replace(/\|\|([\s\S]+?)\|\|/g, (whole, inner) => revealed
+            ? '<i>' + inner + '</i>'
+            : '<a href="spoiler">' + "▒".repeat(Math.min(24, Math.max(6, Math.round(inner.length / 3)))) + " " + I18n.s.chatSpoilerShow + '</a>')
+    }
     signal immersive(bool on)
     onStageFullChanged: immersive(stageFull)
     Connections {
@@ -513,7 +519,7 @@ Item {
                                     spacing: 5
                                     Icon { name: "rooms"; size: 15; color: Theme.c.danger }
                                     Text {
-                                        text: Room.members.length
+                                        text: Room.members.length + (Room.bots.length ? "  ·  🤖 " + Room.bots.length : "")
                                         color: Theme.c.danger
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 13
@@ -764,7 +770,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        text: screen.sideTab === "members" ? I18n.s.roomMembers + " · " + Room.members.length : I18n.s.roomChatTitle
+                        text: screen.sideTab === "members" ? I18n.s.roomMembers + " · " + Room.members.length + (Room.bots.length ? " · 🤖 " + Room.bots.length : "") : I18n.s.roomChatTitle
                         color: K.text
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
@@ -842,10 +848,13 @@ Item {
                                         required property var time
                                         required property bool grouped
                                         required property bool own
+                                        required property bool bot
+                                        property bool revealed: false
                                         width: chat.width - 8
                                         height: bubble.implicitHeight + 6
                                         readonly property string who: '<font color="' + (message.own ? Theme.c.accent : screen.nameColor(message.author))
                                                                       + '"><b>' + screen.escaped(message.author) + '</b></font>'
+                                                                      + (message.bot ? ' <font color="' + K.muted + '">🤖</font>' : "")
                                         Rectangle {
                                             anchors.fill: parent
                                             anchors.leftMargin: -4
@@ -864,9 +873,11 @@ Item {
                                                 width: parent.width
                                                 textFormat: Text.StyledText
                                                 text: '<font color="' + K.muted + '">' + Qt.formatTime(message.time, "HH:mm") + '</font>&nbsp;&nbsp;'
-                                                      + message.who + (message.kind === "text" ? '<font color="' + K.muted + '">:</font> ' + screen.escaped(message.body) : "")
+                                                      + message.who + (message.kind === "text" ? '<font color="' + K.muted + '">:</font> ' + screen.spoilered(message.body, message.revealed) : "")
                                                 color: K.text
-                                                linkColor: K.text
+                                                linkColor: K.muted
+                                                onLinkActivated: (link) => { if (link === "spoiler") message.revealed = true }
+                                                HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Math.round(13.5 * screen.chatScale)
                                                 lineHeight: 1.12
@@ -1100,7 +1111,8 @@ Item {
 
                             ListView {
                                 clip: true
-                                model: Room.members
+                                // People, then the room's bots (marked as bots).
+                                model: Room.members.concat(Room.bots.map((b) => Object.assign({ role: "bot" }, b)))
                                 spacing: 6
                                 delegate: RowLayout {
                                     required property var modelData
@@ -1141,7 +1153,9 @@ Item {
                                             id: roleText
                                             anchors.centerIn: parent
                                             text: modelData.role === "owner" ? I18n.s.roleOwner
-                                                  : modelData.role === "moderator" ? I18n.s.roleModerator : I18n.s.roleMember
+                                                  : modelData.role === "moderator" ? I18n.s.roleModerator
+                                                  : modelData.role === "bot" ? "🤖 " + (modelData.fandom ? I18n.s.roleRoomBot : I18n.s.roleGuestBot)
+                                                  : I18n.s.roleMember
                                             color: modelData.role === "member" ? K.muted : Theme.c.accent
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 11

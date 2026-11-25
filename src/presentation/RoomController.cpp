@@ -97,6 +97,16 @@ void RoomController::captureSample(const QString &format)
         messages.append(QJsonObject{{"id", QStringLiteral("90000000-0000-4000-8000-%1").arg(100 + i, 12, 10, QLatin1Char('0'))},
                                     {"sender_id", i % 4 == 3 ? me : others[i % 3]}, {"body", lines[i]}, {"kind", "text"},
                                     {"created_at", QDateTime::currentDateTimeUtc().addSecs(-600 + i * 60).toString(Qt::ISODateWithMs)}});
+    // A room bot answering, its answer behind a spoiler (fandom rooms).
+    const QString bot = QStringLiteral("90000000-0000-4000-8000-0000000000e5");
+    profiles.append(QJsonObject{{"id", bot}, {"display_name", "Голокрон"}, {"username", "holocron"}, {"is_bot", true}});
+    messages.append(QJsonObject{{"id", "90000000-0000-4000-8000-000000000190"}, {"sender_id", others[0]}, {"body", "а кто отец Люка?"},
+                                {"kind", "text"}, {"created_at", QDateTime::currentDateTimeUtc().addSecs(-30).toString(Qt::ISODateWithMs)}});
+    messages.append(QJsonObject{{"id", "90000000-0000-4000-8000-000000000191"}, {"sender_id", bot},
+                                {"body", "⚠️ Спойлер! ||Отец Люка — Энакин Скайуокер, ставший Дартом Вейдером.||"}, {"kind", "text"},
+                                {"created_at", QDateTime::currentDateTimeUtc().addSecs(-29).toString(Qt::ISODateWithMs)}});
+    const QJsonArray bots{QJsonObject{{"id", bot}, {"username", "holocron"}, {"display_name", "Голокрон"}, {"role", "fandom"}},
+                          QJsonObject{{"id", "90000000-0000-4000-8000-0000000000f6"}, {"username", "tyoplyj_pled"}, {"display_name", "Тёплый плед"}, {"role", "guest"}}};
     const bool music = format == QLatin1StringView("music");
     QJsonArray queue;
     const QStringList links = music ? QStringList{QStringLiteral("https://soundcloud.com/a/one"), QStringLiteral("https://soundcloud.com/b/two"),
@@ -112,7 +122,7 @@ void RoomController::captureSample(const QString &format)
                              {"description", QStringLiteral("Смотрим вместе каждую пятницу")}, {"format", music ? "music" : "video"},
                              {"visibility", "public"}, {"url", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}, {"art", "orbit"},
                              {"closed_at", QJsonValue::Null}, {"created_at", "2026-11-20T10:00:00.000+00:00"}, {"fandom_id", QJsonValue::Null}}},
-        {"joined", true}, {"members", members}, {"profiles", profiles}, {"messages", messages}, {"queue", queue},
+        {"joined", true}, {"members", members}, {"profiles", profiles}, {"messages", messages}, {"queue", queue}, {"bots", bots},
         {"playback", QJsonObject{{"state", "paused"}, {"position", 42.0}, {"updated_at", now},
                                  {"source_url", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}}},
         {"serverTime", now}});
@@ -147,6 +157,7 @@ void RoomController::close()
     m_roomId.clear();
     m_room = RoomRecord{};
     m_members.clear();
+    m_bots.clear();
     m_queue.clear();
     m_playlist.clear();
     m_lyrics.clear();
@@ -207,6 +218,7 @@ void RoomController::load(bool full)
                 m_room = RoomRecord{};
                 m_joined = false;
                 m_members.clear();
+                m_bots.clear();
                 m_invites.clear();
                 m_chat.clear();
                 m_occupancy.stop();
@@ -253,13 +265,36 @@ void RoomController::applySnapshot(const QJsonObject &body)
     resolveEmbed();
 
     QHash<QString, QString> names;
+    QSet<QString> botIds;
     m_usernames.clear();
     for (const QJsonValue &item : body.value(QLatin1StringView("profiles")).toArray())
         if (auto profile = parseProfile(item.toObject())) {
             names.insert(profile->id, profile->displayName);
             m_usernames.insert(profile->id, profile->username);
+            if (profile->bot)
+                botIds.insert(profile->id);
         }
+    // The room's bots now (its fandom bot and visiting guests): listed apart
+    // from people, always marked as bots.
+    m_bots.clear();
+    for (const QJsonValue &item : body.value(QLatin1StringView("bots")).toArray()) {
+        const QJsonObject bot = item.toObject();
+        const QString id = bot.value(QLatin1StringView("id")).toString().toLower();
+        const QString name = bot.value(QLatin1StringView("display_name")).toString().left(60);
+        if (!isUuid(id) || name.isEmpty())
+            continue;
+        names.insert(id, name);
+        m_usernames.insert(id, bot.value(QLatin1StringView("username")).toString().left(40));
+        botIds.insert(id);
+        m_bots.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("name"), name},
+                                  {QStringLiteral("username"), m_usernames.value(id)},
+                                  {QStringLiteral("initials"), initials(name)},
+                                  {QStringLiteral("fandom"), bot.value(QLatin1StringView("role")).toString() == QLatin1StringView("fandom")}});
+        if (m_bots.size() >= 20)
+            break;
+    }
     m_chat.setNames(names);
+    m_chat.setBots(botIds);
 
     m_members.clear();
     m_role.clear();

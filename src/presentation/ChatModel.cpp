@@ -32,6 +32,7 @@ QVariant ChatModel::data(const QModelIndex &index, int role) const
     case OwnRole: return !m_viewer.isEmpty() && message.senderId == m_viewer;
     case ImageWidthRole: return message.imageWidth;
     case ImageHeightRole: return message.imageHeight;
+    case BotRole: return m_bots.contains(message.senderId);
     default: return {};
     }
 }
@@ -41,7 +42,7 @@ QHash<int, QByteArray> ChatModel::roleNames() const
     return {{IdRole, "messageId"}, {SenderRole, "senderId"}, {AuthorRole, "author"},
             {BodyRole, "body"}, {KindRole, "kind"}, {StickerRole, "stickerId"},
             {TimeRole, "time"}, {GroupedRole, "grouped"}, {OwnRole, "own"},
-            {ImageWidthRole, "imageWidth"}, {ImageHeightRole, "imageHeight"}};
+            {ImageWidthRole, "imageWidth"}, {ImageHeightRole, "imageHeight"}, {BotRole, "bot"}};
 }
 
 void ChatModel::setNames(QHash<QString, QString> names)
@@ -51,6 +52,15 @@ void ChatModel::setNames(QHash<QString, QString> names)
     m_names = std::move(names);
     if (!m_rows.empty())
         emit dataChanged(index(0), index(count() - 1), {AuthorRole});
+}
+
+void ChatModel::setBots(QSet<QString> bots)
+{
+    if (bots == m_bots)
+        return;
+    m_bots = std::move(bots);
+    if (!m_rows.empty())
+        emit dataChanged(index(0), index(count() - 1), {BotRole});
 }
 
 void ChatModel::clear()

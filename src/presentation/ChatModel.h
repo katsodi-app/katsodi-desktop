@@ -3,6 +3,7 @@
 
 #include <QAbstractListModel>
 #include <QHash>
+#include <QSet>
 #include <vector>
 
 namespace katsodi {
@@ -20,7 +21,7 @@ class ChatModel : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 public:
-    enum Role { IdRole = Qt::UserRole + 1, SenderRole, AuthorRole, BodyRole, KindRole, StickerRole, TimeRole, GroupedRole, OwnRole, ImageWidthRole, ImageHeightRole };
+    enum Role { IdRole = Qt::UserRole + 1, SenderRole, AuthorRole, BodyRole, KindRole, StickerRole, TimeRole, GroupedRole, OwnRole, ImageWidthRole, ImageHeightRole, BotRole };
 
     explicit ChatModel(QObject *parent = nullptr);
 
@@ -33,6 +34,8 @@ public:
 
     void setViewer(const QString &userId) { m_viewer = userId; }
     void setNames(QHash<QString, QString> names);
+    /** Senders who are Katsodi bots: their messages carry the bot mark. */
+    void setBots(QSet<QString> bots);
     void replaceAll(std::vector<MessageRecord> messages);
     void applyDelta(const QStringList &ids, std::vector<MessageRecord> fresh);
     void clear();
@@ -44,6 +47,7 @@ private:
     void syncTo(const std::vector<MessageRecord> &target);
     std::vector<MessageRecord> m_rows;
     QHash<QString, QString> m_names;
+    QSet<QString> m_bots;
     QString m_viewer;
 };
 

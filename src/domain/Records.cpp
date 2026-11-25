@@ -126,7 +126,7 @@ std::optional<ProfileRecord> parseProfile(const QJsonObject &json)
                username = text(json, "username", 60);
     if (!id || !display || !username || !isUuid(*id))
         return std::nullopt;
-    return ProfileRecord{id->toLower(), *display, *username};
+    return ProfileRecord{id->toLower(), *display, *username, json.value(QLatin1StringView("is_bot")).toBool(false)};
 }
 
 } // namespace katsodi

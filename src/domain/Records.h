@@ -44,6 +44,7 @@ struct ProfileRecord {
     QString id;
     QString displayName;
     QString username;
+    bool bot = false; // a Katsodi bot (fandom rooms): marked in every view
 };
 
 std::optional<RoomRecord> parseRoom(const QJsonObject &json);
