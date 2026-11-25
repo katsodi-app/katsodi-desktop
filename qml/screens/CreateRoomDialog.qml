@@ -64,6 +64,12 @@ Popup {
         art = ["orbit", "wave", "moon", "sun"][Math.floor(Math.random() * 4)]
         nameField.forceActiveFocus()
     }
+    /** Opens for a found video: its link, its title as the room name. */
+    function startWith(link, title) {
+        draftFields = { name: String(title || "").slice(0, 60), url: link, format: "video", visibility: "public" }
+        fromDraft = ""
+        open()
+    }
     /** Opens with a draft's fields, to publish it as a shared room. */
     function publishDraft(id) {
         draftFields = Library.draft(id)

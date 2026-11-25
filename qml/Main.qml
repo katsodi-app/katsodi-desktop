@@ -385,6 +385,14 @@ ApplicationWindow {
         parent: Overlay.overlay
         onOpenRoom: (id) => window.navigate("room", id)
         onOpenFandom: (id) => window.navigate("fandom", id)
+        // A found video: in the video room you host it plays there; otherwise
+        // a new room starts with it (the name and link already filled in).
+        onWatchVideo: (url, title) => {
+            if (Room.roomId && Room.joined && Room.canControl && Room.format !== "music" && Room.playNow(url))
+                window.navigate("room", Room.roomId)
+            else
+                create.startWith(url, title)
+        }
     }
     CreateRoomDialog {
         id: create

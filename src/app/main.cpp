@@ -230,7 +230,7 @@ int main(int argc, char *argv[])
     // The shared browser runs the same helper in browser mode.
     BrowserController browser(apiOrigin(), QFileInfo::exists(playerHelper) ? playerHelper : QString());
     ScreenController screen(&api, &room, &preferences, &screenEngine, &browser);
-    SearchModel search(&rooms, &fandoms);
+    SearchModel search(&rooms, &fandoms, &api);
     PeopleController people(&api);
     MusicController music(&api, &room);
     LocalLibrary library(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)

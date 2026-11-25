@@ -1006,7 +1006,7 @@ private slots:
         RoomListModel rooms(&api);
         rooms.apply(QJsonObject{{"rooms", QJsonArray{roomJson()}}});
         FandomModel fandoms(QUrl(QStringLiteral("file:///art/")));
-        SearchModel search(&rooms, &fandoms);
+        SearchModel search(&rooms, &fandoms, nullptr); // no video search here
         QCOMPARE(search.count(), 0); // empty query: nothing, no work
         search.setQuery(QStringLiteral("вечер"));
         QCOMPARE(search.count(), 1);
