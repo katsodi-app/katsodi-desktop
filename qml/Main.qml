@@ -167,14 +167,20 @@ ApplicationWindow {
             delete counts[url]
             ambientArts = Object.keys(counts)
         }
-        if (ambientHover === url) ambientHover = ""
+        if (ambientHover === url) { ambientHover = ""; ambientHoverHeld = false }
     }
     Timer {
-        interval: 12000
+        interval: 14000
         repeat: true
-        running: window.adaptiveBackdrop && window.ambientArts.length > 1 && window.active && !K.still
-        onTriggered: window.ambientIndex += 1
+        running: window.adaptiveBackdrop && (window.ambientArts.length > 1 || window.ambientHover !== "") && window.active && !K.still
+        // A card that led after a hover stays until this regular change.
+        onTriggered: {
+            if (window.ambientHover !== "" && !window.ambientHoverHeld) window.ambientHover = ""
+            else if (window.ambientHover === "") window.ambientIndex += 1
+        }
     }
+    /** True while the pointer is still on the card that leads. */
+    property bool ambientHoverHeld: false
     readonly property string screenArt: screen.item && typeof screen.item.ambientArt === "string" ? screen.item.ambientArt : ""
     readonly property string ambientArt: screenArt || ambientHover
                                          || (ambientArts.length ? ambientArts[ambientIndex % ambientArts.length] : "")
@@ -207,6 +213,7 @@ ApplicationWindow {
     }
     Backdrop {
         anchors.fill: parent
+        drift: K.still ? 0 : 3200
         tintA: window.tone[0]
         tintB: window.tone[1]
         running: window.active && window.visibility !== Window.Minimized && window.visibility !== Window.Hidden
@@ -234,6 +241,8 @@ ApplicationWindow {
             speed: 0.6
             // Paused while the window is in the background or minimized.
             running: window.active && window.visibility !== Window.Minimized
+            // Page art blends in slowly (a few seconds); a music room's cover a bit quicker.
+            fade: K.still ? 0 : coverField.musicCover !== "" ? 1400 : 3200
             // Behind ordinary pages a little calmer than behind a music room.
             opacity: coverField.musicCover !== "" ? (Theme.dark ? 0.7 : 0.5) : (Theme.dark ? 0.55 : 0.4)
             Behavior on opacity { NumberAnimation { duration: K.slow } }

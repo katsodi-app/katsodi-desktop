@@ -16,8 +16,10 @@ Item {
     property color tintA: Theme.c.accent
     property color tintB: Theme.c.info
     property bool running: true
-    Behavior on tintA { ColorAnimation { duration: K.slow * 2 } }
-    Behavior on tintB { ColorAnimation { duration: K.slow * 2 } }
+    /** How long the colours take to drift to new ones (ms). */
+    property int drift: K.slow * 2
+    Behavior on tintA { ColorAnimation { duration: backdrop.drift; easing.type: Easing.InOutSine } }
+    Behavior on tintB { ColorAnimation { duration: backdrop.drift; easing.type: Easing.InOutSine } }
 
     Rectangle { anchors.fill: parent; color: Theme.c.background }
 

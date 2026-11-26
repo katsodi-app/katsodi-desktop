@@ -22,11 +22,26 @@ AbstractButton {
     }
     onAmbientUrlChanged: ambientSync()
     Component.onDestruction: if (Window.window && Window.window.ambientRemove) Window.window.ambientRemove(ambientRegistered)
+    // Leads the background after 3 s on the card (a passing pointer changes
+    // nothing); stays after the pointer leaves, until the next regular change.
+    Timer {
+        id: ambientHoverDelay
+        interval: 3000
+        onTriggered: {
+            const w = Window.window
+            if (!w || !card.ambientUrl) return
+            w.ambientHover = card.ambientUrl
+            w.ambientHoverHeld = true
+        }
+    }
     onHoveredChanged: {
         const w = Window.window
-        if (!w || !ambientUrl) return
-        if (hovered) w.ambientHover = ambientUrl
-        else if (w.ambientHover === ambientUrl) w.ambientHover = ""
+        if (hovered) {
+            ambientHoverDelay.restart()
+        } else {
+            ambientHoverDelay.stop()
+            if (w && w.ambientHover === ambientUrl) w.ambientHoverHeld = false
+        }
     }
     property string roomId
     property string name

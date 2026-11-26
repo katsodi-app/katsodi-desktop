@@ -18,15 +18,23 @@ Item {
     property real speed: 1.0
     /** False: the picture stands still (window in the background). */
     property bool running: true
+    /** How long a new picture takes to blend in (ms). */
+    property int fade: K.slow * 2
     readonly property bool ready: a.ready || b.ready
     clip: true
 
-    // Two layers: the visible one and the one that fades in on top.
+    // Two layers: the visible one and the one that fades in on top. The new
+    // picture loads on the hidden layer first; the blend starts when it is
+    // ready (never a fade into an empty layer).
     property bool front: false
     onSourceChanged: {
         const next = front ? a : b
         next.url = source
-        front = !front
+        if (next.ready || source === "") front = !front
+    }
+    function swapWhenReady(layer) {
+        if (layer.ready && layer.url === root.source && (layer === b) !== root.front)
+            root.front = layer === b
     }
     Component.onCompleted: { a.url = source; front = false }
 
@@ -83,6 +91,8 @@ Item {
         }
     }
 
-    Layer { id: a; opacity: root.front ? 0 : 1; Behavior on opacity { NumberAnimation { duration: K.slow * 2; easing.type: Easing.InOutSine } } }
-    Layer { id: b; opacity: root.front ? 1 : 0; Behavior on opacity { NumberAnimation { duration: K.slow * 2; easing.type: Easing.InOutSine } } }
+    Layer { id: a; opacity: root.front ? 0 : 1; onReadyChanged: root.swapWhenReady(a)
+            Behavior on opacity { NumberAnimation { duration: root.fade; easing.type: Easing.InOutSine } } }
+    Layer { id: b; opacity: root.front ? 1 : 0; onReadyChanged: root.swapWhenReady(b)
+            Behavior on opacity { NumberAnimation { duration: root.fade; easing.type: Easing.InOutSine } } }
 }
