@@ -121,6 +121,7 @@ Scroller {
                 art: model.art
                 fandomId: model.fandomId || ""
                 url: model.url || ""
+                created: model.createdAt ?? null
                 onRemoveRequested: Library.deleteDraft(roomId)
                 publishing: page.publishing === roomId
                 onPublishRequested: page.publish(roomId)
@@ -174,6 +175,7 @@ Scroller {
                 art: modelData.art
                 fandomId: modelData.fandomId || ""
                 url: modelData.url || ""
+                created: modelData.createdAt ?? null
                 onClicked: page.navigate("room", roomId)
             }
         }

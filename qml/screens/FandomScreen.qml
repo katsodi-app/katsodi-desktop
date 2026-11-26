@@ -179,6 +179,7 @@ Item {
                         art: modelData.art
                         fandomId: modelData.fandomId
                         url: modelData.url || ""
+                        created: modelData.createdAt ?? null
                         onClicked: page.navigate("room", roomId)
                     }
                 }

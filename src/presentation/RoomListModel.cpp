@@ -116,7 +116,8 @@ QVariantMap RoomListModel::room(const QString &id) const
         if (room.id == id)
             return {{"roomId", room.id}, {"name", room.name}, {"description", room.description},
                     {"format", room.format}, {"visibility", room.visibility}, {"art", room.art},
-                    {"fandomId", room.fandomId}, {"url", room.url}};
+                    {"fandomId", room.fandomId}, {"url", room.url},
+                    {"createdAt", room.createdAt}};
     return {};
 }
 

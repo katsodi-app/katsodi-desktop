@@ -6,8 +6,8 @@ import Katsodi.Ui
 
 // Room card: what plays and where, at a glance. The room's name top left,
 // the video's preview on the right with its platform's logo, and the
-// fandom's poster as the label of a record that turns slowly (faster under
-// the pointer). The card's colours come from the preview (top) and the
+// fandom's poster as the label of a record that turns slowly; beside it
+// the video's title and how long the room has been open. The card's colours come from the preview (top) and the
 // fandom poster (bottom). Rooms without a video show the poster in the
 // preview's place; rooms without a fandom, the Katsodi mark on the record.
 AbstractButton {
@@ -22,6 +22,8 @@ AbstractButton {
     /** The room's source link (its preview and platform). */
     property string url: ""
     property bool draft: false
+    /** When the room was opened (a date; null: unknown). */
+    property var created: null
     property int order: 0
     /** The shelf's base size: the card is this tall (plus 58) and ~1.7× as wide. */
     property int tile: 176
@@ -64,6 +66,22 @@ AbstractButton {
     }
     readonly property string preview: url ? previewOf(url) : ""
     readonly property string platform: url ? platformOf(url) : ""
+    /** The video's title (YouTube, once known). */
+    readonly property string videoTitle: { Links.titles; return url ? Links.videoTitle(url) : "" }
+    /** "Open for 3 d": how long the room exists. */
+    readonly property string age: {
+        if (card.draft || !card.created) return ""
+        const t = new Date(card.created).getTime()
+        if (!isFinite(t) || t <= 0) return ""
+        const minutes = Math.max(0, Math.floor((Date.now() - t) / 60000))
+        if (minutes < 1) return I18n.s.roomJustOpened
+        const span = minutes < 60 ? I18n.s.roomAgeMinutes.replace("{n}", minutes)
+                   : minutes < 1440 ? I18n.s.roomAgeHours.replace("{n}", Math.floor(minutes / 60))
+                   : minutes < 43200 ? I18n.s.roomAgeDays.replace("{n}", Math.floor(minutes / 1440))
+                   : minutes < 525600 ? I18n.s.roomAgeMonths.replace("{n}", Math.floor(minutes / 43200))
+                   : I18n.s.roomAgeYears.replace("{n}", Math.floor(minutes / 525600))
+        return I18n.s.roomOpenFor.replace("{age}", span)
+    }
 
     // --- Colours from the preview and the poster --------------------------
     property color topTone: tone[0]
@@ -158,14 +176,6 @@ AbstractButton {
             Behavior on scale { NumberAnimation { duration: K.base; easing.type: K.easing } }
             Behavior on y { NumberAnimation { duration: K.base; easing.type: K.easing } }
 
-            // A soft shadow under the card.
-            Rectangle {
-                anchors.fill: body
-                anchors.topMargin: 6
-                anchors.bottomMargin: -6
-                radius: body.radius + 2
-                color: Qt.rgba(0, 0, 0, Theme.dark ? 0.35 : 0.16)
-            }
             Rectangle {
                 id: body
                 anchors.fill: parent
@@ -177,25 +187,6 @@ AbstractButton {
                 gradient: Gradient {
                     GradientStop { position: 0; color: Qt.darker(card.topTone, 1.25) }
                     GradientStop { position: 1; color: Qt.darker(card.bottomTone, 2.6) }
-                }
-                // A glow behind the preview and a calm shade under the text.
-                Rectangle {
-                    x: parent.width * 0.38; y: -parent.height * 0.4
-                    width: parent.width * 0.9; height: width
-                    radius: width / 2
-                    opacity: 0.35
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: Qt.lighter(card.topTone, 1.3) }
-                        GradientStop { position: 1; color: "transparent" }
-                    }
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.28) }
-                        GradientStop { position: 0.6; color: Qt.rgba(0, 0, 0, 0.0) }
-                    }
                 }
             }
 
@@ -218,8 +209,6 @@ AbstractButton {
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2
                     elide: Text.ElideRight
-                    style: Text.Raised
-                    styleColor: Qt.rgba(0, 0, 0, 0.25)
                 }
                 Text {
                     width: parent.width
@@ -242,13 +231,6 @@ AbstractButton {
                 anchors.topMargin: 18
                 width: card.width * 0.5
                 height: Math.round(width * 9 / 16)
-                Rectangle { // its shadow
-                    anchors.fill: parent
-                    anchors.topMargin: 5
-                    anchors.bottomMargin: -5
-                    radius: 12
-                    color: Qt.rgba(0, 0, 0, 0.35)
-                }
                 Rectangle {
                     id: previewFrame
                     anchors.fill: parent
@@ -348,13 +330,6 @@ AbstractButton {
                 height: width
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 14
-                Rectangle { // its shadow
-                    anchors.fill: parent
-                    anchors.topMargin: 4
-                    anchors.bottomMargin: -4
-                    radius: width / 2
-                    color: Qt.rgba(0, 0, 0, 0.4)
-                }
                 Item {
                     id: disc
                     anchors.fill: parent
@@ -415,14 +390,50 @@ AbstractButton {
                         border.width: 1
                         border.color: Qt.rgba(1, 1, 1, 0.2)
                     }
-                    // Turns slowly; faster under the pointer. Still with reduced
-                    // motion, low resources or the window in the background.
-                    RotationAnimation on rotation {
-                        id: spin
+                    // Turns slowly and steadily (one turn in 20 s). Still with
+                    // reduced motion or the window in the background.
+                    NumberAnimation on rotation {
                         from: 0; to: 360
+                        duration: 20000
                         loops: Animation.Infinite
-                        duration: card.hovered ? 3200 : 12000
-                        running: !K.still && card.visible && Window.window && Window.window.active
+                        running: !K.still && card.visible && !!card.Window.window && card.Window.window.active
+                    }
+                }
+            }
+
+            // What plays and how long the room has been open, beside the record.
+            Column {
+                anchors.left: record.right
+                anchors.leftMargin: 14
+                anchors.right: parent.right
+                anchors.rightMargin: 16
+                anchors.bottom: record.bottom
+                anchors.bottomMargin: 4
+                spacing: 8
+                Text {
+                    width: parent.width
+                    visible: text !== ""
+                    text: card.videoTitle
+                    color: Qt.rgba(1, 1, 1, 0.92)
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    lineHeight: 1.1
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                }
+                Row {
+                    visible: card.age !== ""
+                    spacing: 6
+                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "clock"; size: 13; color: Qt.rgba(1, 1, 1, 0.6) }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: card.age
+                        color: Qt.rgba(1, 1, 1, 0.66)
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
                     }
                 }
             }

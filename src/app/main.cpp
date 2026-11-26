@@ -36,6 +36,12 @@
 #include <QDir>
 #include <QSettings>
 #include <QImage>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QRegularExpression>
+#include <QSet>
 #include <algorithm>
 #include <cmath>
 #include <QFileInfo>
@@ -131,6 +137,52 @@ public:
     }
     /** "netflix", "hbomax", "primevideo", "disneyplus", "crunchyroll" or "". */
     Q_INVOKABLE QString service(const QString &address) const { return katsodi::streamingService(address); }
+
+    /** Grows when a video title arrives (cards re-read videoTitle). */
+    Q_PROPERTY(int titles READ titles NOTIFY titlesChanged)
+    int titles() const { return int(m_titles.size()); }
+    /**
+     * A YouTube video's title for a room card, from YouTube's public oEmbed
+     * (the same page the thumbnail comes from; no key, nothing of ours sent).
+     * Empty until known; each video is asked once per run.
+     */
+    Q_INVOKABLE QString videoTitle(const QString &address)
+    {
+        static const QRegularExpression youtube(QStringLiteral(
+            R"(^https://(?:www\.|m\.)?(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/)|youtu\.be/)([A-Za-z0-9_-]{11}))"));
+        const QString id = youtube.match(address).captured(1);
+        if (id.isEmpty())
+            return {};
+        if (m_titles.contains(id) || m_asked.contains(id))
+            return m_titles.value(id);
+        m_asked.insert(id);
+        if (!m_network)
+            m_network = new QNetworkAccessManager(this);
+        QUrl url(QStringLiteral("https://www.youtube.com/oembed"));
+        url.setQuery(QStringLiteral("format=json&url=https://www.youtube.com/watch?v=") + id);
+        QNetworkRequest request(url);
+        request.setTransferTimeout(10000);
+        QNetworkReply *reply = m_network->get(request);
+        connect(reply, &QNetworkReply::finished, this, [this, reply, id] {
+            reply->deleteLater();
+            if (reply->error() != QNetworkReply::NoError)
+                return;
+            const QString title = QJsonDocument::fromJson(reply->read(65536)).object()
+                                      .value(QLatin1StringView("title")).toString().simplified().left(200);
+            if (title.isEmpty())
+                return;
+            m_titles.insert(id, title);
+            emit titlesChanged();
+        });
+        return {};
+    }
+signals:
+    void titlesChanged();
+
+private:
+    QNetworkAccessManager *m_network = nullptr;
+    QHash<QString, QString> m_titles;
+    QSet<QString> m_asked;
 };
 
 void restoreGeometry(QQuickWindow *window, const Preferences &preferences)
