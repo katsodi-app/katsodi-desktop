@@ -116,7 +116,7 @@ QVariantMap RoomListModel::room(const QString &id) const
         if (room.id == id)
             return {{"roomId", room.id}, {"name", room.name}, {"description", room.description},
                     {"format", room.format}, {"visibility", room.visibility}, {"art", room.art},
-                    {"fandomId", room.fandomId}};
+                    {"fandomId", room.fandomId}, {"url", room.url}};
     return {};
 }
 
@@ -154,6 +154,7 @@ QVariant RoomListModel::data(const QModelIndex &index, int role) const
     case ArtRole: return room.art;
     case FandomRole: return room.fandomId;
     case CreatedRole: return room.createdAt;
+    case UrlRole: return room.url;
     default: return {};
     }
 }
@@ -162,7 +163,7 @@ QHash<int, QByteArray> RoomListModel::roleNames() const
 {
     return {{IdRole, "roomId"}, {NameRole, "name"}, {DescriptionRole, "description"},
             {FormatRole, "format"}, {VisibilityRole, "visibility"}, {ArtRole, "art"},
-            {FandomRole, "fandomId"}, {CreatedRole, "createdAt"}};
+            {FandomRole, "fandomId"}, {CreatedRole, "createdAt"}, {UrlRole, "url"}};
 }
 
 } // namespace katsodi

@@ -134,7 +134,7 @@ Scroller {
         }
         HRow {
             Layout.fillWidth: true
-            Layout.preferredHeight: 240
+            Layout.preferredHeight: 248
             Layout.leftMargin: page.side
             visible: Rooms.total > 0
             page: page
@@ -150,6 +150,7 @@ Scroller {
                 visibility: model.visibility
                 art: model.art
                 fandomId: model.fandomId
+                url: model.url || ""
                 onClicked: page.navigate("room", roomId)
             }
         }
@@ -194,7 +195,7 @@ Scroller {
         }
         HRow {
             Layout.fillWidth: true
-            Layout.preferredHeight: 240
+            Layout.preferredHeight: 248
             Layout.leftMargin: page.side
             visible: Library.count > 0
             page: page
@@ -211,6 +212,7 @@ Scroller {
                 visibility: model.visibility
                 art: model.art
                 fandomId: model.fandomId || ""
+                url: model.url || ""
                 onRemoveRequested: Library.deleteDraft(roomId)
             }
         }

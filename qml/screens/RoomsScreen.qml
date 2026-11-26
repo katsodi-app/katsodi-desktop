@@ -122,9 +122,10 @@ Scroller {
             Layout.fillWidth: true
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
-            readonly property int columns: Math.max(1, Math.floor((width + 20) / 196))
+            // Wide cards (RoomCard: 1.7 × its tile): about 320 px each.
+            readonly property int columns: Math.max(1, Math.floor((width + 20) / 330))
             cellWidth: Math.floor(width / columns)
-            cellHeight: cellWidth - 20 + 76
+            cellHeight: Math.round((cellWidth - 20) / 1.7) + 58 + 22
             Layout.preferredHeight: Math.ceil(count / columns) * cellHeight
             interactive: false
             model: Rooms
@@ -134,7 +135,7 @@ Scroller {
                 width: grid.cellWidth
                 height: grid.cellHeight
                 RoomCard {
-                    tile: grid.cellWidth - 20
+                    tile: Math.round((grid.cellWidth - 20) / 1.7)
                     order: index
                     roomId: model.roomId
                     name: model.name
@@ -143,6 +144,7 @@ Scroller {
                     visibility: model.visibility
                     art: model.art
                     fandomId: model.fandomId
+                    url: model.url || ""
                     onClicked: page.navigate("room", roomId)
                 }
             }

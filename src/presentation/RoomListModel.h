@@ -21,7 +21,7 @@ class RoomListModel : public QAbstractListModel {
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY filterChanged)
     Q_PROPERTY(int total READ total NOTIFY stateChanged)
 public:
-    enum Role { IdRole = Qt::UserRole + 1, NameRole, DescriptionRole, FormatRole, VisibilityRole, ArtRole, FandomRole, CreatedRole };
+    enum Role { IdRole = Qt::UserRole + 1, NameRole, DescriptionRole, FormatRole, VisibilityRole, ArtRole, FandomRole, CreatedRole, UrlRole };
 
     RoomListModel(ApiClient *api, QObject *parent = nullptr);
 

@@ -374,8 +374,9 @@ Popup {
                     FieldLabel { text: I18n.s.createPreview }
                     RoomCard {
                         Layout.alignment: Qt.AlignHCenter
-                        tile: 236
+                        tile: 190
                         enabled: false
+                        url: url.text.trim()
                         name: nameField.text.trim() || I18n.s.createUntitled
                         description: descriptionField.text.trim() || (dialog.fandomId ? "" : I18n.s.createOther)
                         format: dialog.format

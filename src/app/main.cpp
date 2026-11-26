@@ -383,7 +383,9 @@ int main(int argc, char *argv[])
                 const QString id = spec.section(u':', 1, 1);
                 QMetaObject::invokeMethod(window, "captureStep", Q_ARG(QVariant, route), Q_ARG(QVariant, id));
             });
-            timer->start(3500);
+            // KATSODI_CAPTURE_WAIT=<ms>: longer per screen (network pictures).
+            const int wait = qEnvironmentVariableIntValue("KATSODI_CAPTURE_WAIT");
+            timer->start(wait >= 1000 && wait <= 60000 ? wait : 3500);
         }
     }
     return QGuiApplication::exec();

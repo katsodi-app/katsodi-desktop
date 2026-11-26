@@ -178,6 +178,7 @@ Item {
                         visibility: modelData.visibility
                         art: modelData.art
                         fandomId: modelData.fandomId
+                        url: modelData.url || ""
                         onClicked: page.navigate("room", roomId)
                     }
                 }
