@@ -16,6 +16,8 @@ Item {
     /** > 1 zooms into the middle. */
     property real zoom: 1.12
     property real speed: 1.0
+    /** False: the picture stands still (window in the background). */
+    property bool running: true
     readonly property bool ready: a.ready || b.ready
     clip: true
 
@@ -30,7 +32,7 @@ Item {
 
     property real time: 0
     FrameAnimation {
-        running: root.visible && !K.still && (a.ready || b.ready)
+        running: root.visible && root.running && !K.still && (a.ready || b.ready)
         onTriggered: root.time += frameTime * root.speed
     }
 

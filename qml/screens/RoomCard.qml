@@ -9,6 +9,25 @@ import Katsodi.Ui
 // the name, large), title and subtitle below. Lifts on hover; the bookmark appears on hover for shared rooms.
 AbstractButton {
     id: card
+    // The adaptive background (Main): this card's poster joins it while shown,
+    // and leads it while the pointer is on the card.
+    readonly property string ambientUrl: card.fandomArt && Window.window && Window.window.posterUrl ? Window.window.posterUrl(card.fandomArt) : ""
+    property string ambientRegistered: ""
+    function ambientSync() {
+        const w = Window.window
+        if (!w || !w.ambientAdd || ambientUrl === ambientRegistered) return
+        w.ambientRemove(ambientRegistered)
+        w.ambientAdd(ambientUrl)
+        ambientRegistered = ambientUrl
+    }
+    onAmbientUrlChanged: ambientSync()
+    Component.onDestruction: if (Window.window && Window.window.ambientRemove) Window.window.ambientRemove(ambientRegistered)
+    onHoveredChanged: {
+        const w = Window.window
+        if (!w || !ambientUrl) return
+        if (hovered) w.ambientHover = ambientUrl
+        else if (w.ambientHover === ambientUrl) w.ambientHover = ""
+    }
     property string roomId
     property string name
     property string description
@@ -38,7 +57,7 @@ AbstractButton {
     // Staggered entrance.
     opacity: 0
     transform: Translate { id: rise; y: K.still ? 0 : 18 }
-    Component.onCompleted: reveal.start()
+    Component.onCompleted: { reveal.start(); ambientSync() }
     SequentialAnimation {
         id: reveal
         PauseAnimation { duration: K.still ? 0 : Math.min(card.order, 10) * 45 }

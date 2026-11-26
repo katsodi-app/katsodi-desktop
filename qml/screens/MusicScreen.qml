@@ -30,6 +30,8 @@ Item {
     readonly property var playable: shown.filter(t => Tune.kindOf(t.url) !== "")
     readonly property int totalSeconds: Music.tracks.reduce((sum, t) => sum + (t.duration || 0), 0)
     readonly property string art: (Music.tracks.find(t => t.cover) || {}).cover || ""
+    /** The adaptive background (Main): what plays, else this shelf's first cover. */
+    readonly property string ambientArt: Tune.current && Tune.current.cover ? Tune.current.cover : art
     readonly property var leadArtists: {
         const seen = []
         for (const t of Music.tracks)

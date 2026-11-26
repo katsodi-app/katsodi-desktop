@@ -141,11 +141,67 @@ ApplicationWindow {
     // The room's colours tint the ambient glow while it is open.
     readonly property var roomTones: ({ orbit: [Theme.c.accent, Theme.c.info], wave: [Theme.c.info, Theme.c.success],
                                        moon: [Theme.c.warning, Theme.c.accent], sun: [Theme.c.danger, Theme.c.warning] })
+    // --- Adaptive background (Settings → Background, the default) ---------
+    // The window takes the colours of the art on screen: every room and
+    // fandom card shown registers its poster (ambientAdd/ambientRemove), the
+    // background moves through them slowly and follows the card under the
+    // pointer; a screen may name its own (a room's video, a track's cover).
+    // "theme" keeps the palette's own background.
+    readonly property bool adaptiveBackdrop: Prefs.backdrop !== "theme"
+    property var ambientCounts: ({})
+    property var ambientArts: []
+    property string ambientHover: ""
+    property int ambientIndex: 0
+    function posterUrl(art) { return art ? "image://poster/240x340x0/" + art : "" }
+    function ambientAdd(url) {
+        if (!url) return
+        const counts = ambientCounts
+        counts[url] = (counts[url] || 0) + 1
+        if (counts[url] === 1) ambientArts = Object.keys(counts)
+    }
+    function ambientRemove(url) {
+        const counts = ambientCounts
+        if (!url || !counts[url]) return
+        counts[url] -= 1
+        if (counts[url] <= 0) {
+            delete counts[url]
+            ambientArts = Object.keys(counts)
+        }
+        if (ambientHover === url) ambientHover = ""
+    }
+    Timer {
+        interval: 12000
+        repeat: true
+        running: window.adaptiveBackdrop && window.ambientArts.length > 1 && window.active && !K.still
+        onTriggered: window.ambientIndex += 1
+    }
+    readonly property string screenArt: screen.item && typeof screen.item.ambientArt === "string" ? screen.item.ambientArt : ""
+    readonly property string ambientArt: screenArt || ambientHover
+                                         || (ambientArts.length ? ambientArts[ambientIndex % ambientArts.length] : "")
+    // Screens without art of their own (Settings) keep the last one: no jump.
+    property string lastAmbientArt: ""
+    onAmbientArtChanged: if (ambientArt !== "") lastAmbientArt = ambientArt
+    // The art's main colour, for the colour fields under it (and the rail).
+    property color ambientTone: "transparent"
+    Image {
+        id: ambientToneSource
+        visible: false
+        width: 48; height: 48
+        source: coverField.shown
+        sourceSize: Qt.size(48, 48)
+        asynchronous: true
+        onStatusChanged: if (status === Image.Ready)
+            Qt.callLater(() => ambientToneSource.grabToImage((r) => window.ambientTone = Links.coverTone(r.image)))
+    }
+
     readonly property var tone: {
         // A music room gives its album cover's colour to the whole window.
         const cover = route.name === "room" && screen.item && screen.item.tone !== undefined ? screen.item.tone : null
         if (cover && cover.a > 0)
             return [cover, Qt.darker(cover, 1.5)]
+        // Adaptive: the colour of the art behind the window.
+        if (coverField.wanted !== "" && ambientTone.a > 0)
+            return [ambientTone, Qt.darker(ambientTone, 1.6)]
         const room = Room.roomId ? Rooms.room(Room.roomId) : null
         return room && room.art ? roomTones[room.art] : roomTones.orbit
     }
@@ -155,12 +211,14 @@ ApplicationWindow {
         tintB: window.tone[1]
         running: window.active && window.visibility !== Window.Minimized && window.visibility !== Window.Hidden
     }
-    // A music room: its album cover flows behind the whole window (title bar,
-    // rail, page and chat alike), so nothing has an edge of its own colour.
+    // A music room's album cover — or, with the adaptive background, the art
+    // on screen — flows behind the whole window (title bar, rail, page and
+    // chat alike), so nothing has an edge of its own colour.
     Item {
         id: coverField
         anchors.fill: parent
-        readonly property string wanted: route.name === "room" && screen.item && screen.item.cover ? screen.item.cover : ""
+        readonly property string musicCover: route.name === "room" && screen.item && screen.item.cover ? screen.item.cover : ""
+        readonly property string wanted: musicCover || (window.adaptiveBackdrop ? (window.ambientArt || window.lastAmbientArt) : "")
         // The last cover stays while the field fades out.
         property string shown: ""
         onWantedChanged: if (wanted !== "") shown = wanted
@@ -174,7 +232,11 @@ ApplicationWindow {
             zoom: 1.35
             saturation: 1.35
             speed: 0.6
-            opacity: Theme.dark ? 0.7 : 0.5
+            // Paused while the window is in the background or minimized.
+            running: window.active && window.visibility !== Window.Minimized
+            // Behind ordinary pages a little calmer than behind a music room.
+            opacity: coverField.musicCover !== "" ? (Theme.dark ? 0.7 : 0.5) : (Theme.dark ? 0.55 : 0.4)
+            Behavior on opacity { NumberAnimation { duration: K.slow } }
         }
         // Calmer towards the bottom, where the list and the player bar sit.
         Rectangle {
@@ -195,7 +257,7 @@ ApplicationWindow {
         anchors.bottom: parent.bottom
         anchors.margins: 14
         current: window.route.name
-        neutral: coverField.wanted !== ""
+        neutral: coverField.musicCover !== ""
         onNavigate: (name, id) => window.navigate(name, id || "")
         onSearchRequested: search.open()
     }

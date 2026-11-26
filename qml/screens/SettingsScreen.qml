@@ -94,6 +94,18 @@ Scroller {
             }
         }
 
+        // The window background: from the art on screen (default) or the palette's own.
+        Card {
+            title: I18n.s.backdropTitle
+            hint: Prefs.backdrop === "theme" ? I18n.s.backdropThemeHint : I18n.s.backdropAdaptiveHint
+            Segmented {
+                model: [{ value: "adaptive", label: I18n.s.backdropAdaptive },
+                        { value: "theme", label: I18n.s.backdropTheme }]
+                current: Prefs.backdrop
+                onSelected: (value) => Prefs.backdrop = value
+            }
+        }
+
         Card {
             title: I18n.s.language
             hint: I18n.s.languageHint

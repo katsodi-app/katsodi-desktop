@@ -129,6 +129,11 @@ Item {
     readonly property bool musicLook: Room.format === "music" && musicHero.visible
     readonly property color tone: musicLook ? musicHero.tone : "transparent"
     readonly property string cover: musicLook ? musicHero.albumCover : ""
+    // The adaptive background (Main) in a video room: the video's thumbnail,
+    // or the room's fandom poster.
+    readonly property string ambientArt: musicLook ? ""
+        : Room.media.cover || (Room.fandomId && Window.window && Window.window.posterUrl
+                               ? Window.window.posterUrl(Fandoms.artOf(Room.fandomId)) : "")
 
     RowLayout {
         anchors.fill: parent

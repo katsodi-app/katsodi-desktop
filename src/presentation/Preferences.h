@@ -15,6 +15,8 @@ class Preferences : public QObject {
     Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
     Q_PROPERTY(QString locale READ locale WRITE setLocale NOTIFY localeChanged)
     Q_PROPERTY(QString resourceMode READ resourceMode WRITE setResourceMode NOTIFY resourceModeChanged)
+    /** The window background: "adaptive" (from the art on screen, the default) or "theme" (the palette's colours). */
+    Q_PROPERTY(QString backdrop READ backdrop WRITE setBackdrop NOTIFY backdropChanged)
     Q_PROPERTY(bool lowResources READ lowResources NOTIFY resourceModeChanged)
     Q_PROPERTY(bool reduceMotion READ reduceMotion NOTIFY resourceModeChanged)
     // Discord activity (what is watched or listened to) while Discord runs.
@@ -32,6 +34,7 @@ public:
     QString theme() const { return m_theme; }
     QString locale() const { return m_locale; }
     QString resourceMode() const { return m_resourceMode; }
+    QString backdrop() const { return m_backdrop; }
     bool lowResources() const;
     /** Low resources, or the system asked for fewer animations. */
     bool reduceMotion() const;
@@ -39,6 +42,7 @@ public:
     void setTheme(const QString &theme);
     void setLocale(const QString &locale);
     void setResourceMode(const QString &mode);
+    void setBackdrop(const QString &backdrop);
 
     bool discordActivity() const;
     bool skipBrowserNotice() const;
@@ -72,12 +76,13 @@ signals:
     void themeChanged();
     void localeChanged();
     void resourceModeChanged();
+    void backdropChanged();
     void sharingChanged();
     void scaleChanged();
 
 private:
     QSettings m_settings;
-    QString m_theme, m_locale, m_resourceMode;
+    QString m_theme, m_locale, m_resourceMode, m_backdrop;
     double m_startedScale = 1.0;
 };
 

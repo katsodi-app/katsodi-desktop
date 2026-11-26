@@ -15,6 +15,8 @@ Item {
     signal createRequested()
 
     readonly property var fandom: Fandoms.info(fandomId, Prefs.locale)
+    /** The adaptive background (Main): this fandom's poster. */
+    readonly property string ambientArt: Window.window && Window.window.posterUrl ? Window.window.posterUrl(Fandoms.artOf(fandomId)) : ""
     readonly property var labels: ({ cinema: I18n.s.catCinema, anime: I18n.s.catAnime, games: I18n.s.catGames,
                                      music: I18n.s.catMusic, books: I18n.s.catBooks, sport: I18n.s.catSport })
     readonly property var rooms: { Rooms.total; return Rooms.roomsOfFandom(fandomId) }

@@ -54,6 +54,9 @@ Preferences::Preferences(const QString &application, QObject *parent)
     m_resourceMode = mode == QLatin1StringView("standard") || mode == QLatin1StringView("low")
                          ? mode
                          : QStringLiteral("auto");
+    m_backdrop = m_settings.value(QStringLiteral("backdrop")).toString() == QLatin1StringView("theme")
+                     ? QStringLiteral("theme")
+                     : QStringLiteral("adaptive");
 }
 
 bool Preferences::isTheme(const QString &value)
@@ -140,6 +143,15 @@ void Preferences::setLocale(const QString &locale)
     m_locale = locale;
     m_settings.setValue(QStringLiteral("locale"), locale);
     emit localeChanged();
+}
+
+void Preferences::setBackdrop(const QString &backdrop)
+{
+    if ((backdrop != QLatin1StringView("adaptive") && backdrop != QLatin1StringView("theme")) || backdrop == m_backdrop)
+        return;
+    m_backdrop = backdrop;
+    m_settings.setValue(QStringLiteral("backdrop"), backdrop);
+    emit backdropChanged();
 }
 
 void Preferences::setResourceMode(const QString &mode)
