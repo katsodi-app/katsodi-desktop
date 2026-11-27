@@ -161,10 +161,6 @@ Item {
                             Accessible.name: page.shelfLabel(modelData)
                             Accessible.selected: on
                             onClicked: { Music.shelf = modelData.id; page.sortMode = "rank" }
-                            transform: Translate {
-                                y: shelfCard.hovered && !K.still ? -3 : 0
-                                Behavior on y { NumberAnimation { duration: K.base; easing.type: K.easing } }
-                            }
                             contentItem: Column {
                                 spacing: 10
                                 Item {
@@ -204,13 +200,13 @@ Item {
                                         visible: false
                                         layer.enabled: true
                                     }
-                                    // The open shelf: an accent ring; focus: the focus ring.
+                                    // Hover: a light veil. The open shelf: an accent ring inside
+                                    // the cover (nothing outside the card's bounds).
                                     Rectangle {
                                         anchors.fill: parent
-                                        anchors.margins: -3
-                                        radius: K.rCard + 3
-                                        color: "transparent"
-                                        border.width: shelfCard.on || shelfCard.visualFocus ? 2 : 0
+                                        radius: K.rCard
+                                        color: shelfCard.hovered ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                                        border.width: shelfCard.on || shelfCard.visualFocus ? 3 : 0
                                         border.color: shelfCard.visualFocus ? Theme.c.focusRing : Theme.c.accent
                                     }
                                 }

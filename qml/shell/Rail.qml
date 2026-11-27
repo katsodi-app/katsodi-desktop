@@ -189,7 +189,7 @@ Glass {
             Icon {
                 anchors.centerIn: parent
                 name: button.iconName
-                filled: true
+                filled: button.iconName !== "search"
                 size: 24
                 color: button.on || button.hovered ? K.text : K.muted
                 Behavior on color { ColorAnimation { duration: K.fast } }

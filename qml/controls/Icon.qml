@@ -1,27 +1,28 @@
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Shapes
 import Katsodi.App
 import Katsodi.Ui
+import "phosphor.js" as Phosphor
 
-// Line icons drawn natively on a 24-unit grid (Lucide-like strokes). With
-// `filled`, the sections' solid Phosphor marks (Phosphor Icons 2.1.1, MIT)
-// tinted in `color` (the rail). Play, next and previous are solid shapes.
+// The app's icons: Phosphor Icons 2.1.1 (MIT), the set of the redesign,
+// drawn natively as filled shapes in `color` (no image, no effect layer).
+// Regular weight by default; Fill with `filled` (the rail, toggles) and for
+// play, pause, next and previous. A name Phosphor lacks falls back to the
+// former line drawing below (24-unit grid strokes).
 Item {
     id: icon
     property string name: "home"
     property color color: Theme.c.foreground
     property real stroke: 1.8
     property int size: 20
-    /** The solid Phosphor mark, where the name has one (the rail's sections). */
+    /** The solid (Fill) weight. */
     property bool filled: false
-    readonly property var solids: ({ home: "home", rooms: "users", fandoms: "sparkle", music: "music", library: "bookmark",
-                                     friends: "friends", search: "search", settings: "gear", discord: "discord", signin: "sign-in" })
-    readonly property string solid: filled && solids[name] ? "qrc:/katsodi/icons/phosphor/" + solids[name] + ".svg" : ""
-    readonly property bool solidShape: name === "play" || name === "next" || name === "previous"
+    readonly property bool solidShape: name === "play" || name === "pause" || name === "next" || name === "previous"
+    readonly property string glyph: (filled || solidShape ? Phosphor.fill[name] : Phosphor.regular[name]) || ""
     implicitWidth: size
     implicitHeight: size
 
+    // The former line icons: only for names without a Phosphor mark.
     readonly property var paths: ({
         home: "M3 10.5 L12 3 L21 10.5 M5.5 9 V20 H10 V14.5 H14 V20 H18.5 V9",
         rooms: "M9 11 A3.5 3.5 0 1 0 9 4 A3.5 3.5 0 1 0 9 11 M2.5 20 C2.5 15.5 5.5 13.5 9 13.5 C12.5 13.5 15.5 15.5 15.5 20 M16 4.5 A3 3 0 0 1 16 10.5 M18 13.8 C20.3 14.6 21.5 16.6 21.5 20",
@@ -91,26 +92,23 @@ Item {
         clock: "M12 21 A9 9 0 1 0 12 3 A9 9 0 1 0 12 21 M12 7 V12 L15.5 14"
     })
 
-    Image {
-        id: mark
-        visible: false
+    Shape {
+        visible: icon.glyph !== ""
         anchors.centerIn: parent
-        width: icon.size
-        height: icon.size
-        source: icon.solid
-        sourceSize: Qt.size(icon.size * 2, icon.size * 2)
-        smooth: true
-    }
-    MultiEffect {
-        visible: icon.solid !== ""
-        anchors.fill: mark
-        source: mark
-        colorization: 1
-        colorizationColor: icon.color
+        width: 256
+        height: 256
+        scale: icon.size / 256
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeWidth: -1
+            fillColor: icon.color
+            fillRule: ShapePath.WindingFill
+            PathSvg { path: icon.glyph }
+        }
     }
 
     Shape {
-        visible: icon.solid === ""
+        visible: icon.glyph === ""
         anchors.centerIn: parent
         width: 24
         height: 24
@@ -119,7 +117,7 @@ Item {
         ShapePath {
             strokeColor: icon.color
             strokeWidth: icon.stroke * 24 / icon.size
-            fillColor: icon.solidShape ? icon.color : "transparent"
+            fillColor: "transparent"
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
             PathSvg { path: icon.paths[icon.name] || icon.paths.home }

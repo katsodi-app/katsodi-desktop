@@ -360,7 +360,7 @@ Popup {
             Rectangle {
                 visible: dialog.wide
                 Layout.fillHeight: true
-                Layout.preferredWidth: 300
+                Layout.preferredWidth: 380
                 Layout.rightMargin: 28
                 Layout.bottomMargin: 8
                 radius: 20
@@ -368,13 +368,15 @@ Popup {
                 border.width: 1
                 border.color: K.stroke
                 ColumnLayout {
+                    id: previewColumn
                     anchors.fill: parent
                     anchors.margins: 22
                     spacing: 14
                     FieldLabel { text: I18n.s.createPreview }
+                    // Sized to the panel (the card is 1.7 times as wide as its tile).
                     RoomCard {
                         Layout.alignment: Qt.AlignHCenter
-                        tile: 190
+                        tile: Math.floor(previewColumn.width / 1.7)
                         enabled: false
                         url: url.text.trim()
                         name: nameField.text.trim() || I18n.s.createUntitled

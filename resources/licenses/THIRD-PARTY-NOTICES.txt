@@ -44,7 +44,7 @@ kawarp (Better Lyrics), MIT: its warp and output shaders are adapted in
   SOFTWARE.
 Simple Icons 16.38.0 (service logos in qml/controls/BrandMark.qml), CC0-1.0;
   the brands belong to their owners. Source: https://simpleicons.org
-Phosphor Icons 2.1.1 (the rail's solid marks in resources/icons/phosphor),
+Phosphor Icons 2.1.1 (the app's icons, qml/controls/phosphor.js),
   MIT License, Copyright (c) 2023 Phosphor Icons. Source: https://phosphoricons.com
 Lyrics are looked up on LRCLIB (https://lrclib.net) by the Katsodi server.
 Fonts: Manrope, Oswald, SIL Open Font License 1.1 (*-OFL.txt).

@@ -33,7 +33,6 @@ AbstractButton {
     contentItem: Item {
         Icon {
             anchors.centerIn: parent
-            anchors.horizontalCenterOffset: control.playing ? 0 : control.diameter * 0.04
             name: control.playing ? "pause" : "play"
             size: Math.round(control.diameter * 0.42)
             color: "#121212"

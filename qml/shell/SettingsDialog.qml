@@ -30,17 +30,17 @@ Popup {
     }
 
     readonly property var entries: [
-        { group: I18n.s.settingsGroupInterface, key: "appearance", label: I18n.s.appearance, icon: "sliders" },
-        { group: I18n.s.settingsGroupInterface, key: "background", label: I18n.s.backdropTitle, icon: "image" },
-        { group: I18n.s.settingsGroupInterface, key: "language", label: I18n.s.language, icon: "text" },
+        { group: I18n.s.settingsGroupInterface, key: "appearance", label: I18n.s.appearance, icon: "fandoms" },
+        { group: I18n.s.settingsGroupInterface, key: "background", label: I18n.s.backdropTitle, icon: "monitor" },
+        { group: I18n.s.settingsGroupInterface, key: "language", label: I18n.s.language, icon: "chat" },
         { group: I18n.s.settingsGroupInterface, key: "size", label: I18n.s.settingsScaleTitle, icon: "expand" },
-        { group: I18n.s.settingsGroupApp, key: "performance", label: I18n.s.performance, icon: "wave" },
+        { group: I18n.s.settingsGroupApp, key: "performance", label: I18n.s.performance, icon: "settings" },
         { group: I18n.s.settingsGroupApp, key: "updates", label: I18n.s.updatesTitle, icon: "down" },
-        { group: I18n.s.settingsGroupIntegrations, key: "discord", label: I18n.s.discordTitle, icon: "discord", filled: true },
+        { group: I18n.s.settingsGroupIntegrations, key: "discord", label: I18n.s.discordTitle, icon: "discord" },
         { group: I18n.s.settingsGroupIntegrations, key: "services", label: I18n.s.stageServices, icon: "play" },
         { group: I18n.s.settingsGroupIntegrations, key: "browser", label: I18n.s.browserStart, icon: "globe" },
         { group: I18n.s.settingsGroupAccount, key: "account", label: I18n.s.account, icon: "friends" },
-        { group: I18n.s.settingsGroupAbout, key: "legal", label: I18n.s.legalTitle, icon: "lock" }
+        { group: I18n.s.settingsGroupAbout, key: "legal", label: I18n.s.legalTitle, icon: "library" }
     ]
     readonly property var current: {
         for (const e of entries)
@@ -155,7 +155,7 @@ Popup {
                                         Icon {
                                             Layout.leftMargin: 10
                                             name: entry.modelData.icon
-                                            filled: entry.modelData.filled === true
+                                            filled: true
                                             size: 18
                                             color: item.on || item.hovered ? K.text : K.muted
                                         }

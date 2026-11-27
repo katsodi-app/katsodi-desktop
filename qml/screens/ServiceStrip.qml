@@ -45,8 +45,8 @@ Flow {
                         required property string modelData
                         hoverEnabled: true
                         focusPolicy: Qt.StrongFocus
-                        implicitHeight: K.hSmall
-                        implicitWidth: logo.implicitWidth + 12
+                        implicitHeight: K.hControl
+                        implicitWidth: logo.implicitWidth + 16
                         Accessible.name: logo.names[modelData] || modelData
                         ToolTip.visible: hovered
                         ToolTip.delay: 500
@@ -54,7 +54,7 @@ Flow {
                         onClicked: strip.picked(modelData)
                         transform: Translate { y: chip.down ? 1 : 0 }
                         background: Rectangle {
-                            radius: 8
+                            radius: K.rSmall
                             color: chip.hovered ? K.hover : "transparent"
                             border.width: chip.visualFocus ? 2 : 0
                             border.color: Theme.c.focusRing
@@ -65,7 +65,7 @@ Flow {
                                 id: logo
                                 anchors.centerIn: parent
                                 service: chip.modelData
-                                size: 16
+                                size: 22
                                 tint: chip.hovered ? "transparent" : K.text
                             }
                         }

@@ -168,7 +168,7 @@ Item {
                         Layout.rightMargin: screen.sideShown || screen.narrow ? 0 : 130
                         visible: !screen.stageFull
                         spacing: 12
-                        IconButton { iconName: "back"; tip: I18n.s.back; onClicked: screen.back() }
+                        IconButton { iconName: "back"; flat: true; tip: I18n.s.back; onClicked: screen.back() }
                         ColumnLayout {
                             Layout.fillWidth: !tabs.visible
                             visible: !infoBar.visible || Room.name === ""
@@ -220,7 +220,8 @@ Item {
                             onClicked: screen.chatCollapsed = false
                         }
                         IconButton {
-                            visible: Room.name !== "" && !infoBar.visible
+                            flat: true
+                            visible: Room.name !== ""
                             iconName: "bookmark"
                             active: Library.version >= 0 && Library.isSaved(Room.roomId)
                             tip: active ? I18n.s.roomUnsave : I18n.s.roomSave
@@ -384,50 +385,42 @@ Item {
                         }
                     }
 
-                    // The room bar (a channel's bar on streaming sites): who, what plays, tags.
+                    // The room bar (the redesign): the fandom's picture, the room's name,
+                    // what plays and its provider, the tags as one quiet line; Live with the
+                    // people and the shared time; the room's actions on the right.
                     RowLayout {
                         id: infoBar
                         Layout.fillWidth: true
+                        Layout.topMargin: 4
                         visible: screen.videoRoom && screen.stageMode === "player" && !screen.stageFull
-                        spacing: 16
-                        Rectangle {
+                        spacing: 14
+                        Item {
                             Layout.alignment: Qt.AlignTop
-                            implicitWidth: 60; implicitHeight: 60; radius: 30
-                            color: Theme.c.selected
-                            border.width: 2
-                            border.color: Room.playback === "playing" ? Theme.c.danger : "transparent"
-                            Icon { anchors.centerIn: parent; size: 26; name: "video"; color: Theme.c.accent }
-                            // "Live" while the shared timeline plays.
+                            implicitWidth: 48; implicitHeight: 48
+                            Poster {
+                                anchors.fill: parent
+                                visible: Room.fandomId !== ""
+                                radius: 24
+                                art: Room.fandomId ? Fandoms.artOf(Room.fandomId) : ""
+                                initials: ""
+                            }
                             Rectangle {
-                                visible: Room.playback === "playing"
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: -7
-                                implicitWidth: liveText.implicitWidth + 10
-                                implicitHeight: 16
-                                radius: 4
-                                color: Theme.c.danger
-                                Text {
-                                    id: liveText
-                                    anchors.centerIn: parent
-                                    text: I18n.s.roomLive.toUpperCase()
-                                    color: "white"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: 9
-                                    font.weight: Font.Bold
-                                    font.letterSpacing: 0.6
-                                }
+                                anchors.fill: parent
+                                visible: Room.fandomId === ""
+                                radius: 24
+                                color: K.selected
+                                Icon { anchors.centerIn: parent; size: 22; name: Room.format === "music" ? "music" : "video"; color: K.muted }
                             }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 3
+                            spacing: 2
                             Text {
                                 Layout.fillWidth: true
                                 text: Room.name
                                 color: K.text
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 20
+                                font.pixelSize: 18
                                 font.weight: Font.Bold
                                 elide: Text.ElideRight
                                 Accessible.role: Accessible.Heading
@@ -435,140 +428,173 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 text: Room.syncKind === "service" && Player.pageTitle ? Player.pageTitle
-                                      : Room.media.title ? Room.media.title + (Room.media.author ? "  ·  " + Room.media.author : "")
+                                      : Room.media.title ? Room.media.title + (Room.media.provider ? " · " + Room.media.provider
+                                                                               : Room.source ? " · " + Links.host(Room.source) : "")
                                       : Room.source ? Links.host(Room.source) : I18n.s.stageNoSource
-                                color: K.text
-                                opacity: 0.86
+                                color: K.muted
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 14
+                                font.pixelSize: 13
                                 elide: Text.ElideRight
                             }
-                            // Tags, as a channel's category and tags.
-                            Flow {
+                            Text {
                                 Layout.fillWidth: true
-                                Layout.topMargin: 3
-                                spacing: 6
-                                Repeater {
-                                    model: [Room.fandomId ? Fandoms.nameOf(Room.fandomId) : I18n.s.roomOther,
-                                            Room.format === "music" ? I18n.s.roomMusic : I18n.s.roomVideo,
-                                            Room.visibility === "private" ? I18n.s.roomPrivate : I18n.s.roomPublic,
-                                            // The provider, unless the line above already names only its address.
-                                            Room.media.provider || ""].filter((t) => t)
-                                    delegate: Rectangle {
-                                        required property string modelData
-                                        required property int index
-                                        implicitHeight: 24
-                                        implicitWidth: tag.implicitWidth + 18
-                                        radius: 12
-                                        color: index === 0 ? Qt.alpha(Theme.c.accent, 0.16) : K.glass
-                                        Text {
-                                            id: tag
-                                            anchors.centerIn: parent
-                                            text: modelData
-                                            color: index === 0 ? Theme.c.accent : K.muted
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 11
-                                            font.weight: Font.DemiBold
-                                        }
+                                Layout.topMargin: 4
+                                text: [Room.format === "music" ? I18n.s.roomMusic : I18n.s.roomVideo,
+                                       Room.visibility === "private" ? I18n.s.roomPrivate : I18n.s.roomPublic,
+                                       Room.fandomId ? Fandoms.nameOf(Room.fandomId) : I18n.s.roomOther].join(" · ")
+                                color: K.faint
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+                        }
+                        // Live (or paused), the people and the shared time.
+                        ColumnLayout {
+                            Layout.alignment: Qt.AlignTop
+                            Layout.topMargin: 2
+                            spacing: 8
+                            Rectangle {
+                                readonly property bool live: Room.playback === "playing"
+                                visible: Room.source !== ""
+                                implicitHeight: 22
+                                implicitWidth: liveLine.implicitWidth + 16
+                                radius: 6
+                                color: live ? Qt.alpha(K.live, 0.14) : K.raised
+                                Row {
+                                    id: liveLine
+                                    anchors.centerIn: parent
+                                    spacing: 5
+                                    Rectangle {
+                                        visible: parent.parent.live
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 6; height: 6; radius: 3
+                                        color: K.live
                                     }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: parent.parent.live ? I18n.s.roomLive : Room.playback === "paused" ? I18n.s.playbackPaused : I18n.s.playbackNone
+                                        color: parent.parent.live ? K.live : K.muted
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 12
+                                        font.weight: Font.DemiBold
+                                    }
+                                }
+                            }
+                            Text {
+                                id: timeline
+                                property real base: Room.playbackPosition
+                                property real ticks: 0
+                                text: I18n.s.roomPeople.replace("{n}", Room.members.length)
+                                      + (Room.bots.length ? " · 🤖 " + Room.bots.length : "")
+                                      + (Room.playback === "playing" ? " · " + screen.clock(base + ticks)
+                                         : Room.playback === "paused" ? " · " + screen.clock(base) : "")
+                                color: K.muted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                                font.features: { "tnum": 1 }
+                                onBaseChanged: ticks = 0
+                                // One tick per second, only while playing and visible.
+                                Timer {
+                                    interval: 1000
+                                    repeat: true
+                                    running: Room.playback === "playing" && screen.visible
+                                    onTriggered: timeline.ticks += 1
                                 }
                             }
                         }
-                        ColumnLayout {
+                        RowLayout {
                             Layout.alignment: Qt.AlignTop
                             spacing: 8
-                            RowLayout {
-                                Layout.alignment: Qt.AlignRight
-                                spacing: 8
-                                // A service page: one step back, and (host) "watch this together".
-                                IconButton {
-                                    visible: Room.syncKind === "service"
-                                    iconName: "back"
-                                    tip: I18n.s.back
-                                    onClicked: Player.back()
-                                }
-                                KButton {
-                                    visible: Room.syncKind === "service" && Room.canControl && Player.pageUrl !== ""
-                                             && Player.pageUrl !== Room.source && Links.service(Player.pageUrl) !== ""
-                                    kind: "accent"; small: true
-                                    iconName: "rooms"
-                                    text: I18n.s.servicesTogether
-                                    enabled: !Room.queueing
-                                    onClicked: Room.playNow(Player.pageUrl)
-                                }
-                                KButton {
-                                    visible: Room.name !== "" && !Room.joined && Account.signedIn && !Room.closed
-                                    kind: "accent"; small: true
-                                    text: Room.joining ? I18n.s.loading : I18n.s.roomJoin
-                                    enabled: !Room.joining
-                                    onClicked: Room.join()
-                                }
-                                IconButton {
-                                    visible: Room.source !== "" && Room.syncKind !== "service"
-                                    iconName: "link"
-                                    tip: I18n.s.stageOpenSource
-                                    onClicked: Links.openExternal(Room.source)
-                                }
-                                IconButton {
-                                    iconName: "bookmark"
-                                    active: Library.version >= 0 && Library.isSaved(Room.roomId)
-                                    tip: active ? I18n.s.roomUnsave : I18n.s.roomSave
-                                    onClicked: Library.toggleSaved(Room.roomId)
-                                }
+                            // A service page: one step back, and (host) "watch this together".
+                            IconButton {
+                                visible: Room.syncKind === "service"
+                                iconName: "back"
+                                tip: I18n.s.back
+                                onClicked: Player.back()
                             }
-                            // People in the room and the shared timeline.
-                            RowLayout {
-                                Layout.alignment: Qt.AlignRight
-                                spacing: 14
-                                RowLayout {
-                                    spacing: 5
-                                    Icon { name: "rooms"; size: 15; color: Theme.c.danger }
-                                    Text {
-                                        text: Room.members.length + (Room.bots.length ? "  ·  🤖 " + Room.bots.length : "")
-                                        color: Theme.c.danger
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 13
-                                        font.weight: Font.Bold
-                                        font.features: { "tnum": 1 }
-                                    }
-                                }
+                            KButton {
+                                visible: Room.syncKind === "service" && Room.canControl && Player.pageUrl !== ""
+                                         && Player.pageUrl !== Room.source && Links.service(Player.pageUrl) !== ""
+                                kind: "accent"
+                                iconName: "rooms"
+                                text: I18n.s.servicesTogether
+                                enabled: !Room.queueing
+                                onClicked: Room.playNow(Player.pageUrl)
+                            }
+                            IconButton {
+                                visible: Room.source !== "" && Room.syncKind !== "service"
+                                flat: true
+                                iconName: "link"
+                                tip: I18n.s.stageOpenSource
+                                onClicked: Links.openExternal(Room.source)
+                            }
+                            KButton {
+                                visible: Room.name !== "" && !Room.joined && Account.signedIn && !Room.closed
+                                kind: "primary"
+                                Layout.preferredWidth: Math.max(implicitWidth, 150)
+                                text: Room.joining ? I18n.s.loading : I18n.s.roomJoin
+                                enabled: !Room.joining
+                                onClicked: Room.join()
+                            }
+                            // Joined: your place in the room, as a quiet status.
+                            Rectangle {
+                                visible: Room.joined
+                                implicitHeight: K.hControl
+                                implicitWidth: joinedText.implicitWidth + 32
+                                radius: K.rSmall
+                                color: K.raised
+                                border.width: 1
+                                border.color: K.hairline
                                 Text {
-                                    id: timeline
-                                    visible: Room.source !== ""
-                                    property real base: Room.playbackPosition
-                                    property real ticks: 0
-                                    text: Room.playback === "playing" ? screen.clock(base + ticks)
-                                          : Room.playback === "paused" ? I18n.s.playbackPaused + "  " + screen.clock(base)
-                                          : I18n.s.playbackNone
-                                    color: K.muted
+                                    id: joinedText
+                                    anchors.centerIn: parent
+                                    text: I18n.s.roomJoinedShort + " · " + (Room.role === "owner" ? I18n.s.roleOwner
+                                                                           : Room.role === "moderator" ? I18n.s.roleModerator : I18n.s.roleMember)
+                                    color: K.text
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 13
-                                    font.features: { "tnum": 1 }
-                                    onBaseChanged: ticks = 0
-                                    // One tick per second, only while playing and visible.
-                                    Timer {
-                                        interval: 1000
-                                        repeat: true
-                                        running: Room.playback === "playing" && screen.visible
-                                        onTriggered: timeline.ticks += 1
-                                    }
+                                    font.pixelSize: 14
+                                    font.weight: Font.DemiBold
                                 }
                             }
                         }
                     }
 
-                    // About the room (its description), as a channel's "About".
-                    Text {
+                    // About the room (its description), in a quiet panel.
+                    Rectangle {
                         Layout.fillWidth: true
-                        Layout.leftMargin: 76
+                        Layout.topMargin: 4
                         visible: infoBar.visible && Room.description !== ""
-                        text: Room.description
-                        color: K.muted
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 13
-                        wrapMode: Text.WordWrap
-                        maximumLineCount: 3
-                        elide: Text.ElideRight
+                        implicitHeight: aboutColumn.implicitHeight + 32
+                        radius: K.rCard
+                        color: K.panel
+                        border.width: 1
+                        border.color: K.hairline
+                        ColumnLayout {
+                            id: aboutColumn
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 16
+                            spacing: 6
+                            Text {
+                                text: I18n.s.roomAbout
+                                color: K.text
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 15
+                                font.weight: Font.Bold
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: Room.description
+                                color: K.muted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 14
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 4
+                                elide: Text.ElideRight
+                            }
+                        }
                     }
 
                     // Narrow windows: the conversation under the room bar.
@@ -737,7 +763,7 @@ Item {
             Layout.preferredWidth: screen.sideWidth
             Layout.maximumWidth: screen.sideWidth
             // Below the window's own buttons.
-            Layout.topMargin: screen.stageFull ? 0 : 28
+            Layout.topMargin: screen.stageFull ? 0 : 12
             active: screen.sideShown && !screen.narrow && Room.name !== ""
             visible: active
             sourceComponent: chatPanel
@@ -762,8 +788,10 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.margins: 8
-                    Layout.bottomMargin: 4
+                    Layout.leftMargin: 8
+                    Layout.rightMargin: 10
+                    Layout.topMargin: 8
+                    Layout.bottomMargin: 6
                     spacing: 2
                     IconButton {
                         visible: !screen.narrow
@@ -774,48 +802,86 @@ Item {
                     }
                     Text {
                         Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        text: screen.sideTab === "members" ? I18n.s.roomMembers + " · " + Room.members.length + (Room.bots.length ? " · 🤖 " + Room.bots.length : "") : I18n.s.roomChatTitle
+                        Layout.leftMargin: 4
+                        text: screen.sideTab === "members" ? I18n.s.roomMembers.toUpperCase() : I18n.s.roomChatTitle
                         color: K.text
                         font.family: Theme.fontFamily
-                        font.pixelSize: 13
+                        font.pixelSize: 12
                         font.weight: Font.Bold
-                        font.letterSpacing: 0.3
+                        font.letterSpacing: 0.6
                         elide: Text.ElideRight
                     }
+                    // Text size, − and +.
                     IconButton {
-                        visible: screen.stageFull
-                        flat: true; diameter: 30; iconScale: 0.5
+                        flat: true; diameter: 28; iconScale: 0.5
                         iconName: "minimize"
                         tip: I18n.s.chatSmaller
                         enabled: screen.chatScale > 0.8
                         onClicked: screen.chatScale = Math.max(0.8, Math.round((screen.chatScale - 0.1) * 10) / 10)
                     }
                     IconButton {
-                        visible: screen.stageFull
-                        flat: true; diameter: 30; iconScale: 0.5
+                        flat: true; diameter: 28; iconScale: 0.5
                         iconName: "plus"
                         tip: I18n.s.chatLarger
                         enabled: screen.chatScale < 1.6
                         onClicked: screen.chatScale = Math.min(1.6, Math.round((screen.chatScale + 0.1) * 10) / 10)
                     }
-                    IconButton {
-                        flat: true; diameter: 34; iconScale: 0.55
-                        iconName: screen.sideTab === "members" ? "chat" : "friends"
-                        active: screen.sideTab === "members"
-                        tip: screen.sideTab === "members" ? I18n.s.roomChat : I18n.s.roomMembers
+                    // People and the room's bots, counted apart; opens the list (or back to the chat).
+                    AbstractButton {
+                        id: membersButton
+                        Layout.leftMargin: 6
+                        implicitHeight: 28
+                        implicitWidth: membersRow.implicitWidth + 16
+                        hoverEnabled: true
+                        focusPolicy: Qt.StrongFocus
+                        Accessible.name: screen.sideTab === "members" ? I18n.s.roomChat : I18n.s.roomMembers
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 450
+                        ToolTip.text: Accessible.name
                         onClicked: screen.sideTab = screen.sideTab === "members" ? "chat" : "members"
+                        background: Rectangle {
+                            radius: 8
+                            color: screen.sideTab === "members" ? K.selected : membersButton.hovered ? K.hover : "transparent"
+                            border.width: membersButton.visualFocus ? 2 : 0
+                            border.color: Theme.c.focusRing
+                        }
+                        contentItem: Item {
+                            Row {
+                                id: membersRow
+                                anchors.centerIn: parent
+                                spacing: 5
+                                Icon { anchors.verticalCenter: parent.verticalCenter; name: screen.sideTab === "members" ? "chat" : "rooms"; size: 14; color: K.muted }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: Room.members.length
+                                    color: K.muted
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 12
+                                    font.weight: Font.DemiBold
+                                }
+                                Icon { visible: Room.bots.length > 0; anchors.verticalCenter: parent.verticalCenter; name: "robot"; size: 14; color: K.faint }
+                                Text {
+                                    visible: Room.bots.length > 0
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: Room.bots.length
+                                    color: K.faint
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 12
+                                    font.weight: Font.DemiBold
+                                }
+                            }
+                        }
                     }
                 }
-                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: K.stroke }
                 VoiceStrip {
                     Layout.fillWidth: true
-                    Layout.margins: 10
+                    Layout.leftMargin: 10
+                    Layout.rightMargin: 10
+                    Layout.bottomMargin: 4
                     // In a music room the colour comes from the cover alone (as Play all).
                     joinKind: screen.musicLook ? "primary" : "accent"
                     onSignInRequested: screen.navigate("signin", "")
                 }
-                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: K.stroke }
 
                 StackLayout {
                     Layout.fillWidth: true
@@ -831,7 +897,7 @@ Item {
                                     Layout.fillHeight: true
                                     clip: true
                                     model: Room.chat
-                                    spacing: 2
+                                    spacing: 0
                                     reuseItems: true
                                     boundsBehavior: Flickable.StopAtBounds
                                     property bool pinned: true
@@ -856,10 +922,12 @@ Item {
                                         required property bool bot
                                         property bool revealed: false
                                         width: chat.width - 8
-                                        height: bubble.implicitHeight + 6
+                                        // A new author starts a little apart; their next lines follow closely.
+                                        height: bubble.implicitHeight + (message.grouped ? 4 : 14)
                                         readonly property string who: '<font color="' + (message.own ? Theme.c.accent : screen.nameColor(message.author))
                                                                       + '"><b>' + screen.escaped(message.author) + '</b></font>'
-                                                                      + (message.bot ? ' <font color="' + K.muted + '">🤖</font>' : "")
+                                                                      + (message.bot ? ' <font color="' + K.muted + '">🤖 · ' + I18n.s.chatBotMark + '</font>'
+                                                                         : message.own ? ' <font color="' + K.muted + '">· ' + I18n.s.chatYouMark + '</font>' : "")
                                         Rectangle {
                                             anchors.fill: parent
                                             anchors.leftMargin: -4
@@ -870,15 +938,26 @@ Item {
                                         Column {
                                             id: bubble
                                             width: parent.width
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            spacing: 4
-                                            // One paragraph: time, name, text. The text is escaped, so
-                                            // no markup from other users is interpreted.
+                                            anchors.bottom: parent.bottom
+                                            anchors.bottomMargin: 2
+                                            spacing: 3
+                                            // The header: time and name (once per run of messages).
                                             Text {
+                                                visible: !message.grouped
                                                 width: parent.width
                                                 textFormat: Text.StyledText
-                                                text: '<font color="' + K.muted + '">' + Qt.formatTime(message.time, "HH:mm") + '</font>&nbsp;&nbsp;'
-                                                      + message.who + (message.kind === "text" ? '<font color="' + K.muted + '">:</font> ' + screen.spoilered(message.body, message.revealed) : "")
+                                                text: '<font color="' + K.faint + '">' + Qt.formatTime(message.time, "HH:mm") + '</font>&nbsp;&nbsp;' + message.who
+                                                color: K.text
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Math.round(12.5 * screen.chatScale)
+                                                elide: Text.ElideRight
+                                            }
+                                            // The text, escaped (no markup from other users is interpreted).
+                                            Text {
+                                                visible: message.kind === "text"
+                                                width: parent.width
+                                                textFormat: Text.StyledText
+                                                text: screen.spoilered(message.body, message.revealed)
                                                 color: K.text
                                                 linkColor: K.muted
                                                 onLinkActivated: (link) => { if (link === "spoiler") message.revealed = true }
@@ -962,125 +1041,134 @@ Item {
                                     font.pixelSize: 12
                                     wrapMode: Text.WordWrap
                                 }
-                                RowLayout {
+                                // The composer (the redesign): a box with the text on top and,
+                                // under it, a picture, a sticker and Send; the keys under the box.
+                                Rectangle {
+                                    id: composerRow
                                     Layout.fillWidth: true
                                     visible: Room.joined && !Room.closed
-                                    spacing: 8
-                                    id: composerRow
-                                    // A narrow chat (full-screen side column): one "+" with a small menu.
-                                    readonly property bool compact: width < 340
-                                    IconButton {
-                                        visible: composerRow.compact
-                                        diameter: 36
-                                        flat: true
-                                        iconName: "plus"
-                                        tip: I18n.s.chatAttach
-                                        enabled: !Room.sending
-                                        onClicked: attachMenu.popup()
-                                        Menu {
-                                            id: attachMenu
-                                            MenuItem { text: I18n.s.chatSticker; onTriggered: stickerPicker.open() }
-                                            MenuItem { text: I18n.s.chatAttachImage; onTriggered: imagePicker.open() }
+                                    implicitHeight: composerColumn.implicitHeight + 12
+                                    radius: 14
+                                    color: K.raised
+                                    border.width: composer.activeFocus ? 2 : 1
+                                    border.color: composer.activeFocus ? Theme.c.focusRing : K.hairline
+                                    ColumnLayout {
+                                        id: composerColumn
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: 6
+                                        spacing: 0
+                                        ScrollView {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: Math.min(120, Math.max(38, composer.implicitHeight))
+                                            TextArea {
+                                                id: composer
+                                                placeholderText: I18n.s.roomComposer
+                                                placeholderTextColor: K.faint
+                                                color: K.text
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 14
+                                                wrapMode: TextArea.Wrap
+                                                leftPadding: 6
+                                                rightPadding: 6
+                                                topPadding: 8
+                                                bottomPadding: 4
+                                                Accessible.name: I18n.s.roomComposer
+                                                background: null
+                                                // Ctrl+V with a picture on the clipboard sends it; text pastes as usual.
+                                                Keys.onPressed: (event) => {
+                                                    if (event.matches(StandardKey.Paste) && !Room.sending)
+                                                        event.accepted = Room.sendClipboardImage()
+                                                }
+                                                // Enter sends; Shift+Enter adds a line; IME composition untouched.
+                                                Keys.onReturnPressed: (event) => {
+                                                    if (event.modifiers & Qt.ShiftModifier || composer.inputMethodComposing) {
+                                                        event.accepted = false
+                                                        return
+                                                    }
+                                                    Room.send(composer.text)
+                                                }
+                                            }
                                         }
-                                    }
-                                    IconButton {
-                                        visible: !composerRow.compact
-                                        diameter: 40
-                                        flat: true
-                                        iconName: "sticker"
-                                        tip: I18n.s.chatSticker
-                                        enabled: !Room.sending
-                                        onClicked: stickerPicker.open()
-                                        Popup {
-                                            id: stickerPicker
-                                            // On the row: it opens from the "+" menu as well.
-                                            parent: composerRow
-                                            y: -height - 8
-                                            padding: 10
-                                            background: Glass { solid: true; radius: 18 }
-                                            contentItem: Grid {
-                                                columns: 4
-                                                spacing: 6
-                                                Repeater {
-                                                    model: Room.stickers()
-                                                    delegate: AbstractButton {
-                                                        required property string modelData
-                                                        width: 72; height: 72
-                                                        hoverEnabled: true
-                                                        Accessible.name: modelData
-                                                        background: Rectangle { radius: 14; color: parent.hovered ? K.glassHover : "transparent" }
-                                                        contentItem: Image {
-                                                            source: "qrc:/katsodi/stickers/" + parent.modelData + ".png"
-                                                            sourceSize: Qt.size(144, 144)
-                                                            smooth: true
-                                                            mipmap: true
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            IconButton {
+                                                diameter: 32
+                                                flat: true
+                                                iconScale: 0.56
+                                                iconName: "plus"
+                                                tip: I18n.s.chatAttachImage
+                                                enabled: !Room.sending
+                                                onClicked: imagePicker.open()
+                                                FileDialog {
+                                                    id: imagePicker
+                                                    title: I18n.s.chatAttachImage
+                                                    nameFilters: [I18n.s.chatImageFiles + " (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"]
+                                                    onAccepted: Room.sendImageFile(selectedFile)
+                                                }
+                                            }
+                                            IconButton {
+                                                diameter: 32
+                                                flat: true
+                                                iconScale: 0.56
+                                                iconName: "sticker"
+                                                tip: I18n.s.chatSticker
+                                                enabled: !Room.sending
+                                                onClicked: stickerPicker.open()
+                                                Popup {
+                                                    id: stickerPicker
+                                                    parent: composerRow
+                                                    y: -height - 8
+                                                    padding: 10
+                                                    background: Glass { solid: true; radius: 18 }
+                                                    contentItem: Grid {
+                                                        columns: 4
+                                                        spacing: 6
+                                                        Repeater {
+                                                            model: Room.stickers()
+                                                            delegate: AbstractButton {
+                                                                required property string modelData
+                                                                width: 72; height: 72
+                                                                hoverEnabled: true
+                                                                Accessible.name: modelData
+                                                                background: Rectangle { radius: 14; color: parent.hovered ? K.hover : "transparent" }
+                                                                contentItem: Image {
+                                                                    source: "qrc:/katsodi/stickers/" + parent.modelData + ".png"
+                                                                    sourceSize: Qt.size(144, 144)
+                                                                    smooth: true
+                                                                    mipmap: true
+                                                                }
+                                                                onClicked: { stickerPicker.close(); Room.sendSticker(modelData) }
+                                                            }
                                                         }
-                                                        onClicked: { stickerPicker.close(); Room.sendSticker(modelData) }
                                                     }
                                                 }
                                             }
-                                        }
-                                    }
-                                    IconButton {
-                                        visible: !composerRow.compact
-                                        diameter: 40
-                                        flat: true
-                                        iconName: "image"
-                                        tip: I18n.s.chatAttachImage
-                                        enabled: !Room.sending
-                                        onClicked: imagePicker.open()
-                                        FileDialog {
-                                            id: imagePicker
-                                            title: I18n.s.chatAttachImage
-                                            nameFilters: [I18n.s.chatImageFiles + " (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"]
-                                            onAccepted: Room.sendImageFile(selectedFile)
-                                        }
-                                    }
-                                    ScrollView {
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: Math.min(120, Math.max(46, composer.implicitHeight))
-                                        TextArea {
-                                            id: composer
-                                            placeholderText: I18n.s.roomComposer
-                                            placeholderTextColor: K.muted
-                                            color: K.text
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 14
-                                            wrapMode: TextArea.Wrap
-                                            leftPadding: 16
-                                            rightPadding: 16
-                                            topPadding: 13
-                                            bottomPadding: 13
-                                            Accessible.name: I18n.s.roomComposer
-                                            background: Rectangle {
-                                                radius: 23
-                                                color: composer.activeFocus ? K.glassHover : K.glass
-                                                border.width: composer.activeFocus ? 2 : 1
-                                                border.color: composer.activeFocus ? Theme.c.focusRing : K.stroke
-                                            }
-                                            // Ctrl+V with a picture on the clipboard sends it; text pastes as usual.
-                                            Keys.onPressed: (event) => {
-                                                if (event.matches(StandardKey.Paste) && !Room.sending)
-                                                    event.accepted = Room.sendClipboardImage()
-                                            }
-                                            // Enter sends; Shift+Enter adds a line; IME composition untouched.
-                                            Keys.onReturnPressed: (event) => {
-                                                if (event.modifiers & Qt.ShiftModifier || composer.inputMethodComposing) {
-                                                    event.accepted = false
-                                                    return
-                                                }
-                                                Room.send(composer.text)
+                                            Item { Layout.fillWidth: true }
+                                            IconButton {
+                                                diameter: 32
+                                                flat: !active
+                                                iconScale: 0.56
+                                                iconName: "chevron"
+                                                active: composer.text.trim().length > 0
+                                                tip: Room.sending ? I18n.s.roomSending : I18n.s.roomSend
+                                                enabled: !Room.sending && composer.text.trim().length > 0 && composer.text.trim().length <= 2000
+                                                onClicked: Room.send(composer.text)
                                             }
                                         }
                                     }
-                                    IconButton {
-                                        diameter: 46
-                                        iconName: "chevron"
-                                        active: composer.text.trim().length > 0
-                                        tip: Room.sending ? I18n.s.roomSending : I18n.s.roomSend
-                                        enabled: !Room.sending && composer.text.trim().length > 0 && composer.text.trim().length <= 2000
-                                        onClicked: Room.send(composer.text)
-                                    }
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: -4
+                                    visible: composerRow.visible
+                                    text: I18n.s.chatKeysHint
+                                    color: K.faint
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
                                 }
                                 Connections {
                                     target: Room
