@@ -4,7 +4,8 @@ import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// What belongs to this device: drafts, saved shared rooms, my fandoms.
+// What belongs to this device: drafts, saved shared rooms, my fandoms. A
+// page title, then one toolbar (which section, search by name, create).
 Scroller {
     id: page
     signal navigate(string name, string id)
@@ -41,8 +42,16 @@ Scroller {
             page.publishError = messageKey || "errorServer"
         }
     }
-    readonly property int side: width < 760 ? 20 : 48
-    contentHeight: column.implicitHeight + 120
+    readonly property int side: width < 760 ? 20 : K.gutter
+    contentHeight: column.implicitHeight + 64
+    /** "", "drafts", "saved" or "fandoms". */
+    property string filter: ""
+    property string query: ""
+    function matches(name) {
+        const q = query.trim().toLowerCase()
+        return !q || String(name || "").toLowerCase().includes(q)
+    }
+    function showing(section) { return filter === "" || filter === section }
 
     // Saved rooms that are currently open on the server.
     readonly property var savedRooms: {
@@ -53,17 +62,50 @@ Scroller {
     ColumnLayout {
         id: column
         width: page.width
-        spacing: 26
+        spacing: 16
 
-        PageHero {
+        Text {
+            Layout.leftMargin: page.side
+            Layout.topMargin: 16
+            text: I18n.s.navLibrary
+            color: K.text
+            font.family: Theme.fontFamily
+            font.pixelSize: 30
+            font.weight: Font.ExtraBold
+            font.letterSpacing: -0.2
+            Accessible.role: Accessible.Heading
+        }
+        RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
-            Layout.topMargin: 48
-            title: I18n.s.libraryDisplay
-            accent: I18n.s.libraryAccent
-            lead: I18n.s.libraryIntro
+            spacing: 12
+            Segmented {
+                model: [{ value: "", label: I18n.s.filterAll },
+                        { value: "drafts", label: I18n.s.draftsTitle },
+                        { value: "saved", label: I18n.s.savedTitle },
+                        { value: "fandoms", label: I18n.s.followedTitle }]
+                current: page.filter
+                onSelected: (value) => page.filter = value
+            }
+            Item { Layout.fillWidth: true }
+            KTextField {
+                Layout.preferredWidth: Math.min(260, page.width * 0.26)
+                iconName: "search"
+                placeholderText: I18n.s.librarySearch
+                onTextEdited: page.query = text
+            }
             KButton { kind: "accent"; text: I18n.s.homeCreate; iconName: "plus"; onClicked: page.createRequested() }
+        }
+        Text {
+            Layout.leftMargin: page.side
+            Layout.rightMargin: page.side
+            Layout.fillWidth: true
+            text: I18n.s.libraryIntro
+            color: K.muted
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+            wrapMode: Text.WordWrap
         }
 
         Glass {
@@ -87,6 +129,8 @@ Scroller {
             Layout.fillWidth: true
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
+            Layout.topMargin: 16
+            visible: page.showing("drafts")
             iconName: "library"
             title: I18n.s.draftsTitle
         }
@@ -94,7 +138,7 @@ Scroller {
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
             Layout.fillWidth: true
-            visible: Library.count === 0
+            visible: page.showing("drafts") && Library.count === 0
             text: I18n.s.draftsEmpty
             color: K.muted
             font.family: Theme.fontFamily
@@ -104,12 +148,16 @@ Scroller {
             Layout.fillWidth: true
             Layout.preferredHeight: 248
             Layout.leftMargin: page.side
-            visible: Library.count > 0
+            visible: page.showing("drafts") && Library.count > 0
             page: page
             model: Library
             delegate: RoomCard {
                 required property var model
                 required property int index
+                // Hidden by the search: no space in the shelf.
+                readonly property bool shown: page.matches(model.name)
+                visible: shown
+                width: shown ? implicitWidth : -18
                 order: index
                 draft: true
                 roomId: model.draftId
@@ -142,6 +190,8 @@ Scroller {
             Layout.fillWidth: true
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
+            Layout.topMargin: 16
+            visible: page.showing("saved")
             iconName: "bookmark"
             title: I18n.s.savedTitle
         }
@@ -149,7 +199,7 @@ Scroller {
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
             Layout.fillWidth: true
-            visible: page.savedRooms.length === 0
+            visible: page.showing("saved") && page.savedRooms.length === 0
             text: I18n.s.savedEmpty
             color: K.muted
             font.family: Theme.fontFamily
@@ -159,12 +209,16 @@ Scroller {
             Layout.fillWidth: true
             Layout.preferredHeight: 248
             Layout.leftMargin: page.side
-            visible: page.savedRooms.length > 0
+            visible: page.showing("saved") && page.savedRooms.length > 0
             page: page
             model: page.savedRooms
             delegate: RoomCard {
                 required property var modelData
                 required property int index
+                // Hidden by the search: no space in the shelf.
+                readonly property bool shown: page.matches(modelData.name)
+                visible: shown
+                width: shown ? implicitWidth : -18
                 order: index
                 roomId: modelData.roomId
                 name: modelData.name
@@ -183,6 +237,8 @@ Scroller {
             Layout.fillWidth: true
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
+            Layout.topMargin: 16
+            visible: page.showing("fandoms")
             iconName: "star"
             title: I18n.s.followedTitle
         }
@@ -190,7 +246,7 @@ Scroller {
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
             Layout.fillWidth: true
-            visible: Library.version >= 0 && Library.followedCount() === 0
+            visible: page.showing("fandoms") && Library.version >= 0 && Library.followedCount() === 0
             text: I18n.s.followedEmpty
             color: K.muted
             font.family: Theme.fontFamily
@@ -200,7 +256,7 @@ Scroller {
             Layout.fillWidth: true
             Layout.preferredHeight: 290
             Layout.leftMargin: page.side
-            visible: Library.version >= 0 && Library.followedCount() > 0
+            visible: page.showing("fandoms") && Library.version >= 0 && Library.followedCount() > 0
             page: page
             model: Fandoms
             delegate: FandomCard {
@@ -208,7 +264,7 @@ Scroller {
                 required property var model
                 required property int index
                 // Only followed fandoms take space in the shelf.
-                readonly property bool shown: Library.version >= 0 && Library.isFollowed(model.fandomId)
+                readonly property bool shown: Library.version >= 0 && Library.isFollowed(model.fandomId) && page.matches(model.name)
                 visible: shown
                 width: shown ? implicitWidth : -18
                 order: index

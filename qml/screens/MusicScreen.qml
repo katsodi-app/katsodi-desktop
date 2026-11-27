@@ -6,14 +6,15 @@ import Katsodi.App
 import Katsodi.Ui
 
 // The music library as playlists (design spec: docs/Features/Native Music
-// Player.md). A shelf picker, then the shelf as a playlist: a soft glow of
+// Player.md). The shelves as square cover cards ("Music for right now"),
+// then the chosen shelf as a playlist: a soft glow of
 // its cover behind the header, the cover, title, artists, a count / length
 // pill, Play all and Shuffle; search, Add to queue and sort on the right;
 // the tracks in one panel. A row plays in the app's own player.
 Item {
     id: page
     signal navigate(string name, string id)
-    readonly property int side: width < 760 ? 16 : 36
+    readonly property int side: width < 760 ? 16 : K.gutter
     readonly property bool narrow: width < 980
     readonly property var providers: ({ spotify: "Spotify", youtube: "YouTube", soundcloud: "SoundCloud",
                                         apple: "Apple Music", tiktok: "TikTok" })
@@ -67,7 +68,8 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         height: 520
-        opacity: glowArt.status === Image.Ready ? 0.55 : 0
+        // Softer in light themes, so the dark text over it stays readable.
+        opacity: glowArt.status === Image.Ready ? (Theme.dark ? 0.55 : 0.22) : 0
         Behavior on opacity { NumberAnimation { duration: K.slow } }
         Image {
             id: glowArt
@@ -120,32 +122,131 @@ Item {
         header: ColumnLayout {
             width: list.width
             spacing: 0
+            // The shelves load after the first layout: keep the page at its top
+            // while the header is in view (otherwise the cards start cut off).
+            onImplicitHeightChanged: if (list.contentY < 0 && !list.moving) Qt.callLater(list.positionViewAtBeginning)
 
-            // Shelves: which playlist to show (quiet tabs).
+            // The shelves: which playlist to show, as square cover cards.
+            Text {
+                Layout.topMargin: 16
+                text: I18n.s.musicShelvesTitle
+                color: K.text
+                font.family: Theme.fontFamily
+                font.pixelSize: 22
+                font.weight: Font.ExtraBold
+                Accessible.role: Accessible.Heading
+            }
             Flickable {
                 Layout.fillWidth: true
-                Layout.topMargin: 18
+                Layout.topMargin: 16
                 implicitHeight: shelfRow.implicitHeight
                 contentWidth: shelfRow.implicitWidth
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                Segmented {
+                flickableDirection: Flickable.HorizontalFlick
+                Row {
                     id: shelfRow
-                    model: Music.shelves.map(s => ({ value: s.id, label: page.shelfLabel(s) }))
-                    current: Music.shelf
-                    onSelected: (value) => { Music.shelf = value; page.sortMode = "rank" }
+                    spacing: 20
+                    Repeater {
+                        model: Music.shelves
+                        delegate: AbstractButton {
+                            id: shelfCard
+                            required property var modelData
+                            readonly property bool on: modelData.id === Music.shelf
+                            width: page.narrow ? 132 : 160
+                            height: width + 64
+                            hoverEnabled: true
+                            focusPolicy: Qt.StrongFocus
+                            Accessible.role: Accessible.PageTab
+                            Accessible.name: page.shelfLabel(modelData)
+                            Accessible.selected: on
+                            onClicked: { Music.shelf = modelData.id; page.sortMode = "rank" }
+                            transform: Translate {
+                                y: shelfCard.hovered && !K.still ? -3 : 0
+                                Behavior on y { NumberAnimation { duration: K.base; easing.type: K.easing } }
+                            }
+                            contentItem: Column {
+                                spacing: 10
+                                Item {
+                                    width: shelfCard.width
+                                    height: width
+                                    Rectangle {
+                                        id: shelfArt
+                                        anchors.fill: parent
+                                        radius: K.rCard
+                                        color: K.raised
+                                        layer.enabled: true
+                                        layer.effect: MultiEffect {
+                                            maskEnabled: true
+                                            maskSource: shelfMask
+                                            maskThresholdMin: 0.5
+                                            maskSpreadAtMin: 1
+                                        }
+                                        Image {
+                                            anchors.fill: parent
+                                            source: shelfCard.modelData.cover || ""
+                                            sourceSize: Qt.size(320, 320)
+                                            fillMode: Image.PreserveAspectCrop
+                                            asynchronous: true
+                                        }
+                                        Icon {
+                                            visible: !shelfCard.modelData.cover
+                                            anchors.centerIn: parent
+                                            name: "music"
+                                            size: 36
+                                            color: K.muted
+                                        }
+                                    }
+                                    Rectangle {
+                                        id: shelfMask
+                                        anchors.fill: parent
+                                        radius: K.rCard
+                                        visible: false
+                                        layer.enabled: true
+                                    }
+                                    // The open shelf: an accent ring; focus: the focus ring.
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        anchors.margins: -3
+                                        radius: K.rCard + 3
+                                        color: "transparent"
+                                        border.width: shelfCard.on || shelfCard.visualFocus ? 2 : 0
+                                        border.color: shelfCard.visualFocus ? Theme.c.focusRing : Theme.c.accent
+                                    }
+                                }
+                                Text {
+                                    width: shelfCard.width
+                                    text: page.shelfLabel(shelfCard.modelData)
+                                    color: K.text
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 15
+                                    font.weight: Font.Bold
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    width: shelfCard.width
+                                    text: I18n.s.tuneTracks.replace("{n}", shelfCard.modelData.count || 0)
+                                    color: K.muted
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 13
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            background: Item {}
+                        }
+                    }
                 }
             }
 
             // Playlist header.
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: 26
-                spacing: 30
+                Layout.topMargin: 32
+                spacing: 28
                 Rectangle {
                     id: cover
                     Layout.alignment: Qt.AlignTop
-                    Layout.preferredWidth: page.narrow ? 150 : 240
+                    Layout.preferredWidth: page.narrow ? 140 : 200
                     Layout.preferredHeight: Layout.preferredWidth
                     radius: 14
                     color: Theme.c.selected
@@ -170,9 +271,9 @@ Item {
                         text: page.shelfLabel(page.shelf)
                         color: K.text
                         font.family: Theme.fontFamily
-                        font.pixelSize: page.narrow ? 30 : 44
+                        font.pixelSize: page.narrow ? 28 : 36
                         font.weight: Font.ExtraBold
-                        font.letterSpacing: -0.6
+                        font.letterSpacing: -0.4
                         elide: Text.ElideRight
                     }
                     Text {

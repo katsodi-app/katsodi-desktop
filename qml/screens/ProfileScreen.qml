@@ -43,15 +43,19 @@ Item {
             }
             BusyIndicator { visible: People.profileLoading; running: visible && !K.still }
 
-            // Banner, as on the website (3:1).
+            // Banner, as on the website (3:1); without one, a calm field in the
+            // theme's colours. The avatar overlaps its lower edge.
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: width / 3
-                Layout.maximumHeight: 260
-                visible: !!page.p.hasBanner
+                Layout.preferredHeight: Math.min(width / 3, page.p.hasBanner ? 260 : 180)
+                visible: page.p.id !== undefined
                 radius: K.rPanel
-                color: K.glass
                 clip: true
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Qt.alpha(Theme.c.accent, Theme.dark ? 0.22 : 0.3) }
+                    GradientStop { position: 1; color: K.raised }
+                }
                 Image {
                     anchors.fill: parent
                     asynchronous: true
@@ -65,10 +69,13 @@ Item {
             // Header.
             RowLayout {
                 Layout.fillWidth: true
+                Layout.leftMargin: 24
+                Layout.topMargin: -74
                 visible: page.p.id !== undefined
-                spacing: 26
+                spacing: 20
                 Avatar {
-                    size: page.width < 760 ? 96 : 132
+                    Layout.alignment: Qt.AlignTop
+                    size: 96
                     ringed: true
                     userId: page.p.id || ""
                     hasAvatar: !!page.p.hasAvatar
@@ -77,14 +84,16 @@ Item {
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    // Below the banner, beside the avatar.
+                    Layout.topMargin: 56
+                    spacing: 6
                     Text {
                         Layout.fillWidth: true
                         text: page.p.displayName || ""
                         color: K.text
-                        font.family: Theme.displayFamily
-                        font.pixelSize: page.width < 760 ? 38 : 56
-                        font.weight: Font.Bold
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 28
+                        font.weight: Font.ExtraBold
                         elide: Text.ElideRight
                     }
                     Text {

@@ -83,10 +83,19 @@ void MusicController::applyLibrary(const QJsonObject &body)
                             const QVariantList &tracks) {
         if (tracks.isEmpty())
             return;
+        // The shelf's card shows the first cover among its tracks.
+        QString cover;
+        for (const QVariant &t : tracks) {
+            cover = t.toMap().value(QStringLiteral("cover")).toString();
+            if (!cover.isEmpty())
+                break;
+        }
         m_shelfList.append(QVariantMap{{QStringLiteral("id"), id},
                                        {QStringLiteral("provider"), provider},
                                        {QStringLiteral("checked"), checked.left(10)},
-                                       {QStringLiteral("stale"), stale}});
+                                       {QStringLiteral("stale"), stale},
+                                       {QStringLiteral("cover"), cover},
+                                       {QStringLiteral("count"), tracks.size()}});
         m_shelfTracks.insert(id, tracks);
     };
 
