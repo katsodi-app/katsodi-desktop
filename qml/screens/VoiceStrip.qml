@@ -112,6 +112,8 @@ RowLayout {
         onClicked: { Voice.refreshDevices(); devices.open() }
         Popup {
             id: devices
+            // While open, the room's player (a separate window over the app) steps aside.
+            onVisibleChanged: { const w = parent && parent.Window ? parent.Window.window : null; if (w && w.cover) w.cover(visible) }
             y: parent.height + 8
             x: Math.min(0, -width + parent.width)
             width: 300

@@ -180,7 +180,8 @@ Glass {
         transform: Translate { y: button.down ? 1 : 0 }
         background: Rectangle {
             radius: K.rCard
-            color: button.hovered && !button.on ? K.hover : "transparent"
+            color: button.iconName === "discord" ? (button.hovered ? "#5865F2" : "transparent")
+                   : button.hovered && !button.on ? K.hover : "transparent"
             border.width: button.visualFocus ? 2 : 0
             border.color: Theme.c.focusRing
             Behavior on color { ColorAnimation { duration: K.fast } }
@@ -191,7 +192,8 @@ Glass {
                 name: button.iconName
                 filled: button.iconName !== "search"
                 size: 24
-                color: button.on || button.hovered ? K.text : K.muted
+                color: button.iconName === "discord" ? (button.hovered ? "#ffffff" : "#8C96F8")
+                       : button.on || button.hovered ? K.text : K.muted
                 Behavior on color { ColorAnimation { duration: K.fast } }
             }
         }

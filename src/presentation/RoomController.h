@@ -228,6 +228,8 @@ signals:
     void sendChanged();
     /** A message was accepted by the server; the composer may clear. */
     void sent();
+    /** The server refused a message: its text, to put back in the composer. */
+    void sendFailed(const QString &text);
     /** A sticker or an image was accepted (the composer's text stays). */
     void mediaSent();
     void queued();
@@ -294,6 +296,8 @@ private:
     void rememberSource(const QString &previousUrl, const QVariantMap &previousMedia);
     QVariantMap m_lastImport;
     bool m_loading = false, m_joined = false, m_sending = false, m_joining = false, m_inFlight = false;
+    int m_textsInFlight = 0;
+    quint64 m_pendingSerial = 0;
     quint64 m_generation = 0;
 };
 

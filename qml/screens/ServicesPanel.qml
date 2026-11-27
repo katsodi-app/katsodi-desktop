@@ -77,8 +77,10 @@ Item {
                 delegate: Rectangle {
                     required property string modelData
                     required property int index
+                    // Shares the row evenly, never wider than it (the text wraps).
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
+                    Layout.minimumWidth: 0
                     implicitHeight: step.implicitHeight + 24
                     radius: 14
                     color: K.glass
@@ -98,6 +100,8 @@ Item {
                         }
                         Text {
                             Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            Layout.minimumWidth: 0
                             text: modelData
                             color: K.text
                             font.family: Theme.fontFamily
@@ -111,7 +115,7 @@ Item {
 
         GridLayout {
             Layout.fillWidth: true
-            columns: Math.max(2, Math.min(5, Math.floor(panel.width / 170)))
+            columns: Math.max(2, Math.min(5, Math.floor((panel.width + 10) / 180)))
             columnSpacing: 10
             rowSpacing: 10
             Repeater {
@@ -120,8 +124,12 @@ Item {
                     id: tile
                     required property var modelData
                     readonly property bool live: panel.current === modelData.id
+                    // Equal columns that fit the panel, whatever the logo's width.
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.minimumWidth: 0
                     implicitHeight: 118
+                    clip: true
                     hoverEnabled: true
                     enabled: Room.canControl && !Room.queueing
                     Accessible.name: modelData.name
@@ -142,7 +150,7 @@ Item {
                             Layout.alignment: Qt.AlignHCenter
                             Layout.topMargin: 6
                             service: tile.modelData.id
-                            size: 34
+                            size: Math.max(20, Math.min(34, tile.width / 7))
                         }
                         Text {
                             Layout.alignment: Qt.AlignHCenter

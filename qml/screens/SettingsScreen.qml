@@ -142,17 +142,75 @@ Scroller {
             key: "size"
             title: I18n.s.settingsScaleTitle
             hint: I18n.s.settingsScaleHint
-            Segmented {
-                model: [{ value: "0.9", label: "90%" }, { value: "1", label: "100%" }, { value: "1.1", label: "110%" },
-                        { value: "1.25", label: "125%" }, { value: "1.5", label: "150%" }]
-                current: String(Math.round(Prefs.uiScale * 100) / 100)
-                onSelected: (value) => Prefs.uiScale = Number(value)
+            // As in the design: the value in the heading, a slider over the five
+            // steps with its marks, then "applies after a restart" and Restart.
+            Text {
+                id: scaleTitle
+                readonly property var steps: [0.9, 1, 1.1, 1.25, 1.5]
+                text: I18n.s.settingsScaleTitle + " · " + Math.round(Prefs.uiScale * 100) + " %"
+                color: K.text
+                font.family: Theme.fontFamily
+                font.pixelSize: 15
+                font.weight: Font.Bold
+            }
+            Slider {
+                id: scaleSlider
+                Layout.fillWidth: true
+                Layout.maximumWidth: 420
+                from: 0
+                to: scaleTitle.steps.length - 1
+                stepSize: 1
+                snapMode: Slider.SnapAlways
+                value: Math.max(0, scaleTitle.steps.findIndex((s) => Math.abs(s - Prefs.uiScale) < 0.01))
+                onMoved: Prefs.uiScale = scaleTitle.steps[Math.round(value)]
+                Accessible.name: I18n.s.settingsScaleTitle
+                background: Item {
+                    x: scaleSlider.leftPadding
+                    y: scaleSlider.topPadding + scaleSlider.availableHeight / 2 - 2
+                    width: scaleSlider.availableWidth
+                    height: 4
+                    Rectangle { anchors.fill: parent; radius: 2; color: K.line }
+                    Rectangle { width: scaleSlider.visualPosition * parent.width; height: 4; radius: 2; color: Theme.c.accent }
+                }
+                handle: Rectangle {
+                    x: scaleSlider.leftPadding + scaleSlider.visualPosition * (scaleSlider.availableWidth - width)
+                    y: scaleSlider.topPadding + scaleSlider.availableHeight / 2 - height / 2
+                    width: 16; height: 16; radius: 8
+                    color: K.light
+                    border.width: scaleSlider.visualFocus ? 2 : 0
+                    border.color: Theme.c.focusRing
+                }
+            }
+            // The steps' marks under the slider, each under its stop.
+            Item {
+                Layout.fillWidth: true
+                Layout.maximumWidth: 420
+                implicitHeight: 16
+                Repeater {
+                    model: scaleTitle.steps
+                    delegate: Text {
+                        required property var modelData
+                        required property int index
+                        x: scaleSlider.leftPadding + 8 + index / (scaleTitle.steps.length - 1) * (scaleSlider.availableWidth - 16) - width / 2
+                        text: Math.round(modelData * 100) + " %"
+                        color: K.muted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 11
+                    }
+                }
             }
             RowLayout {
-                visible: Math.abs(Prefs.uiScale - Prefs.startedScale()) > 0.01
+                Layout.fillWidth: true
+                Layout.topMargin: 12
                 spacing: 10
-                Text { text: I18n.s.settingsScaleRestart; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
-                KButton { small: true; kind: "accent"; text: I18n.s.settingsRestart; onClicked: Prefs.restart() }
+                Text { Layout.fillWidth: true; text: I18n.s.settingsScaleRestart; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 13 }
+                KButton {
+                    Layout.preferredWidth: Math.max(implicitWidth, 120)
+                    kind: "primary"
+                    text: I18n.s.settingsRestart
+                    enabled: Math.abs(Prefs.uiScale - Prefs.startedScale()) > 0.01
+                    onClicked: Prefs.restart()
+                }
             }
         }
 
@@ -292,6 +350,51 @@ Scroller {
                         iconName: "link"
                         text: modelData.label
                         onClicked: Links.openExternal("https://katsodi.watch/" + modelData.path)
+                    }
+                }
+            }
+        }
+
+        // Open source: the code of the website and of this app.
+        Card {
+            key: "opensource"
+            title: I18n.s.openSourceTitle
+            hint: I18n.s.openSourceHint
+            Repeater {
+                model: [{ label: I18n.s.openSourceWeb, url: "https://github.com/katsodi-app/katsodi-web" },
+                        { label: I18n.s.openSourceDesktop, url: "https://github.com/katsodi-app/katsodi-desktop" }]
+                delegate: AbstractButton {
+                    id: repo
+                    required property var modelData
+                    Layout.fillWidth: true
+                    implicitHeight: 56
+                    hoverEnabled: true
+                    focusPolicy: Qt.StrongFocus
+                    Accessible.name: modelData.label
+                    onClicked: Links.openExternal(modelData.url)
+                    background: Rectangle {
+                        radius: K.rSmall
+                        color: repo.hovered ? K.hover : K.panel
+                        border.width: repo.visualFocus ? 2 : 1
+                        border.color: repo.visualFocus ? Theme.c.focusRing : K.hairline
+                    }
+                    contentItem: RowLayout {
+                        spacing: 12
+                        BrandMark { Layout.leftMargin: 14; name: "github"; size: 22 }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+                            Text { text: repo.modelData.label; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 14; font.weight: Font.Bold }
+                            Text {
+                                Layout.fillWidth: true
+                                text: repo.modelData.url.replace("https://", "")
+                                color: K.muted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                                elide: Text.ElideRight
+                            }
+                        }
+                        Icon { Layout.rightMargin: 14; name: "arrow"; size: 16; color: K.muted }
                     }
                 }
             }

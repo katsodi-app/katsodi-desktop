@@ -6,6 +6,8 @@ import Katsodi.App
 // panel in the theme's colours with a soft shadow, opening with a short fade.
 T.Menu {
     id: control
+    // While open, the room's player (a separate window over the app) steps aside.
+    onVisibleChanged: { const w = parent && parent.Window ? parent.Window.window : null; if (w && w.cover) w.cover(visible) }
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             contentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,

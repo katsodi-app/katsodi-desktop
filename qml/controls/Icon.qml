@@ -18,9 +18,18 @@ Item {
     /** The solid (Fill) weight. */
     property bool filled: false
     readonly property bool solidShape: name === "play" || name === "pause" || name === "next" || name === "previous"
-    readonly property string glyph: (filled || solidShape ? Phosphor.fill[name] : Phosphor.regular[name]) || ""
+    readonly property string glyph: name === "discord" ? "" : (filled || solidShape ? Phosphor.fill[name] : Phosphor.regular[name]) || ""
     implicitWidth: size
     implicitHeight: size
+
+    // Discord keeps its own mark (Simple Icons), as before the redesign.
+    BrandMark {
+        visible: icon.name === "discord"
+        anchors.centerIn: parent
+        name: "discord"
+        size: icon.size
+        tint: icon.color
+    }
 
     // The former line icons: only for names without a Phosphor mark.
     readonly property var paths: ({
@@ -108,7 +117,7 @@ Item {
     }
 
     Shape {
-        visible: icon.glyph === ""
+        visible: icon.glyph === "" && icon.name !== "discord"
         anchors.centerIn: parent
         width: 24
         height: 24

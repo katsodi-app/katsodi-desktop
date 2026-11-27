@@ -8,6 +8,8 @@ import Katsodi.Ui
 // the same with a browser confirm). ask() fills it and opens it.
 Popup {
     id: dialog
+    // While open, the room's player (a separate window over the app) steps aside.
+    onVisibleChanged: { const w = parent && parent.Window ? parent.Window.window : null; if (w && w.cover) w.cover(visible) }
     property string title
     property string body
     property bool danger: false

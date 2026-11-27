@@ -169,9 +169,11 @@ Item {
                         visible: !screen.stageFull
                         spacing: 12
                         IconButton { iconName: "back"; flat: true; tip: I18n.s.back; onClicked: screen.back() }
+                        // The name and tags; they give way (elide) before the tabs do.
                         ColumnLayout {
-                            Layout.fillWidth: !tabs.visible
-                            visible: !infoBar.visible || Room.name === ""
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 80
+                            Layout.preferredWidth: implicitWidth
                             spacing: 0
                             Text {
                                 Layout.fillWidth: true
@@ -209,7 +211,6 @@ Item {
                             onSelected: (value) => screen.stageMode = value
                             Accessible.name: I18n.s.stageSwitch
                         }
-                        Item { Layout.fillWidth: true; visible: tabs.visible }
                         // The conversation is hidden: it comes back from here.
                         KButton {
                             visible: Room.name !== "" && !screen.narrow && !screen.sideShown
@@ -415,37 +416,29 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
-                            Text {
-                                Layout.fillWidth: true
-                                text: Room.name
-                                color: K.text
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 18
-                                font.weight: Font.Bold
-                                elide: Text.ElideRight
-                                Accessible.role: Accessible.Heading
-                            }
+                            // What plays (the room's name and tags are in the header above).
                             Text {
                                 Layout.fillWidth: true
                                 text: Room.syncKind === "service" && Player.pageTitle ? Player.pageTitle
-                                      : Room.media.title ? Room.media.title + (Room.media.provider ? " · " + Room.media.provider
-                                                                               : Room.source ? " · " + Links.host(Room.source) : "")
+                                      : Room.media.title ? Room.media.title
                                       : Room.source ? Links.host(Room.source) : I18n.s.stageNoSource
-                                color: K.muted
+                                color: K.text
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 13
+                                font.pixelSize: 16
+                                font.weight: Font.Bold
                                 elide: Text.ElideRight
                             }
                             Text {
                                 Layout.fillWidth: true
-                                Layout.topMargin: 4
-                                text: [Room.format === "music" ? I18n.s.roomMusic : I18n.s.roomVideo,
-                                       Room.visibility === "private" ? I18n.s.roomPrivate : I18n.s.roomPublic,
-                                       Room.fandomId ? Fandoms.nameOf(Room.fandomId) : I18n.s.roomOther].join(" · ")
-                                color: K.faint
+                                visible: text !== ""
+                                // Who made it and where; not repeated when the line above is the address.
+                                text: Room.media.title || (Room.syncKind === "service" && Player.pageTitle)
+                                      ? [Room.media.author || "", Room.media.provider || (Room.source ? Links.host(Room.source) : "")]
+                                        .filter((t) => t).join(" · ")
+                                      : ""
+                                color: K.muted
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 12
-                                font.weight: Font.DemiBold
+                                font.pixelSize: 13
                                 elide: Text.ElideRight
                             }
                         }
@@ -1119,6 +1112,8 @@ Item {
                                                 onClicked: stickerPicker.open()
                                                 Popup {
                                                     id: stickerPicker
+                                                    // While open, the room's player (a separate window over the app) steps aside.
+                                                    onVisibleChanged: { const w = parent && parent.Window ? parent.Window.window : null; if (w && w.cover) w.cover(visible) }
                                                     parent: composerRow
                                                     y: -height - 8
                                                     padding: 10
@@ -1172,12 +1167,16 @@ Item {
                                 }
                                 Connections {
                                     target: Room
-                                    // Clear only after the server accepted the message.
+                                    // Sent: the line shows at once (pending until the server confirms).
                                     function onSent() { composer.clear(); chat.pinned = true }
+                                    // Refused by the server: the text comes back, unless something new was typed.
+                                    function onSendFailed(text) { if (composer.text.trim() === "") composer.text = text }
                                     function onMediaSent() { chat.pinned = true }
                                 }
                                 Popup {
                                     id: viewer
+                                    // While open, the room's player (a separate window over the app) steps aside.
+                                    onVisibleChanged: { const w = parent && parent.Window ? parent.Window.window : null; if (w && w.cover) w.cover(visible) }
                                     property string imageId
                                     property real ratio: 1
                                     function show(id, r) { imageId = id; ratio = r; open() }

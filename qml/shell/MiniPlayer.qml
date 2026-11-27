@@ -37,6 +37,7 @@ Item {
         const cx = x + width / 2, cy = y + height / 2
         corner = (cy < area.y + area.height / 2 ? 0 : 2) + (cx < area.x + area.width / 2 ? 0 : 1)
         dragging = false
+        Qt.callLater(report)
     }
 
     // Where the helper draws: every rendered frame while shown.
@@ -45,7 +46,9 @@ Item {
         if (!window)
             return
         const p = surface.mapToItem(null, 0, 0)
-        Player.setSurface(window, p.x, p.y, surface.width, surface.height, mini.shown)
+        // While it is dragged the picture (a separate window) steps aside, so the
+        // frame moves smoothly; it comes back where the player settles.
+        Player.setSurface(window, p.x, p.y, surface.width, surface.height, mini.shown && !mini.dragging)
     }
     Connections {
         target: mini.shown ? surface.Window.window : null
@@ -61,15 +64,19 @@ Item {
         }
     }
 
-    component Bar: MouseArea {
+    // A bar moves the player from anywhere on it, its buttons included: a
+    // press that moves drags, a click still clicks.
+    component Bar: Item {
         Layout.fillWidth: true
         implicitHeight: 38
-        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-        drag.target: mini
-        drag.threshold: 4
-        onPressed: mini.dragging = true
-        onReleased: mini.settle()
-        onCanceled: mini.settle()
+        DragHandler {
+            target: mini
+            dragThreshold: 4
+            grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
+            cursorShape: active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            onActiveChanged: active ? mini.dragging = true : mini.settle()
+        }
+        HoverHandler { cursorShape: Qt.OpenHandCursor }
     }
 
     Rectangle {
@@ -133,6 +140,14 @@ Item {
                 Item {
                     id: surface
                     anchors.fill: parent
+                }
+                // While dragged: a calm placeholder where the picture was.
+                Icon {
+                    anchors.centerIn: parent
+                    visible: mini.dragging
+                    name: "video"
+                    size: 28
+                    color: K.muted
                 }
                 BusyIndicator {
                     anchors.centerIn: parent

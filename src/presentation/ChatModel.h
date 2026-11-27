@@ -39,13 +39,23 @@ public:
     void replaceAll(std::vector<MessageRecord> messages);
     void applyDelta(const QStringList &ids, std::vector<MessageRecord> fresh);
     void clear();
+    /**
+     * A message being sent, shown at the end at once (id "pending:<n>"). It
+     * stays until a snapshot holds the server's copy (same sender and text),
+     * or until dropPending() (the server refused it).
+     */
+    void addPending(const MessageRecord &message);
+    void dropPending(const QString &id);
 
 signals:
     void countChanged();
 
 private:
     void syncTo(const std::vector<MessageRecord> &target);
+    /** The target plus the pending messages the server has not returned yet. */
+    std::vector<MessageRecord> withPending(std::vector<MessageRecord> target);
     std::vector<MessageRecord> m_rows;
+    std::vector<MessageRecord> m_pending;
     QHash<QString, QString> m_names;
     QSet<QString> m_bots;
     QString m_viewer;

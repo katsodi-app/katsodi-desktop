@@ -481,8 +481,14 @@ ApplicationWindow {
 
     // The provider player is a separate native window: it hides while a
     // popup covers the stage, since nothing can be drawn over it.
-    Binding { target: Player; property: "obscured"; value: search.visible || create.visible || nowPlaying.visible }
-    Binding { target: Browser; property: "obscured"; value: search.visible || create.visible }
+    // The room's player and the shared browser are separate windows drawn over
+    // the app: they step aside while anything opens over them (settings, menus,
+    // dialogs report through cover()).
+    property int covers: 0
+    function cover(on) { covers = Math.max(0, covers + (on ? 1 : -1)) }
+    readonly property bool covered: covers > 0 || search.visible || create.visible || settingsDialog.visible
+    Binding { target: Player; property: "obscured"; value: window.covered || nowPlaying.visible }
+    Binding { target: Browser; property: "obscured"; value: window.covered }
     Binding { target: Demo; property: "remoteAudioMuted"; value: true; when: Voice.deafened }
     Connections {
         target: Player

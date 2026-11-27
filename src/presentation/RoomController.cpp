@@ -1284,28 +1284,39 @@ bool RoomController::sendClipboardImage()
 
 bool RoomController::send(const QString &text)
 {
-    if (m_roomId.isEmpty() || m_sending || !m_joined || !isValidMessage(text))
+    // A few texts may be on their way at once; a picture or sticker waits its turn.
+    if (m_roomId.isEmpty() || m_textsInFlight >= 4 || !m_joined || !isValidMessage(text))
         return false;
-    m_sending = true;
+    const QString body = text.trimmed();
     m_actionErrorKey.clear();
-    emit sendChanged();
+    // Shown in the chat at once, the composer cleared: no wait for the server.
+    MessageRecord pending;
+    pending.id = QStringLiteral("pending:%1").arg(++m_pendingSerial);
+    pending.senderId = m_viewer;
+    pending.body = body;
+    pending.kind = QStringLiteral("text");
+    pending.createdAt = QDateTime::currentDateTimeUtc();
+    m_chat.addPending(pending);
+    ++m_textsInFlight;
+    emit sent();
     const quint64 generation = m_generation;
+    const QString pendingId = pending.id;
     // Never resent automatically: an ambiguous failure could have succeeded.
     m_api->post(QStringLiteral("/api/native/v1/rooms/%1/messages").arg(m_roomId),
-                QJsonObject{{QStringLiteral("body"), text.trimmed()}}, this,
-                [this, generation](const QJsonObject &, const ApiError *error) {
+                QJsonObject{{QStringLiteral("body"), body}}, this,
+                [this, generation, pendingId, body](const QJsonObject &, const ApiError *error) {
         if (generation != m_generation)
             return;
-        m_sending = false;
+        m_textsInFlight = std::max(0, m_textsInFlight - 1);
         if (error) {
+            m_chat.dropPending(pendingId);
             m_actionErrorKey = error->code == QLatin1StringView("rate_limited")
                                    ? error->messageKey
                                    : QStringLiteral("roomSendFailed");
             emit sendChanged();
+            emit sendFailed(body);
             return;
         }
-        emit sendChanged();
-        emit sent();
         load(false);
     });
     return true;

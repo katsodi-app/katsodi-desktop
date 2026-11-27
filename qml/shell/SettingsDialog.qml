@@ -40,7 +40,8 @@ Popup {
         { group: I18n.s.settingsGroupIntegrations, key: "services", label: I18n.s.stageServices, icon: "play" },
         { group: I18n.s.settingsGroupIntegrations, key: "browser", label: I18n.s.browserStart, icon: "globe" },
         { group: I18n.s.settingsGroupAccount, key: "account", label: I18n.s.account, icon: "friends" },
-        { group: I18n.s.settingsGroupAbout, key: "legal", label: I18n.s.legalTitle, icon: "library" }
+        { group: I18n.s.settingsGroupAbout, key: "legal", label: I18n.s.legalTitle, icon: "library" },
+        { group: I18n.s.settingsGroupAbout, key: "opensource", label: I18n.s.openSourceTitle, icon: "link" }
     ]
     readonly property var current: {
         for (const e of entries)

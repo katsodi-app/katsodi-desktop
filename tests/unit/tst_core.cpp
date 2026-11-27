@@ -234,6 +234,31 @@ private slots:
         QCOMPARE(ids(model), (QStringList{"m5", "m6"}));
     }
 
+    void chatShowsPendingMessagesAtOnce()
+    {
+        ChatModel model;
+        model.setViewer(user1);
+        model.replaceAll({message(1)});
+        // A message being sent shows at once, as one's own.
+        MessageRecord pending = message(2);
+        pending.id = QStringLiteral("pending:1");
+        model.addPending(pending);
+        QCOMPARE(ids(model), (QStringList{"m1", "m2"}));
+        QVERIFY(model.data(model.index(1), ChatModel::OwnRole).toBool());
+        // A snapshot without it yet keeps it; the server's copy replaces it (no double).
+        model.applyDelta({message(1).id}, {});
+        QCOMPARE(ids(model), (QStringList{"m1", "m2"}));
+        model.applyDelta({message(1).id, message(2).id}, {message(2)});
+        QCOMPARE(ids(model), (QStringList{"m1", "m2"}));
+        QCOMPARE(model.data(model.index(1), ChatModel::IdRole).toString(), message(2).id);
+        // Refused by the server: it goes away.
+        MessageRecord refused = message(3);
+        refused.id = QStringLiteral("pending:2");
+        model.addPending(refused);
+        model.dropPending(refused.id);
+        QCOMPARE(ids(model), (QStringList{"m1", "m2"}));
+    }
+
     void chatGroupsAndNamesAuthors()
     {
         ChatModel model;

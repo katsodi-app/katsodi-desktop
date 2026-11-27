@@ -75,7 +75,47 @@ void ChatModel::clear()
 
 void ChatModel::replaceAll(std::vector<MessageRecord> messages)
 {
-    syncTo(messages);
+    syncTo(withPending(std::move(messages)));
+}
+
+std::vector<MessageRecord> ChatModel::withPending(std::vector<MessageRecord> target)
+{
+    // A pending message is done once the snapshot holds the server's copy:
+    // the same sender and text, not older than the moment it was sent.
+    std::vector<MessageRecord> waiting;
+    for (const MessageRecord &pending : m_pending) {
+        bool arrived = false;
+        for (const MessageRecord &row : target)
+            if (row.senderId == pending.senderId && row.body == pending.body
+                && row.createdAt.msecsTo(pending.createdAt) < 5000) {
+                arrived = true;
+                break;
+            }
+        if (!arrived) {
+            waiting.push_back(pending);
+            target.push_back(pending);
+        }
+    }
+    m_pending = std::move(waiting);
+    return target;
+}
+
+void ChatModel::addPending(const MessageRecord &message)
+{
+    m_pending.push_back(message);
+    std::vector<MessageRecord> target = m_rows;
+    target.push_back(message);
+    syncTo(target);
+}
+
+void ChatModel::dropPending(const QString &id)
+{
+    std::erase_if(m_pending, [&id](const MessageRecord &m) { return m.id == id; });
+    std::vector<MessageRecord> target;
+    for (const MessageRecord &row : m_rows)
+        if (row.id != id)
+            target.push_back(row);
+    syncTo(target);
 }
 
 void ChatModel::applyDelta(const QStringList &ids, std::vector<MessageRecord> fresh)
@@ -95,7 +135,7 @@ void ChatModel::applyDelta(const QStringList &ids, std::vector<MessageRecord> fr
             target.push_back(*row2);
         // An id neither known nor sent is skipped; the next full snapshot fills it.
     }
-    syncTo(target);
+    syncTo(withPending(std::move(target)));
 }
 
 void ChatModel::syncTo(const std::vector<MessageRecord> &target)
