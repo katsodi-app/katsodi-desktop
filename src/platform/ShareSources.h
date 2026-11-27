@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 
 #include <QImage>
 #include <QList>
@@ -29,5 +30,11 @@ QList<ShareSource> listWindowSources(quint32 excludeProcess);
 
 /** The process that owns a window (0 when unknown). */
 quint32 windowProcess(quintptr window);
+
+/**
+ * The window in front, as a share source (its title, no preview), unless it
+ * belongs to `excludeProcess` (Katsodi itself) or there is none.
+ */
+std::optional<ShareSource> foregroundWindowSource(quint32 excludeProcess);
 
 } // namespace katsodi

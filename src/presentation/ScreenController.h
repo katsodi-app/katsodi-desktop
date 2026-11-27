@@ -154,6 +154,13 @@ public:
     Q_INVOKABLE void stopSharing();
     /** Ask to demo a link (posted to the chat as well). False when not acceptable. */
     Q_INVOKABLE bool request(const QString &url);
+    /** Ask to demo a window or a screen, with no link (the picker follows once it runs). */
+    Q_INVOKABLE bool requestWindow();
+    /**
+     * Presenter: share the window in front at once (the browser a link demo
+     * just opened), with no picker. False when that is Katsodi or nothing.
+     */
+    Q_INVOKABLE bool shareForeground();
     /** Host: accept or decline a waiting request. */
     Q_INVOKABLE void decide(bool accept);
     /** Host: pause or resume the running demo. */

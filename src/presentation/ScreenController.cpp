@@ -560,6 +560,26 @@ bool ScreenController::request(const QString &url)
     return true;
 }
 
+bool ScreenController::requestWindow()
+{
+    if (!m_room->joined())
+        return false;
+    post({}, QJsonObject{{QStringLiteral("url"), QJsonValue::Null}});
+    return true;
+}
+
+bool ScreenController::shareForeground()
+{
+    if (!presenter() || m_sharing)
+        return false;
+    auto source = foregroundWindowSource(quint32(QCoreApplication::applicationPid()));
+    if (!source)
+        return false;
+    m_sources.append(*source);
+    share(int(m_sources.size()) - 1);
+    return true;
+}
+
 void ScreenController::decide(bool accept)
 {
     if (m_room->canControl())

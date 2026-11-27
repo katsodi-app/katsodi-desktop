@@ -124,4 +124,25 @@ QList<ShareSource> listWindowSources(quint32) { return {}; }
 quint32 windowProcess(quintptr) { return 0; }
 #endif
 
+std::optional<ShareSource> foregroundWindowSource(quint32 excludeProcess)
+{
+#ifdef Q_OS_WIN
+    HWND window = GetForegroundWindow();
+    if (!window || !IsWindowVisible(window))
+        return std::nullopt;
+    if (windowProcess(quintptr(window)) == excludeProcess)
+        return std::nullopt;
+    wchar_t title[256] = {};
+    GetWindowTextW(window, title, 256);
+    ShareSource source;
+    source.kind = ShareSource::Kind::Window;
+    source.window = quintptr(window);
+    source.title = QString::fromWCharArray(title);
+    return source;
+#else
+    Q_UNUSED(excludeProcess)
+    return std::nullopt;
+#endif
+}
+
 } // namespace katsodi

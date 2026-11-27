@@ -16,6 +16,42 @@ ColumnLayout {
     spacing: 12
     /** "demo" or "browser": which tab this panel is. */
     property string mode: "demo"
+    /** What starts sharing once this person's demo runs: "foreground" (the
+        browser a link just opened), "picker", or nothing. */
+    property string autoShare: ""
+    function showLink(text) {
+        const url = text.trim()
+        if (!url || !Demo.request(url))
+            return
+        Links.openExternal(url)
+        demoField.clear()
+        panel.autoShare = "foreground"
+    }
+    function showWindow() {
+        if (Demo.requestWindow())
+            panel.autoShare = "picker"
+    }
+    readonly property bool readyToShare: Demo.presenter && !Demo.sharing && Room.demoStatus === "live"
+    onReadyToShareChanged: {
+        if (!readyToShare || autoShare === "")
+            return
+        if (autoShare === "picker") {
+            autoShare = ""
+            picker.open()
+        } else {
+            autoShareDelay.restart()
+        }
+    }
+    // The browser takes a moment to open and come to the front.
+    Timer {
+        id: autoShareDelay
+        interval: 1500
+        onTriggered: {
+            panel.autoShare = ""
+            if (panel.readyToShare && !Demo.shareForeground())
+                picker.open()
+        }
+    }
     /** The stage fills the window. */
     property bool full: false
     /** Room kept free on the right of the header (the full-screen Chat button). */
@@ -41,80 +77,166 @@ ColumnLayout {
         Demo.setPreviewSink(null)
     }
 
-    // --- Nothing running: what a demo is, and the link to ask for ---------
-    ColumnLayout {
+    // --- Nothing running: two ways to start, in one centred panel ----------
+    // A link: it opens in the default browser and that window is shown at
+    // once. A window: the picker of this computer's windows and screens.
+    Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
         visible: Room.demoStatus === "" && panel.mode === "demo"
-        spacing: 14
-        Item { Layout.fillHeight: true }
         Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            implicitWidth: 72; implicitHeight: 72; radius: 22
-            color: Theme.c.selected
-            Icon { anchors.centerIn: parent; name: "monitor"; size: 32; color: Theme.c.accent }
-        }
-        Text {
-            Layout.fillWidth: true
-            Layout.maximumWidth: 520
-            Layout.alignment: Qt.AlignHCenter
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            text: I18n.s.demoIdle
-            color: K.muted
-            font.family: Theme.fontFamily
-            font.pixelSize: 14
-        }
-        KTextField {
-            id: demoField
-            Layout.fillWidth: true
-            Layout.maximumWidth: 620
-            Layout.alignment: Qt.AlignHCenter
-            iconName: "globe"
-            placeholderText: I18n.s.demoPlaceholder
-            maximumLength: 2048
-            onAccepted: if (Demo.request(text)) demoField.clear()
-        }
-        RowLayout {
-            Layout.alignment: Qt.AlignHCenter
-            spacing: 8
-            KButton {
-                kind: "primary"
-                iconName: "monitor"
-                text: Demo.busy ? I18n.s.loading : I18n.s.demoAsk
-                enabled: !Demo.busy && demoField.text.trim().length > 0
-                onClicked: if (Demo.request(demoField.text)) demoField.clear()
+            anchors.centerIn: parent
+            width: Math.min(parent.width, 720)
+            height: idleDemo.implicitHeight + 56
+            radius: K.rPanel
+            color: K.panel
+            border.width: 1
+            border.color: K.hairline
+            ColumnLayout {
+                id: idleDemo
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 28
+                spacing: 16
+                RowLayout {
+                    spacing: 14
+                    Rectangle {
+                        implicitWidth: 48; implicitHeight: 48; radius: 14
+                        color: K.selected
+                        Icon { anchors.centerIn: parent; name: "monitor"; size: 24; color: Theme.c.accent }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Text { text: I18n.s.stageScreen; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 20; font.weight: Font.Bold }
+                        Text {
+                            Layout.fillWidth: true
+                            text: I18n.s.demoIdle
+                            color: K.muted
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 13
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+                // A link, shown in the default browser.
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: linkColumn.implicitHeight + 32
+                    radius: K.rCard
+                    color: K.raised
+                    ColumnLayout {
+                        id: linkColumn
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 16
+                        spacing: 10
+                        Text { text: I18n.s.demoLinkTitle; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.Bold }
+                        Text {
+                            Layout.fillWidth: true
+                            text: I18n.s.demoLinkHint
+                            color: K.muted
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                            wrapMode: Text.WordWrap
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            KTextField {
+                                id: demoField
+                                Layout.fillWidth: true
+                                iconName: "link"
+                                placeholderText: I18n.s.demoPlaceholder
+                                maximumLength: 2048
+                                onAccepted: panel.showLink(text)
+                            }
+                            KButton {
+                                kind: "accent"
+                                iconName: "globe"
+                                text: Demo.busy ? I18n.s.loading : I18n.s.demoLinkButton
+                                enabled: !Demo.busy && demoField.text.trim().length > 0
+                                onClicked: panel.showLink(demoField.text)
+                            }
+                        }
+                    }
+                }
+                // A window or a screen, from the picker.
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: windowRow.implicitHeight + 32
+                    radius: K.rCard
+                    color: K.raised
+                    RowLayout {
+                        id: windowRow
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.margins: 16
+                        spacing: 12
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Text { text: I18n.s.demoWindowTitle; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.Bold }
+                            Text {
+                                Layout.fillWidth: true
+                                text: I18n.s.demoWindowHint
+                                color: K.muted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+                        KButton {
+                            kind: "primary"
+                            iconName: "monitor"
+                            text: I18n.s.demoWindowButton
+                            enabled: !Demo.busy
+                            onClicked: panel.showWindow()
+                        }
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: I18n.s.demoViewOnlyNote
+                    color: K.faint
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                }
+                Text {
+                    visible: Demo.errorKey !== ""
+                    text: I18n.s[Demo.errorKey] || I18n.s.errorServer
+                    color: Theme.c.danger
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 12
+                }
             }
         }
-        Text {
-            Layout.fillWidth: true
-            Layout.maximumWidth: 620
-            Layout.alignment: Qt.AlignHCenter
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            text: I18n.s.demoViewOnlyNote
-            color: K.muted
-            font.family: Theme.fontFamily
-            font.pixelSize: 12
-        }
-        Text {
-            Layout.alignment: Qt.AlignHCenter
-            visible: Demo.errorKey !== ""
-            text: I18n.s[Demo.errorKey] || I18n.s.errorServer
-            color: Theme.c.danger
-            font.family: Theme.fontFamily
-            font.pixelSize: 12
-        }
-        Item { Layout.fillHeight: true }
     }
 
     // --- Nothing running, browser tab: the shared browser -------------------
-    ColumnLayout {
+    Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
         visible: Room.demoStatus === "" && panel.mode === "browser"
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width, 720)
+            height: idleBrowser.implicitHeight + 56
+            radius: K.rPanel
+            color: K.panel
+            border.width: 1
+            border.color: K.hairline
+    ColumnLayout {
+        id: idleBrowser
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 28
         spacing: 14
-        Item { Layout.fillHeight: true }
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
             implicitWidth: 72; implicitHeight: 72; radius: 22
@@ -213,7 +335,8 @@ ColumnLayout {
             font.family: Theme.fontFamily
             font.pixelSize: 12
         }
-        Item { Layout.fillHeight: true }
+    }
+        }
     }
 
     // --- The other tab's demo is running: say so, offer to go there ----------
