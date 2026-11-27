@@ -199,11 +199,11 @@ Item {
                             id: tabs
                             visible: screen.videoRoom && Room.joined && !Room.closed
                             readonly property bool live: Room.demoStatus !== ""
-                            model: [{ value: "player", label: I18n.s.stagePlayer },
-                                    { value: "services", label: I18n.s.stageServices }]
+                            model: [{ value: "player", label: I18n.s.stagePlayer, icon: "play" },
+                                    { value: "services", label: I18n.s.stageServices, icon: "app" }]
                                    .concat(Demo.available
-                                       ? [{ value: "demo", label: I18n.s.stageScreen + (live && !Demo.browserDemo ? "  •" : "") },
-                                          { value: "browser", label: I18n.s.browserStart + (live && Demo.browserDemo ? "  •" : "") }]
+                                       ? [{ value: "demo", label: I18n.s.stageScreen, icon: "monitor", live: live && !Demo.browserDemo },
+                                          { value: "browser", label: I18n.s.browserStart, icon: "globe", live: live && Demo.browserDemo }]
                                        : [])
                             current: screen.stageMode
                             onSelected: (value) => screen.stageMode = value

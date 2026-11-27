@@ -32,7 +32,7 @@ Button {
                                  : kind === "danger" ? Qt.alpha(Theme.c.danger, hovered ? 0.24 : 0.16)
                                  : kind === "ghost" ? (hovered ? K.hover : K.raised)
                                  : (hovered ? K.hover : "transparent")
-    readonly property color ink: kind === "primary" ? K.onLight
+    readonly property color ink: kind === "primary" ? K.lightInk
                                 : kind === "accent" ? Theme.c.primaryForeground
                                 : kind === "danger" ? Theme.c.danger
                                 : Theme.c.foreground

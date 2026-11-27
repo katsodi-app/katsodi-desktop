@@ -47,7 +47,7 @@ QtObject {
     readonly property color sunken: Theme.dark ? Qt.darker(Theme.c.background, 1.45) : mix(Theme.c.background, Theme.c.surfaceElevated, 0.6)
     // The bright neutral button (media actions: Play all, Join) and the play disc.
     readonly property color light: Theme.dark ? mix(Theme.c.foreground, Qt.rgba(0.902, 0.918, 0.933, 1), 0.6) : Theme.c.foreground
-    readonly property color onLight: Theme.dark ? Theme.c.background : Theme.c.surface
+    readonly property color lightInk: Theme.dark ? Theme.c.background : Theme.c.surface
     // Lines: a 1 px hairline around panels and cards; stronger for inputs.
     readonly property color hairline: Theme.dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.07)
     readonly property color line: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.14)

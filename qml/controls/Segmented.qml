@@ -50,23 +50,44 @@ Rectangle {
                 required property var modelData
                 readonly property bool on: modelData.value === root.current
                 height: root.height - 8
-                width: Math.max(label.implicitWidth + 32, 72)
+                width: Math.max(content.implicitWidth + 32, 72)
                 hoverEnabled: true
                 focusPolicy: Qt.StrongFocus
                 Accessible.role: Accessible.PageTab
                 Accessible.name: modelData.label
                 Accessible.selected: on
                 onClicked: root.selected(modelData.value)
-                contentItem: Text {
-                    id: label
-                    text: option.modelData.label
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 14
-                    font.weight: Font.DemiBold
-                    color: option.on ? K.onLight : (option.hovered ? Theme.c.foreground : Theme.c.mutedForeground)
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    Behavior on color { ColorAnimation { duration: K.fast } }
+                // An optional icon before the label, and a live dot after it
+                // (model: { value, label, icon?, live? }).
+                readonly property color ink: option.on ? K.lightInk : (option.hovered ? Theme.c.foreground : Theme.c.mutedForeground)
+                contentItem: Item {
+                    Row {
+                        id: content
+                        anchors.centerIn: parent
+                        spacing: 8
+                        Icon {
+                            visible: (option.modelData.icon || "") !== ""
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: option.modelData.icon || "home"
+                            size: 16
+                            color: option.ink
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: option.modelData.label
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 14
+                            font.weight: Font.DemiBold
+                            color: option.ink
+                            Behavior on color { ColorAnimation { duration: K.fast } }
+                        }
+                        Rectangle {
+                            visible: option.modelData.live === true
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 6; height: 6; radius: 3
+                            color: K.live
+                        }
+                    }
                 }
                 background: Rectangle {
                     radius: K.rSmall - 3

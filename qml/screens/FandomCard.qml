@@ -11,7 +11,7 @@ AbstractButton {
     readonly property string ambientUrl: card.art && Window.window && Window.window.posterUrl ? Window.window.posterUrl(card.art) : ""
     property string ambientRegistered: ""
     function ambientSync() {
-        const w = Window.window
+        const w = card.Window.window
         if (!w || !w.ambientAdd || ambientUrl === ambientRegistered) return
         w.ambientRemove(ambientRegistered)
         w.ambientAdd(ambientUrl)
@@ -25,14 +25,14 @@ AbstractButton {
         id: ambientHoverDelay
         interval: 3000
         onTriggered: {
-            const w = Window.window
+            const w = card.Window.window
             if (!w || !card.ambientUrl) return
             w.ambientHover = card.ambientUrl
             w.ambientHoverHeld = true
         }
     }
     onHoveredChanged: {
-        const w = Window.window
+        const w = card.Window.window
         if (hovered) {
             ambientHoverDelay.restart()
         } else {
