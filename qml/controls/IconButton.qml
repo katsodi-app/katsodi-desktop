@@ -32,10 +32,10 @@ AbstractButton {
 
     background: Rectangle {
         radius: control.corner >= 0 ? control.corner : width / 2
-        color: control.flat ? (control.hovered ? K.glass : "transparent")
-               : control.active ? Theme.c.primary : control.hovered ? K.glassHover : K.glass
+        color: control.flat ? (control.hovered ? K.hover : "transparent")
+               : control.active ? Theme.c.primary : control.down ? K.selected : control.hovered ? K.hover : K.raised
         border.width: control.active || control.flat ? 0 : 1
-        border.color: control.hovered ? K.strokeStrong : K.stroke
+        border.color: K.hairline
         Behavior on color { ColorAnimation { duration: K.fast } }
         Rectangle {
             anchors.fill: parent
@@ -52,7 +52,7 @@ AbstractButton {
             anchors.centerIn: parent
             name: control.iconName
             size: Math.round(control.diameter * control.iconScale)
-            color: control.flat ? (control.active ? Theme.c.accent : Theme.c.foreground)
+            color: control.flat ? (control.active ? Theme.c.accent : control.hovered ? Theme.c.foreground : Theme.c.mutedForeground)
                    : control.active ? Theme.c.primaryForeground : Theme.c.foreground
             opacity: control.enabled ? 1 : 0.4
         }

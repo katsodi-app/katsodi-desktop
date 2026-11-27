@@ -4,19 +4,24 @@ import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// Settings: palette previews, language, performance, account, about.
+// Settings: palette previews, language, performance, account, about. In the
+// settings window (SettingsDialog) it shows one section at a time.
 Scroller {
     id: page
     signal navigate(string name, string id)
-    readonly property int side: width < 760 ? 20 : 48
-    contentHeight: column.implicitHeight + 120
+    /** One section ("appearance", "background", …); empty shows them all. */
+    property string section: ""
+    readonly property bool embedded: section !== ""
+    readonly property int side: embedded ? 0 : width < 760 ? 20 : 48
+    contentHeight: column.implicitHeight + (embedded ? 8 : 120)
 
     ColumnLayout {
         id: column
         width: page.width
-        spacing: 22
+        spacing: embedded ? 12 : 22
 
         PageHero {
+            visible: !page.embedded
             Layout.fillWidth: true
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
@@ -29,6 +34,7 @@ Scroller {
         }
 
         Card {
+            key: "appearance"
             title: I18n.s.appearance
             hint: I18n.s.themeHint
             Flow {
@@ -96,6 +102,7 @@ Scroller {
 
         // The window background: from the art on screen (default) or the palette's own.
         Card {
+            key: "background"
             title: I18n.s.backdropTitle
             hint: Prefs.backdrop === "theme" ? I18n.s.backdropThemeHint : I18n.s.backdropAdaptiveHint
             Segmented {
@@ -107,6 +114,7 @@ Scroller {
         }
 
         Card {
+            key: "language"
             title: I18n.s.language
             hint: I18n.s.languageHint
             Segmented {
@@ -117,6 +125,7 @@ Scroller {
         }
 
         Card {
+            key: "performance"
             title: I18n.s.performance
             hint: I18n.s.performanceHint
             Segmented {
@@ -130,6 +139,7 @@ Scroller {
 
         // Interface size (Qt applies it at start).
         Card {
+            key: "size"
             title: I18n.s.settingsScaleTitle
             hint: I18n.s.settingsScaleHint
             Segmented {
@@ -147,6 +157,7 @@ Scroller {
         }
 
         Card {
+            key: "discord"
             title: I18n.s.discordTitle
             hint: I18n.s.discordHint
             KSwitch {
@@ -169,6 +180,7 @@ Scroller {
         }
 
         Card {
+            key: "browser"
             title: I18n.s.browserStart
             hint: I18n.s.settingsBrowserHint
             KSwitch {
@@ -180,6 +192,7 @@ Scroller {
 
         // Sign-ins to subscription services and Spotify, kept on this computer.
         Card {
+            key: "services"
             id: servicesCard
             property string result: ""
             title: I18n.s.stageServices
@@ -202,6 +215,7 @@ Scroller {
         }
 
         Card {
+            key: "account"
             title: I18n.s.account
             hint: Account.signedIn ? I18n.format("accountSignedIn", "name", Account.displayName) : I18n.s.accountSignedOut
             Text {
@@ -220,6 +234,7 @@ Scroller {
         }
 
         Card {
+            key: "updates"
             title: I18n.s.updatesTitle
             hint: I18n.format("updatesCurrent", "version", Updates.currentVersion)
             RowLayout {
@@ -261,6 +276,7 @@ Scroller {
 
         // The website's legal pages (the same documents for the app).
         Card {
+            key: "legal"
             title: I18n.s.legalTitle
             hint: I18n.s.legalHint
             Flow {
@@ -282,8 +298,9 @@ Scroller {
         }
 
         Text {
+            visible: !page.embedded || page.section === "updates"
             Layout.leftMargin: page.side
-            Layout.bottomMargin: 32
+            Layout.bottomMargin: page.embedded ? 0 : 32
             text: I18n.format("aboutApp", "version", appVersion) + (appChannel === "development" ? " · dev" : "")
             color: K.muted
             font.family: Theme.fontFamily
@@ -293,26 +310,30 @@ Scroller {
 
     component Card: Glass {
         id: card
+        property string key
         property string title
         property string hint
         default property alias body: inner.data
+        visible: !page.embedded || page.section === key
         Layout.fillWidth: true
         Layout.leftMargin: page.side
         Layout.rightMargin: page.side
-        implicitHeight: cardColumn.implicitHeight + 52
-        radius: K.rPanel
+        implicitHeight: cardColumn.implicitHeight + 40
+        radius: K.rCard
+        color: K.raised
         ColumnLayout {
             id: cardColumn
             anchors.fill: parent
-            anchors.margins: 26
-            spacing: 14
+            anchors.margins: 20
+            spacing: 12
+            // In the settings window the section title is its heading.
             Text {
+                visible: !page.embedded
                 text: card.title
                 color: K.text
                 font.family: Theme.fontFamily
-                font.pixelSize: 19
+                font.pixelSize: 18
                 font.weight: Font.Bold
-                font.letterSpacing: -0.4
                 Accessible.role: Accessible.Heading
             }
             Text {

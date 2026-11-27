@@ -12,18 +12,18 @@ Switch {
     font.pixelSize: 14
     font.weight: Font.DemiBold
     indicator: Rectangle {
-        implicitWidth: 44
-        implicitHeight: 26
+        implicitWidth: 40
+        implicitHeight: 24
         x: control.leftPadding
         y: (control.height - height) / 2
-        radius: 13
-        color: control.checked ? Theme.c.primary : K.glassHover
+        radius: 12
+        color: control.checked ? Theme.c.primary : K.selected
         border.width: 1
-        border.color: control.checked ? Theme.c.primary : (control.hovered ? K.strokeStrong : K.stroke)
+        border.color: control.checked ? Theme.c.primary : K.hairline
         opacity: control.enabled ? 1 : 0.5
         Behavior on color { ColorAnimation { duration: K.fast } }
         Rectangle {
-            width: 20; height: 20; radius: 10
+            width: 18; height: 18; radius: 9
             y: 3
             x: control.checked ? parent.width - width - 3 : 3
             color: control.checked ? Theme.c.primaryForeground : Theme.c.foreground

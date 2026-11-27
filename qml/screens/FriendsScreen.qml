@@ -35,7 +35,6 @@ Item {
                 title: I18n.s.friendsDisplay
                 accent: I18n.s.friendsAccent
                 lead: I18n.s.friendsIntro
-                size: Math.max(44, Math.min(88, page.width * 0.07))
             }
 
             Text {

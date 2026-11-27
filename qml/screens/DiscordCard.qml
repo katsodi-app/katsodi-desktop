@@ -15,14 +15,12 @@ AbstractButton {
     onClicked: Links.openExternal(Links.discord)
 
     background: Rectangle {
-        radius: 22
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Qt.alpha("#5865F2", card.hovered ? 0.42 : 0.32) }
-            GradientStop { position: 1; color: Qt.alpha("#5865F2", card.hovered ? 0.18 : 0.1) }
-        }
+        // A quiet card: the brand colour stays in its mark.
+        radius: K.rCard
+        color: card.hovered ? K.hover : K.raised
         border.width: card.visualFocus ? 2 : 1
-        border.color: card.visualFocus ? Theme.c.focusRing : Qt.alpha("#5865F2", 0.55)
+        border.color: card.visualFocus ? Theme.c.focusRing : K.hairline
+        Behavior on color { ColorAnimation { duration: K.fast } }
         Behavior on opacity { NumberAnimation { duration: K.fast } }
     }
     contentItem: RowLayout {
@@ -30,7 +28,7 @@ AbstractButton {
         spacing: 16
         Rectangle {
             Layout.alignment: Qt.AlignTop
-            implicitWidth: 52; implicitHeight: 52; radius: 16
+            implicitWidth: 44; implicitHeight: 44; radius: 12
             color: "#5865F2"
             BrandMark { anchors.centerIn: parent; name: "discord"; size: 28; tint: "#ffffff" }
         }

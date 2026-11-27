@@ -283,7 +283,7 @@ AbstractButton {
                             anchors.centerIn: parent
                             width: 46; height: 46; radius: 23
                             color: Qt.rgba(1, 1, 1, 0.92)
-                            Icon { anchors.centerIn: parent; anchors.horizontalCenterOffset: 2; name: "play"; size: 20; color: "#111111" }
+                            Icon { anchors.centerIn: parent; name: "play"; size: 20; color: "#111111" }
                         }
                     }
                     // Kind and access, small, in the corner.

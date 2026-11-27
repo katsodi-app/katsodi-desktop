@@ -18,6 +18,10 @@ ApplicationWindow {
     // Typed in-app destinations; no web router or URL is involved.
     property var route: ({ name: "home", id: "" })
     property var history: []
+    /** Where "forward" goes (cleared by a new navigation). */
+    property var future: []
+    /** Bumped on every history change (the arrays are not observable). */
+    property int historyVersion: 0
     // A room's stage in full screen: no rail, title bar or bottom bars.
     property bool immersive: false
     property int visibilityBefore: Window.Windowed
@@ -37,17 +41,25 @@ ApplicationWindow {
     readonly property bool compact: width < 720
 
     function navigate(name, id) {
+        // Settings open as a window over the current screen (no route).
+        if (name === "settings") {
+            settingsDialog.openAt(id || "")
+            return
+        }
         const next = { name: name, id: id || "" }
         if (route.name === next.name && route.id === next.id)
             return
         history.push(route)
         if (history.length > 50)
             history.shift()
+        future = []
+        historyVersion++
         route = next
     }
     // Development capture mode (main.cpp): a route, or an overlay to show.
     function captureStep(name, id) {
         search.close()
+        settingsDialog.close()
         create.close()
         servicesPreview.close()
         if (name === "search") {
@@ -128,7 +140,16 @@ ApplicationWindow {
         function onInvitationAccepted(roomId) { if (window.route.name !== "rooms") window.navigate("room", roomId) }
     }
     function back() {
+        future.push(route)
         route = history.length ? history.pop() : { name: "home", id: "" }
+        historyVersion++
+    }
+    function forward() {
+        if (!future.length)
+            return
+        history.push(route)
+        route = future.pop()
+        historyVersion++
     }
 
     // Alt+Left only: StandardKey.Back also means Backspace on Windows, which
@@ -261,11 +282,14 @@ ApplicationWindow {
     Rail {
         id: rail
         visible: !window.compact && !window.immersive
+        // A floating 72 px rail under the title bar (the mark sits above it).
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.margins: 14
-        current: window.route.name
+        anchors.leftMargin: 12
+        anchors.bottomMargin: 12
+        anchors.topMargin: titleBar.height + 12
+        current: settingsDialog.opened ? "settings" : window.route.name
         neutral: coverField.musicCover !== ""
         onNavigate: (name, id) => window.navigate(name, id || "")
         onSearchRequested: search.open()
@@ -278,8 +302,8 @@ ApplicationWindow {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.topMargin: window.immersive ? 0 : titleBar.height - 6
-        anchors.leftMargin: rail.visible ? 6 : 0
+        anchors.topMargin: window.immersive ? 0 : titleBar.height
+        anchors.leftMargin: 0
         anchors.bottomMargin: (nowBar.shown ? nowBar.height + 24 : 0) + (musicBar.shown ? musicBar.height + 24 : 0) + (window.compact && !window.immersive ? 64 : 0)
         Behavior on anchors.bottomMargin { NumberAnimation { duration: K.base; easing.type: K.easing } }
         sourceComponent: {
@@ -351,9 +375,14 @@ ApplicationWindow {
         id: titleBar
         visible: !window.immersive
         window: window
-        anchors.left: rail.visible ? rail.right : parent.left
+        anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
+        canBack: window.historyVersion >= 0 && window.history.length > 0
+        canForward: window.historyVersion >= 0 && window.future.length > 0
+        onBackRequested: window.back()
+        onForwardRequested: window.forward()
+        onHomeRequested: window.navigate("home", "")
     }
     // A thin outline, since a frameless window has no system border.
     Rectangle {
@@ -372,9 +401,9 @@ ApplicationWindow {
         anchors.left: screen.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
-        anchors.bottomMargin: 14 + (musicBar.shown ? musicBar.height + 10 : 0) + (window.compact ? 64 : 0)
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        anchors.bottomMargin: 12 + (musicBar.shown ? musicBar.height + 8 : 0) + (window.compact ? 64 : 0)
         onReturnRequested: window.navigate("room", Room.roomId)
     }
     // The room's picture in a corner while you are elsewhere (a video room
@@ -401,12 +430,16 @@ ApplicationWindow {
         anchors.left: screen.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
-        anchors.bottomMargin: 14 + (window.compact ? 64 : 0)
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        anchors.bottomMargin: 12 + (window.compact ? 64 : 0)
         onExpandRequested: nowPlaying.open()
     }
     NowPlaying { id: nowPlaying }
+    SettingsDialog {
+        id: settingsDialog
+        onNavigate: (name, id) => window.navigate(name, id)
+    }
     Component.onCompleted: Tune.attach(window)
 
     // Compact navigation for narrow windows.

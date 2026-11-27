@@ -4,37 +4,38 @@ import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// Shared rooms: headline, format pills, search and a responsive grid.
+// Shared rooms: the headline, then one toolbar (format, search, create),
+// an invitation field, and a responsive grid of room cards.
 Scroller {
     id: page
     signal navigate(string name, string id)
     signal createRequested()
-    readonly property int side: width < 760 ? 20 : 48
-    contentHeight: column.implicitHeight + 120
+    readonly property int side: width < 760 ? 20 : K.gutter
+    contentHeight: column.implicitHeight + 64
     Component.onCompleted: Rooms.reload()
 
     ColumnLayout {
         id: column
         width: page.width
-        spacing: 26
+        spacing: 20
 
         PageHero {
             Layout.fillWidth: true
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
-            Layout.topMargin: 48
+            Layout.topMargin: 8
+            badge: I18n.s.homeOpenRooms
             title: I18n.s.roomsDisplay
             accent: I18n.s.roomsAccent
             lead: I18n.s.roomsIntro
-            size: Math.max(44, Math.min(88, page.width * 0.07))
-            KButton { kind: "accent"; text: I18n.s.homeCreate; iconName: "plus"; onClicked: page.createRequested() }
-            KButton { visible: !Account.signedIn; kind: "ghost"; text: I18n.s.signIn; onClicked: page.navigate("signin", "") }
         }
 
-        Flow {
+        // Format on the left; search and the actions on the right.
+        RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
+            Layout.topMargin: 4
             spacing: 12
             Segmented {
                 model: [{ value: "", label: I18n.s.filterAll },
@@ -43,13 +44,16 @@ Scroller {
                 current: Rooms.format
                 onSelected: (value) => Rooms.format = value
             }
+            Item { Layout.fillWidth: true }
             KTextField {
-                width: Math.min(340, page.width - 2 * page.side)
+                Layout.preferredWidth: Math.min(260, page.width * 0.28)
                 iconName: "search"
                 placeholderText: I18n.s.searchRooms
                 text: Rooms.query
                 onTextEdited: Rooms.query = text
             }
+            KButton { visible: !Account.signedIn; kind: "ghost"; text: I18n.s.signIn; onClicked: page.navigate("signin", "") }
+            KButton { kind: "accent"; text: I18n.s.homeCreate; iconName: "plus"; onClicked: page.createRequested() }
         }
 
         // An invitation link or code from a friend (website or app).

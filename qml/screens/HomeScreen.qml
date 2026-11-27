@@ -4,88 +4,81 @@ import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// Home: the overview's hero over the night sky, then Liner shelves:
-// rooms open now, fandoms, drafts and saved rooms from this device.
+// Home: a compact hero (create a room, search), what plays together, then
+// shelves: rooms open now, fandoms, drafts from this device, and our Discord.
 Scroller {
     id: page
     signal navigate(string name, string id)
     signal createRequested()
     /** Typing in the home screen's search field: the full search takes over. */
     signal searchRequested(string text)
-    readonly property int side: width < 760 ? 20 : 48
-    contentHeight: column.implicitHeight + 120
+    readonly property int side: width < 760 ? 20 : K.gutter
+    contentHeight: column.implicitHeight + 64
 
     ColumnLayout {
         id: column
         width: page.width
-        spacing: 24
+        spacing: 16
 
+        // A compact hero: the headline, then "create" and the search field in one row.
         PageHero {
             Layout.fillWidth: true
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
-            Layout.topMargin: Math.max(28, page.height * 0.05)
+            Layout.topMargin: 8
+            badge: I18n.s.homeOpenRooms
             title: I18n.s.homeDisplay
             accent: I18n.s.homeAccent
             lead: I18n.s.homeIntro
-            size: Math.max(44, Math.min(84, page.width * 0.062))
-            KButton { text: I18n.s.homeOpenRooms; iconName: "rooms"; onClicked: page.navigate("rooms", "") }
-            KButton { kind: "ghost"; text: I18n.s.homeCreate; iconName: "plus"; onClicked: page.createRequested() }
-        }
-
-        // Search, in plain sight: the first letter opens the full search
-        // (videos, rooms, fandoms) with what was typed.
-        AbstractButton {
-            id: searchBar
-            Layout.fillWidth: true
-            Layout.maximumWidth: 860
-            Layout.leftMargin: page.side
-            Layout.rightMargin: page.side
-            implicitHeight: 60
-            hoverEnabled: true
-            focusPolicy: Qt.NoFocus
-            Accessible.name: I18n.s.searchPlaceholder
-            onClicked: { homeField.forceActiveFocus(); page.searchRequested("") }
-            background: Rectangle {
-                radius: 30
-                color: searchBar.hovered || homeField.activeFocus ? K.glassHover : K.glass
-                border.width: homeField.activeFocus ? 2 : 1
-                border.color: homeField.activeFocus ? Theme.c.focusRing : K.stroke
-                Behavior on color { ColorAnimation { duration: K.fast } }
+            KButton {
+                kind: "accent"
+                text: I18n.s.homeCreate
+                iconName: "plus"
+                Layout.preferredWidth: Math.max(implicitWidth, 200)
+                onClicked: page.createRequested()
             }
-            contentItem: RowLayout {
-                spacing: 14
-                Icon { Layout.leftMargin: 22; name: "search"; size: 22; color: K.muted }
-                TextField {
-                    id: homeField
-                    Layout.fillWidth: true
-                    background: null
-                    color: K.text
-                    placeholderText: I18n.s.searchPlaceholder
-                    placeholderTextColor: K.muted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 17
-                    maximumLength: 120
-                    onTextEdited: {
-                        const typed = text
-                        text = ""
-                        page.searchRequested(typed)
-                    }
-                    Keys.onReturnPressed: page.searchRequested(text)
+            // Search, in plain sight: the first letter opens the full search
+            // (videos, rooms, fandoms) with what was typed.
+            AbstractButton {
+                id: searchBar
+                Layout.fillWidth: true
+                Layout.maximumWidth: 640
+                implicitHeight: K.hControl
+                hoverEnabled: true
+                focusPolicy: Qt.NoFocus
+                Accessible.name: I18n.s.searchPlaceholder
+                onClicked: { homeField.forceActiveFocus(); page.searchRequested("") }
+                background: Rectangle {
+                    radius: K.rSmall
+                    color: K.raised
+                    border.width: homeField.activeFocus ? 2 : 1
+                    border.color: homeField.activeFocus ? Theme.c.focusRing : (searchBar.hovered ? K.line : K.hairline)
                 }
-                Rectangle {
-                    Layout.rightMargin: 14
-                    implicitWidth: hint.implicitWidth + 16
-                    implicitHeight: 26
-                    radius: 8
-                    color: K.glass
-                    border.width: 1
-                    border.color: K.stroke
+                contentItem: RowLayout {
+                    spacing: 8
+                    Icon { Layout.leftMargin: 13; name: "search"; size: 16; color: K.muted }
+                    TextField {
+                        id: homeField
+                        Layout.fillWidth: true
+                        background: null
+                        leftPadding: 0
+                        color: K.text
+                        placeholderText: I18n.s.searchPlaceholder
+                        placeholderTextColor: K.faint
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 14
+                        maximumLength: 120
+                        onTextEdited: {
+                            const typed = text
+                            text = ""
+                            page.searchRequested(typed)
+                        }
+                        Keys.onReturnPressed: page.searchRequested(text)
+                    }
                     Text {
-                        id: hint
-                        anchors.centerIn: parent
+                        Layout.rightMargin: 12
                         text: "Ctrl K"
-                        color: K.muted
+                        color: K.faint
                         font.family: Theme.fontFamily
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
@@ -94,32 +87,24 @@ Scroller {
             }
         }
 
-        // What plays together (logos) and, beside it, the Discord invitation.
-        GridLayout {
+        // What plays together, in four small groups of logos.
+        ServiceStrip {
             Layout.fillWidth: true
-            Layout.leftMargin: page.side
+            Layout.leftMargin: page.side - 8
             Layout.rightMargin: page.side
-            columns: page.width >= 1180 ? 2 : 1
-            columnSpacing: 18
-            rowSpacing: 18
-            ServiceStrip {
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignTop
-                onPicked: (service) => service === "spotify" || service === "soundcloud"
-                                       ? page.navigate("music", "") : page.createRequested()
-            }
-            DiscordCard {
-                Layout.fillWidth: page.width < 1180
-                Layout.preferredWidth: page.width >= 1180 ? 400 : -1
-                Layout.alignment: Qt.AlignTop
-            }
+            Layout.topMargin: 12
+            onPicked: (service) => service === "spotify" || service === "soundcloud"
+                                   ? page.navigate("music", "") : page.createRequested()
         }
+
+        Item { implicitHeight: 12 }
 
         SectionTitle {
             Layout.fillWidth: true
+            Layout.topMargin: 24
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
-            iconName: "flame"
+            iconName: "rooms"
             title: I18n.s.homeRooms
             action: I18n.s.homeRoomsAll
             onActivated: page.navigate("rooms", "")
@@ -158,6 +143,7 @@ Scroller {
 
         SectionTitle {
             Layout.fillWidth: true
+            Layout.topMargin: 24
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
             iconName: "fandoms"
@@ -186,6 +172,7 @@ Scroller {
 
         SectionTitle {
             Layout.fillWidth: true
+            Layout.topMargin: 24
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
             visible: Library.count > 0
@@ -217,6 +204,13 @@ Scroller {
                 created: model.createdAt ?? null
                 onRemoveRequested: Library.deleteDraft(roomId)
             }
+        }
+
+        DiscordCard {
+            Layout.fillWidth: true
+            Layout.maximumWidth: 720
+            Layout.leftMargin: page.side
+            Layout.topMargin: 16
         }
     }
 }

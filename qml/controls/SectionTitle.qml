@@ -15,8 +15,9 @@ RowLayout {
 
     Icon {
         name: section.iconName
-        size: 18
-        color: Theme.c.accent
+        size: 22
+        filled: true
+        color: K.text
         Layout.alignment: Qt.AlignVCenter
     }
     Text {
@@ -24,9 +25,9 @@ RowLayout {
         text: section.title
         color: K.text
         font.family: Theme.fontFamily
-        font.pixelSize: 20
-        font.weight: Font.Bold
-        font.letterSpacing: -0.6
+        font.pixelSize: 22
+        font.weight: Font.ExtraBold
+        font.letterSpacing: -0.2
         elide: Text.ElideRight
         Accessible.role: Accessible.Heading
     }
@@ -40,8 +41,8 @@ RowLayout {
         implicitHeight: 32
         implicitWidth: linkRow.implicitWidth + 16
         background: Rectangle {
-            radius: 16
-            color: link.hovered ? K.glass : "transparent"
+            radius: K.rSmall
+            color: link.hovered ? K.hover : "transparent"
             border.width: link.visualFocus ? 2 : 0
             border.color: Theme.c.focusRing
         }
@@ -54,7 +55,7 @@ RowLayout {
                     text: section.action
                     color: link.hovered ? K.text : K.muted
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13
+                    font.pixelSize: 14
                     font.weight: Font.DemiBold
                     anchors.verticalCenter: parent.verticalCenter
                 }

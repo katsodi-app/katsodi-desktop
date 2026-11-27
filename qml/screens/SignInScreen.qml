@@ -35,7 +35,7 @@ Item {
                 title: I18n.s.signInDisplay
                 accent: I18n.s.signInAccent
                 lead: I18n.s.signInIntro
-                size: 44
+                size: 48
                 spacing: 10
             }
             KTextField {

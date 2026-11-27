@@ -4,9 +4,10 @@ import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// Liner-style icon rail in frosted glass: logo, sections, search, then
-// settings and the account at the bottom. The lime marker glides to the
-// current section.
+// The floating 72 px rail (the redesign): the sections and search as solid
+// marks, then our Discord, settings and the account at the bottom. The
+// active section sits on a rounded tile, and a thin accent marker on the
+// rail's inner edge glides to it. The Katsodi mark is in the title bar above.
 Glass {
     id: rail
     property string current: "home"
@@ -14,8 +15,8 @@ Glass {
     signal searchRequested()
     /** Over a music room's cover: the marker in the text colour, not the theme's (the cover gives the colour). */
     property bool neutral: false
-    implicitWidth: 64
-    radius: 28
+    implicitWidth: K.rail
+    radius: K.rPanel
     strong: true
 
     readonly property var items: [
@@ -28,7 +29,6 @@ Glass {
     ]
     readonly property string section: current === "room" ? "rooms" : current === "fandom" ? "fandoms" : current === "profile" ? "friends"
                                      : current === "signin" ? "settings" : current
-
     function itemFor(name) {
         if (name === "settings")
             return settingsButton
@@ -39,36 +39,32 @@ Glass {
     }
     readonly property Item activeItem: itemFor(section)
 
-    // Gliding marker behind the active button.
+    // The active tile and the marker glide together.
     Rectangle {
-        id: marker
+        id: tile
         visible: rail.activeItem !== null
-        width: 48; height: 48; radius: 24
+        width: 48; height: 48; radius: K.rCard
         x: (rail.width - width) / 2
-        // Layout positions are properties, so the marker follows reactively.
+        // Layout positions are properties, so the tile follows reactively.
         y: rail.activeItem ? column.y + rail.activeItem.y + (rail.activeItem.height - height) / 2 : 0
-        color: rail.neutral ? Theme.c.foreground : Theme.c.primary
-        Behavior on color { ColorAnimation { duration: K.slow } }
+        color: K.selected
         Behavior on y { NumberAnimation { duration: K.base; easing.type: K.easing } }
+    }
+    Rectangle {
+        visible: tile.visible
+        x: 3
+        y: tile.y + (tile.height - height) / 2
+        width: 3; height: 20; radius: 2
+        color: rail.neutral ? Theme.c.foreground : Theme.c.accent
+        Behavior on color { ColorAnimation { duration: K.slow } }
     }
 
     ColumnLayout {
         id: column
         anchors.fill: parent
-        anchors.topMargin: 16
-        anchors.bottomMargin: 16
+        anchors.topMargin: 11
+        anchors.bottomMargin: 11
         spacing: 8
-
-        AbstractButton {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.bottomMargin: 14
-            implicitWidth: 44; implicitHeight: 44
-            hoverEnabled: true
-            onClicked: rail.navigate("home", "")
-            Accessible.name: "Katsodi"
-            contentItem: Logo { size: 40; scale: parent.hovered ? 1.06 : 1; Behavior on scale { NumberAnimation { duration: K.fast } } }
-            background: Item {}
-        }
 
         Repeater {
             id: nav
@@ -92,26 +88,12 @@ Glass {
         Item { Layout.fillHeight: true }
 
         // The Katsodi Discord (opens in the browser).
-        AbstractButton {
+        RailButton {
             Layout.alignment: Qt.AlignHCenter
-            implicitWidth: 44; implicitHeight: 44
-            hoverEnabled: true
-            focusPolicy: Qt.StrongFocus
-            Accessible.name: I18n.s.freeWatchJoin
-            ToolTip.visible: hovered
-            ToolTip.delay: 450
-            ToolTip.text: I18n.s.freeWatchTip
+            iconName: "discord"
+            tip: I18n.s.freeWatchTip
+            accessibleName: I18n.s.freeWatchJoin
             onClicked: Links.openExternal(Links.discord)
-            background: Rectangle {
-                radius: 22
-                color: parent.hovered ? "#5865F2" : "transparent"
-                border.width: parent.visualFocus ? 2 : 0
-                border.color: Theme.c.focusRing
-                Behavior on color { ColorAnimation { duration: K.fast } }
-            }
-            contentItem: Item {
-                BrandMark { anchors.centerIn: parent; name: "discord"; size: 22; tint: parent.parent.hovered ? "#ffffff" : "#8C96F8" }
-            }
         }
         RailButton {
             id: settingsButton
@@ -124,41 +106,58 @@ Glass {
         AbstractButton {
             id: account
             Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 6
-            implicitWidth: 44; implicitHeight: 44
+            Layout.topMargin: 4
+            implicitWidth: 48; implicitHeight: 48
             hoverEnabled: true
             focusPolicy: Qt.StrongFocus
             Accessible.name: Account.signedIn ? Account.displayName : I18n.s.signIn
             ToolTip.visible: hovered
             ToolTip.delay: 450
             ToolTip.text: Account.signedIn ? Account.displayName : I18n.s.signIn
-            // Your own profile (the settings are the slider icon above).
+            // Your own profile (the settings are the gear above).
             onClicked: Account.signedIn && Account.username ? rail.navigate("profile", Account.username)
                                                             : rail.navigate(Account.signedIn ? "settings" : "signin", "")
             background: Rectangle {
-                radius: 22
-                color: Theme.c.selected
-                border.width: account.visualFocus ? 2 : (account.hovered ? 1 : 0)
-                border.color: account.visualFocus ? Theme.c.focusRing : K.strokeStrong
+                radius: K.rCard
+                color: account.hovered ? K.hover : "transparent"
+                border.width: account.visualFocus ? 2 : 0
+                border.color: Theme.c.focusRing
             }
             contentItem: Item {
-                Avatar {
+                Rectangle {
                     anchors.centerIn: parent
-                    size: 44
-                    userId: Account.userId
-                    hasAvatar: Account.signedIn && Account.hasAvatar
-                    initials: Account.signedIn && Account.displayName ? Account.displayName.charAt(0).toUpperCase() : "K"
+                    width: 36; height: 36; radius: 18
+                    color: K.selected
+                    Avatar {
+                        anchors.centerIn: parent
+                        visible: Account.signedIn
+                        size: 36
+                        userId: Account.userId
+                        hasAvatar: Account.signedIn && Account.hasAvatar
+                        initials: Account.displayName ? Account.displayName.charAt(0).toUpperCase() : "K"
+                    }
+                    Icon {
+                        anchors.centerIn: parent
+                        visible: !Account.signedIn
+                        name: "signin"
+                        filled: true
+                        size: 22
+                        color: K.text
+                    }
+                    // The connection dot.
+                    Rectangle {
+                        visible: Account.signedIn
+                        width: 10; height: 10; radius: 5
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.rightMargin: -1
+                        anchors.bottomMargin: -1
+                        border.width: 2
+                        border.color: Theme.c.surface
+                        color: Account.server === "online" ? Theme.c.success
+                               : Account.server === "checking" ? Theme.c.mutedForeground : Theme.c.warning
+                    }
                 }
-            }
-            // Connection dot.
-            Rectangle {
-                width: 10; height: 10; radius: 5
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                border.width: 2
-                border.color: K.glassStrong
-                color: Account.server === "online" ? Theme.c.success
-                       : Account.server === "checking" ? Theme.c.mutedForeground : Theme.c.warning
             }
         }
     }
@@ -167,21 +166,21 @@ Glass {
         id: button
         property string iconName
         property string tip
+        property string accessibleName: tip
         property bool on: false
         implicitWidth: 48
         implicitHeight: 48
         hoverEnabled: true
         focusPolicy: Qt.StrongFocus
-        Accessible.name: tip
+        Accessible.name: accessibleName
         Accessible.role: Accessible.Button
         ToolTip.visible: hovered
         ToolTip.delay: 450
         ToolTip.text: tip
-        scale: down ? 0.9 : 1
-        Behavior on scale { NumberAnimation { duration: K.fast; easing.type: K.easing } }
+        transform: Translate { y: button.down ? 1 : 0 }
         background: Rectangle {
-            radius: 24
-            color: button.hovered && !button.on ? K.glassHover : "transparent"
+            radius: K.rCard
+            color: button.hovered && !button.on ? K.hover : "transparent"
             border.width: button.visualFocus ? 2 : 0
             border.color: Theme.c.focusRing
             Behavior on color { ColorAnimation { duration: K.fast } }
@@ -190,8 +189,9 @@ Glass {
             Icon {
                 anchors.centerIn: parent
                 name: button.iconName
-                size: 21
-                color: button.on ? (rail.neutral ? Theme.c.background : Theme.c.primaryForeground) : (button.hovered ? Theme.c.foreground : Theme.c.mutedForeground)
+                filled: true
+                size: 24
+                color: button.on || button.hovered ? K.text : K.muted
                 Behavior on color { ColorAnimation { duration: K.fast } }
             }
         }

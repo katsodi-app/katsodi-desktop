@@ -129,6 +129,16 @@ qt_add_resources(katsodi_core "katsodi_data"
     resources/fonts/manrope-cyrillic-ext.ttf
     resources/fonts/Oswald.ttf
     resources/icons/logo.svg
+    resources/icons/phosphor/bookmark.svg
+    resources/icons/phosphor/discord.svg
+    resources/icons/phosphor/friends.svg
+    resources/icons/phosphor/gear.svg
+    resources/icons/phosphor/home.svg
+    resources/icons/phosphor/music.svg
+    resources/icons/phosphor/search.svg
+    resources/icons/phosphor/sign-in.svg
+    resources/icons/phosphor/sparkle.svg
+    resources/icons/phosphor/users.svg
     resources/player/next.svg
     resources/player/note.svg
     resources/player/plus.svg
@@ -218,6 +228,7 @@ qt_add_qml_module(katsodi
     qml/shell/MusicBar.qml
     qml/shell/NowPlaying.qml
     qml/shell/SearchOverlay.qml
+    qml/shell/SettingsDialog.qml
     qml/shell/TitleBar.qml
     qml/shell/ResizeFrame.qml
     qml/screens/HomeScreen.qml

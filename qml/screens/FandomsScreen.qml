@@ -25,7 +25,6 @@ Scroller {
             title: I18n.s.fandomsDisplay
             accent: I18n.s.fandomsAccent
             lead: I18n.s.fandomsIntro
-            size: Math.max(44, Math.min(88, page.width * 0.07))
         }
 
         // Category pills scroll sideways on narrow windows.

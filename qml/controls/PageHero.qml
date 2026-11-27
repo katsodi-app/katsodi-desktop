@@ -3,53 +3,28 @@ import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// Overview headline: condensed Oswald words with the last word in the
-// accent colour, a pill badge above and a lead below.
+// Overview headline (the redesign's PageHero): a quiet overline, condensed
+// Oswald words with the last word in the accent colour, a short lead and the
+// actions. Compact: the hero stays within about 180 px.
 ColumnLayout {
     id: hero
     property string badge
     property string title
     property string accent
     property string lead
-    property int size: 72
+    property int size: 48
     default property alias actions: actionRow.data
-    spacing: 18
+    spacing: 10
 
-    // Badge pill with a breathing dot (still when motion is reduced).
-    Rectangle {
+    Text {
         visible: hero.badge.length > 0
-        implicitHeight: 32
-        implicitWidth: badgeRow.implicitWidth + 28
-        radius: 16
-        color: K.glass
-        border.width: 1
-        border.color: K.stroke
-        Row {
-            id: badgeRow
-            anchors.centerIn: parent
-            spacing: 8
-            Rectangle {
-                width: 8; height: 8; radius: 4
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.c.accent
-                SequentialAnimation on opacity {
-                    running: !K.still
-                    loops: 3 // breathes a few times, then rests (idle windows do not redraw)
-                    NumberAnimation { to: 0.35; duration: 1200; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 1; duration: 1200; easing.type: Easing.InOutSine }
-                }
-            }
-            Text {
-                text: hero.badge
-                color: K.text
-                font.family: Theme.fontFamily
-                font.pixelSize: 12
-                font.weight: Font.Medium
-            }
-        }
+        text: hero.badge
+        color: K.muted
+        font.family: Theme.fontFamily
+        font.pixelSize: 13
+        font.weight: Font.DemiBold
     }
 
-    // Title: Oswald, tight, with the accent word on the same line.
     Flow {
         Layout.fillWidth: true
         spacing: hero.size * 0.22
@@ -57,10 +32,10 @@ ColumnLayout {
             text: hero.title
             color: K.text
             font.family: Theme.displayFamily
+            font.capitalization: Font.AllUppercase
             font.pixelSize: hero.size
-            font.weight: Font.Bold
-            font.letterSpacing: -hero.size * 0.01
-            lineHeight: 0.95
+            font.weight: Font.DemiBold
+            lineHeight: 1
             Accessible.role: Accessible.Heading
             Accessible.name: hero.title + " " + hero.accent
         }
@@ -69,10 +44,10 @@ ColumnLayout {
             text: hero.accent
             color: Theme.c.accent
             font.family: Theme.displayFamily
+            font.capitalization: Font.AllUppercase
             font.pixelSize: hero.size
-            font.weight: Font.Bold
-            font.letterSpacing: -hero.size * 0.01
-            lineHeight: 0.95
+            font.weight: Font.DemiBold
+            lineHeight: 1
         }
     }
 
@@ -83,15 +58,16 @@ ColumnLayout {
         text: hero.lead
         color: K.muted
         font.family: Theme.fontFamily
-        font.pixelSize: 16
-        lineHeight: 1.45
+        font.pixelSize: 14
+        font.weight: Font.Medium
+        lineHeight: 1.3
         wrapMode: Text.WordWrap
     }
 
     RowLayout {
         id: actionRow
-        spacing: 12
+        spacing: 16
         visible: children.length > 0
-        Layout.topMargin: 4
+        Layout.topMargin: 14
     }
 }

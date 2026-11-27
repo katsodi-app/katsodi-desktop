@@ -63,7 +63,6 @@ Scroller {
             title: I18n.s.libraryDisplay
             accent: I18n.s.libraryAccent
             lead: I18n.s.libraryIntro
-            size: Math.max(44, Math.min(88, page.width * 0.07))
             KButton { kind: "accent"; text: I18n.s.homeCreate; iconName: "plus"; onClicked: page.createRequested() }
         }
 

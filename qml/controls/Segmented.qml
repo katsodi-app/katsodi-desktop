@@ -10,12 +10,12 @@ Rectangle {
     property var model: []
     property string current: ""
     signal selected(string value)
-    implicitHeight: 42
+    implicitHeight: K.hControl
     implicitWidth: row.implicitWidth + 8
-    radius: height / 2
-    color: K.glass
+    radius: K.rSmall
+    color: K.raised
     border.width: 1
-    border.color: K.stroke
+    border.color: K.hairline
     Accessible.role: Accessible.PageTabList
 
     readonly property Item currentItem: {
@@ -29,8 +29,8 @@ Rectangle {
         id: highlight
         y: 4
         height: root.height - 8
-        radius: height / 2
-        color: Theme.c.foreground
+        radius: K.rSmall - 3
+        color: K.light
         visible: root.currentItem !== null
         x: root.currentItem ? root.currentItem.x + row.x : 4
         width: root.currentItem ? root.currentItem.width : 0
@@ -50,7 +50,7 @@ Rectangle {
                 required property var modelData
                 readonly property bool on: modelData.value === root.current
                 height: root.height - 8
-                width: label.implicitWidth + 32
+                width: Math.max(label.implicitWidth + 32, 72)
                 hoverEnabled: true
                 focusPolicy: Qt.StrongFocus
                 Accessible.role: Accessible.PageTab
@@ -61,15 +61,15 @@ Rectangle {
                     id: label
                     text: option.modelData.label
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13
+                    font.pixelSize: 14
                     font.weight: Font.DemiBold
-                    color: option.on ? Theme.c.background : (option.hovered ? Theme.c.foreground : Theme.c.mutedForeground)
+                    color: option.on ? K.onLight : (option.hovered ? Theme.c.foreground : Theme.c.mutedForeground)
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     Behavior on color { ColorAnimation { duration: K.fast } }
                 }
                 background: Rectangle {
-                    radius: height / 2
+                    radius: K.rSmall - 3
                     color: "transparent"
                     border.width: option.visualFocus ? 2 : 0
                     border.color: Theme.c.focusRing

@@ -10,29 +10,35 @@ Button {
     id: control
     property string kind: "primary"
     property bool small: false
+    /** 48 high: the main action of a hero or a sign-in form. */
+    property bool large: false
     /** Corner radius; -1 keeps the pill. */
     property real corner: -1
     property string iconName: ""
-    implicitHeight: small ? 36 : 46
-    leftPadding: small ? 16 : 22
+    implicitHeight: small ? K.hSmall : large ? K.hLarge : K.hControl
+    leftPadding: small ? 12 : 16
     rightPadding: leftPadding
     font.family: Theme.fontFamily
-    font.pixelSize: small ? 12 : 13
-    font.weight: Font.Bold
+    font.pixelSize: small ? 13 : 14
+    font.weight: Font.DemiBold
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     Accessible.name: text
 
-    readonly property color fill: kind === "primary" ? Theme.c.foreground
-                                 : kind === "accent" ? Theme.c.primary
-                                 : kind === "ghost" ? (hovered ? K.glassHover : K.glass)
-                                 : (hovered ? K.glass : "transparent")
-    readonly property color ink: kind === "primary" ? Theme.c.background
+    // primary: the bright neutral (media actions); accent: the palette colour
+    // (room and social actions); ghost: a raised surface; danger; quiet: text.
+    readonly property color fill: kind === "primary" ? (hovered ? Qt.lighter(K.light, 1.04) : K.light)
+                                 : kind === "accent" ? (hovered ? Qt.lighter(Theme.c.primary, 1.06) : Theme.c.primary)
+                                 : kind === "danger" ? Qt.alpha(Theme.c.danger, hovered ? 0.24 : 0.16)
+                                 : kind === "ghost" ? (hovered ? K.hover : K.raised)
+                                 : (hovered ? K.hover : "transparent")
+    readonly property color ink: kind === "primary" ? K.onLight
                                 : kind === "accent" ? Theme.c.primaryForeground
+                                : kind === "danger" ? Theme.c.danger
                                 : Theme.c.foreground
 
-    scale: down ? 0.96 : (hovered && enabled ? 1.02 : 1)
-    Behavior on scale { NumberAnimation { duration: K.fast; easing.type: K.easing } }
+    // Presses sink 1 px.
+    transform: Translate { y: control.down ? 1 : 0 }
 
     contentItem: RowLayout {
         spacing: 8
@@ -40,7 +46,7 @@ Button {
         Icon {
             visible: control.iconName !== ""
             name: control.iconName
-            size: control.small ? 15 : 17
+            size: control.small ? 16 : 18
             color: control.ink
             Layout.alignment: Qt.AlignVCenter
         }
@@ -56,16 +62,16 @@ Button {
         }
     }
     background: Rectangle {
-        radius: control.corner >= 0 ? control.corner : height / 2
+        radius: control.corner >= 0 ? control.corner : K.rSmall
         color: control.fill
         opacity: control.enabled ? 1 : 0.5
         border.width: control.kind === "ghost" ? 1 : 0
-        border.color: control.hovered ? K.strokeStrong : K.stroke
+        border.color: K.hairline
         Behavior on color { ColorAnimation { duration: K.fast } }
         Rectangle {
             anchors.fill: parent
             anchors.margins: -4
-            radius: control.corner >= 0 ? control.corner + 3 : height / 2
+            radius: (control.corner >= 0 ? control.corner : K.rSmall) + 3
             color: "transparent"
             border.width: 2
             border.color: Theme.c.focusRing

@@ -1,15 +1,24 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Shapes
 import Katsodi.App
 import Katsodi.Ui
 
-// Line icons drawn natively on a 24-unit grid (Lucide-like strokes).
+// Line icons drawn natively on a 24-unit grid (Lucide-like strokes). With
+// `filled`, the sections' solid Phosphor marks (Phosphor Icons 2.1.1, MIT)
+// tinted in `color` (the rail). Play, next and previous are solid shapes.
 Item {
     id: icon
     property string name: "home"
     property color color: Theme.c.foreground
     property real stroke: 1.8
     property int size: 20
+    /** The solid Phosphor mark, where the name has one (the rail's sections). */
+    property bool filled: false
+    readonly property var solids: ({ home: "home", rooms: "users", fandoms: "sparkle", music: "music", library: "bookmark",
+                                     friends: "friends", search: "search", settings: "gear", discord: "discord", signin: "sign-in" })
+    readonly property string solid: filled && solids[name] ? "qrc:/katsodi/icons/phosphor/" + solids[name] + ".svg" : ""
+    readonly property bool solidShape: name === "play" || name === "next" || name === "previous"
     implicitWidth: size
     implicitHeight: size
 
@@ -51,7 +60,8 @@ Item {
         theater: "M3.5 5 H20.5 V19 H3.5 Z M15 5 V19",
         chat: "M4 5 H20 V16 H11 L7 20 V16 H4 Z",
         down: "M5 9 L12 16 L19 9",
-        play: "M7 4.5 L19 12 L7 19.5 Z",
+        // The triangle sits on its centroid (x = 12): it looks centred in a disc.
+        play: "M7.5 4.5 L21 12 L7.5 19.5 Z",
         pause: "M8 5 V19 M16 5 V19",
         queue: "M4 6 H20 M4 12 H20 M4 18 H13 M17 15.5 L21 18 L17 20.5 Z",
         link: "M10 14 A4.5 4.5 0 0 0 16.4 14 L19.5 10.9 A4.5 4.5 0 0 0 13.1 4.5 L11.5 6.1 M14 10 A4.5 4.5 0 0 0 7.6 10 L4.5 13.1 A4.5 4.5 0 0 0 10.9 19.5 L12.5 17.9",
@@ -81,7 +91,26 @@ Item {
         clock: "M12 21 A9 9 0 1 0 12 3 A9 9 0 1 0 12 21 M12 7 V12 L15.5 14"
     })
 
+    Image {
+        id: mark
+        visible: false
+        anchors.centerIn: parent
+        width: icon.size
+        height: icon.size
+        source: icon.solid
+        sourceSize: Qt.size(icon.size * 2, icon.size * 2)
+        smooth: true
+    }
+    MultiEffect {
+        visible: icon.solid !== ""
+        anchors.fill: mark
+        source: mark
+        colorization: 1
+        colorizationColor: icon.color
+    }
+
     Shape {
+        visible: icon.solid === ""
         anchors.centerIn: parent
         width: 24
         height: 24
@@ -90,7 +119,7 @@ Item {
         ShapePath {
             strokeColor: icon.color
             strokeWidth: icon.stroke * 24 / icon.size
-            fillColor: "transparent"
+            fillColor: icon.solidShape ? icon.color : "transparent"
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
             PathSvg { path: icon.paths[icon.name] || icon.paths.home }
