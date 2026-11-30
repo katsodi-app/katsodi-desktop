@@ -39,6 +39,7 @@ Popup {
     contentItem: ColumnLayout {
         spacing: 14
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: dialog.title
             color: K.text
@@ -48,6 +49,7 @@ Popup {
             wrapMode: Text.WordWrap
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: dialog.body
             color: K.muted

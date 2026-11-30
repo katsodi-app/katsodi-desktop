@@ -100,6 +100,7 @@ Popup {
                     Layout.fillWidth: true
                     spacing: 4
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: Tune.current.title || ""
                         color: K.text
@@ -109,6 +110,7 @@ Popup {
                         elide: Text.ElideRight
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: Tune.current.artists || ""
                         color: K.muted
@@ -117,6 +119,7 @@ Popup {
                         elide: Text.ElideRight
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         visible: Tune.current.kind === "spotify"
                         text: I18n.s.tuneSpotifyPreview
@@ -126,6 +129,7 @@ Popup {
                         wrapMode: Text.WordWrap
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         visible: Tune.state === "error"
                         text: I18n.s[Tune.errorKey] || I18n.s.tuneError
@@ -146,9 +150,9 @@ Popup {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: view.clock(Tune.position); color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 13 }
+                        Text { textFormat: Text.PlainText; text: view.clock(Tune.position); color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 13 }
                         Item { Layout.fillWidth: true }
-                        Text { text: view.clock(Tune.duration); color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 13 }
+                        Text { textFormat: Text.PlainText; text: view.clock(Tune.duration); color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 13 }
                     }
                 }
                 RowLayout {
@@ -201,6 +205,7 @@ Popup {
                 visible: !view.narrow
                 spacing: 12
                 Text {
+                    textFormat: Text.PlainText
                     text: I18n.s.tuneUpNext
                     color: K.text
                     font.family: Theme.fontFamily
@@ -250,6 +255,7 @@ Popup {
                                 Layout.fillWidth: true
                                 spacing: 1
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: item.modelData.title
                                     color: item.isCurrent ? Theme.c.accent : K.text
@@ -259,6 +265,7 @@ Popup {
                                     elide: Text.ElideRight
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: item.modelData.artists
                                     color: K.muted

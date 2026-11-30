@@ -39,6 +39,7 @@ Popup {
                 Icon { anchors.centerIn: parent; name: "globe"; size: 24; color: Theme.c.warning }
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: I18n.s.browserDisclaimerTitle
                 color: K.text
@@ -70,6 +71,7 @@ Popup {
                         color: index < 4 ? Theme.c.warning : Theme.c.success
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: modelData
                         color: K.text

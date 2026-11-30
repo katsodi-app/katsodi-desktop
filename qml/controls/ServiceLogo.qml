@@ -40,6 +40,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
     }
     Text {
+        textFormat: Text.PlainText
         anchors.verticalCenter: parent.verticalCenter
         text: logo.names[logo.service] || logo.service
         color: logo.tint.a > 0 ? logo.tint : (logo.letters[logo.service] || K.text)

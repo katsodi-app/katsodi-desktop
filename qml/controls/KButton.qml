@@ -51,6 +51,7 @@ Button {
             Layout.alignment: Qt.AlignVCenter
         }
         Text {
+            textFormat: Text.PlainText
             text: control.text
             visible: text.length > 0
             font: control.font

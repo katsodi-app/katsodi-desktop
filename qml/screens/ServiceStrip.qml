@@ -42,6 +42,7 @@ ColumnLayout {
                     Layout.minimumWidth: 0
                     spacing: 6
                     Text {
+                        textFormat: Text.PlainText
                         Layout.leftMargin: 8
                         text: group.modelData.label
                         color: K.faint

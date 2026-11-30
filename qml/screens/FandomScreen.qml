@@ -69,6 +69,7 @@ Item {
                         border.width: 1
                         border.color: K.stroke
                         Text {
+                            textFormat: Text.PlainText
                             id: category
                             anchors.centerIn: parent
                             text: page.labels[page.fandom.category] || ""
@@ -79,6 +80,7 @@ Item {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: page.fandom.name || ""
                         color: K.text
@@ -120,6 +122,7 @@ Item {
                     spacing: 12
                     SectionTitle { Layout.fillWidth: true; iconName: "library"; title: I18n.s.fandomAbout }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: page.fandom.summary || I18n.s.fandomNoInfo
                         color: page.fandom.summary ? K.text : K.muted
@@ -138,6 +141,7 @@ Item {
                             spacing: 6
                             Icon { anchors.verticalCenter: parent.verticalCenter; name: "link"; size: 14; color: K.muted }
                             Text {
+                                textFormat: Text.PlainText
                                 text: I18n.s.fandomSource + (page.fandom.checked ? " · " + page.fandom.checked : "")
                                 color: parent.parent.hovered ? K.text : K.muted
                                 font.family: Theme.fontFamily
@@ -155,6 +159,7 @@ Item {
                 title: I18n.s.fandomRooms + (page.rooms.length ? " · " + page.rooms.length : "")
             }
             Text {
+                textFormat: Text.PlainText
                 visible: page.rooms.length === 0
                 text: I18n.s.fandomNoRooms
                 color: K.muted

@@ -30,6 +30,7 @@ CheckBox {
         }
     }
     contentItem: Text {
+        textFormat: Text.PlainText
         leftPadding: control.indicator.width + 12
         text: control.text
         font: control.font

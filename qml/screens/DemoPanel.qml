@@ -109,8 +109,9 @@ ColumnLayout {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
-                        Text { text: I18n.s.stageScreen; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 20; font.weight: Font.Bold }
+                        Text { textFormat: Text.PlainText; text: I18n.s.stageScreen; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 20; font.weight: Font.Bold }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: I18n.s.demoIdle
                             color: K.muted
@@ -133,8 +134,9 @@ ColumnLayout {
                         anchors.top: parent.top
                         anchors.margins: 16
                         spacing: 10
-                        Text { text: I18n.s.demoLinkTitle; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.Bold }
+                        Text { textFormat: Text.PlainText; text: I18n.s.demoLinkTitle; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.Bold }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: I18n.s.demoLinkHint
                             color: K.muted
@@ -179,8 +181,9 @@ ColumnLayout {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 4
-                            Text { text: I18n.s.demoWindowTitle; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.Bold }
+                            Text { textFormat: Text.PlainText; text: I18n.s.demoWindowTitle; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.Bold }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: I18n.s.demoWindowHint
                                 color: K.muted
@@ -199,6 +202,7 @@ ColumnLayout {
                     }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: I18n.s.demoViewOnlyNote
                     color: K.faint
@@ -207,6 +211,7 @@ ColumnLayout {
                     wrapMode: Text.WordWrap
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: Demo.errorKey !== ""
                     text: I18n.s[Demo.errorKey] || I18n.s.errorServer
                     color: Theme.c.danger
@@ -244,6 +249,7 @@ ColumnLayout {
             Icon { anchors.centerIn: parent; name: "globe"; size: 32; color: Theme.c.accent }
         }
         Text {
+            textFormat: Text.PlainText
             Layout.alignment: Qt.AlignHCenter
             text: I18n.s.browserStart
             color: K.text
@@ -252,6 +258,7 @@ ColumnLayout {
             font.weight: Font.Bold
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.maximumWidth: 560
             Layout.alignment: Qt.AlignHCenter
@@ -291,7 +298,7 @@ ColumnLayout {
             Layout.alignment: Qt.AlignHCenter
             visible: Room.canControl && Browser.available
             spacing: 10
-            Text { text: I18n.s.browserQualityLabel; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
+            Text { textFormat: Text.PlainText; text: I18n.s.browserQualityLabel; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
             Segmented {
                 model: [{ value: "720", label: "720p" }, { value: "1080", label: "1080p" }]
                 current: String(Prefs.browserQuality)
@@ -299,7 +306,7 @@ ColumnLayout {
                 Accessible.name: I18n.s.browserQualityLabel
             }
             Item { implicitWidth: 6 }
-            Text { text: I18n.s.browserFpsLabel; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
+            Text { textFormat: Text.PlainText; text: I18n.s.browserFpsLabel; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
             Segmented {
                 model: [{ value: "15", label: "15" }, { value: "30", label: "30" }]
                 current: String(Prefs.browserFramesPerSecond)
@@ -308,6 +315,7 @@ ColumnLayout {
             }
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.maximumWidth: 560
             Layout.alignment: Qt.AlignHCenter
@@ -320,6 +328,7 @@ ColumnLayout {
             font.pixelSize: 12
         }
         Text {
+            textFormat: Text.PlainText
             Layout.alignment: Qt.AlignHCenter
             visible: Room.canControl && !Browser.available
             text: I18n.s.browserUnavailable
@@ -328,6 +337,7 @@ ColumnLayout {
             font.pixelSize: 12
         }
         Text {
+            textFormat: Text.PlainText
             Layout.alignment: Qt.AlignHCenter
             visible: Demo.errorKey !== ""
             text: I18n.s[Demo.errorKey] || I18n.s.errorServer
@@ -353,6 +363,7 @@ ColumnLayout {
             color: K.muted
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.maximumWidth: 520
             Layout.alignment: Qt.AlignHCenter
@@ -388,6 +399,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: Room.demoMine ? I18n.s.demoPendingMine : I18n.s.demoPendingHost.replace("{name}", Room.demoUserName)
                     color: K.text
@@ -397,6 +409,7 @@ ColumnLayout {
                     wrapMode: Text.WordWrap
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: Room.demoUrl
                     color: K.muted
@@ -441,6 +454,7 @@ ColumnLayout {
             color: Room.demoStatus === "live" ? Theme.c.danger : K.muted
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: Demo.browserSession ? (Browser.title || I18n.s.browserStart)
                   : Demo.sharing ? I18n.s.demoYouShare
@@ -527,6 +541,7 @@ ColumnLayout {
                     HoverHandler { id: tabHover }
                     TapHandler { onTapped: Browser.selectTab(tabChip.modelData.id) }
                     Text {
+                        textFormat: Text.PlainText
                         id: tabLabel
                         anchors.left: parent.left
                         anchors.leftMargin: 12
@@ -754,6 +769,7 @@ ColumnLayout {
             width: controlLabel.implicitWidth + 22
             color: Qt.alpha("#000000", 0.6)
             Text {
+                textFormat: Text.PlainText
                 id: controlLabel
                 anchors.centerIn: parent
                 text: Demo.canControl ? I18n.s.browserYouControl : ""
@@ -773,6 +789,7 @@ ColumnLayout {
             width: selfLabel.implicitWidth + 22
             color: Qt.alpha("#000000", 0.6)
             Text {
+                textFormat: Text.PlainText
                 id: selfLabel
                 anchors.centerIn: parent
                 text: I18n.s.demoSelfPreview
@@ -795,6 +812,7 @@ ColumnLayout {
             onClicked: Demo.remoteAudioMuted = !Demo.remoteAudioMuted
         }
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             width: parent.width - 40
             visible: !Demo.sharing && !Demo.remote
@@ -809,6 +827,7 @@ ColumnLayout {
         }
     }
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: panel.running && panel.ours && (Demo.sharing || (Demo.errorKey !== "" && Demo.state !== "error"))
         text: Demo.errorKey !== "" ? (I18n.s[Demo.errorKey] || I18n.s.errorServer)
@@ -822,6 +841,7 @@ ColumnLayout {
     }
 
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: panel.running && panel.ours && !Demo.sharing && Demo.remote
         text: Demo.browserDemo ? (Demo.canControl ? I18n.s.browserYouControl : I18n.s.browserViewOnly)

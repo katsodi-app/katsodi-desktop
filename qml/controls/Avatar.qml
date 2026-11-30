@@ -29,6 +29,7 @@ Item {
             visible: avatar.ringed
         }
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             visible: picture.status !== Image.Ready
             text: avatar.initials || "K"

@@ -86,6 +86,7 @@ Popup {
                                 Icon { anchors.verticalCenter: parent.verticalCenter; name: tabButton.modelData.icon; size: 17
                                        color: tabButton.on ? K.text : K.muted }
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: tabButton.modelData.label
                                     color: tabButton.on ? K.text : K.muted
@@ -172,6 +173,7 @@ Popup {
                             color: K.muted
                         }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: tile.modelData.name
                             color: K.text
@@ -189,6 +191,7 @@ Popup {
                 running: visible && !K.still
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 visible: !Demo.loadingSources && grid.count === 0
                 text: I18n.s.demoNoSources
@@ -212,7 +215,7 @@ Popup {
                 spacing: 18
                 ColumnLayout {
                     spacing: 6
-                    Text { text: I18n.s.demoQuality; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Bold }
+                    Text { textFormat: Text.PlainText; text: I18n.s.demoQuality; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Bold }
                     Segmented {
                         model: [{ value: "720", label: "720p" }, { value: "1080", label: "1080p" }]
                         current: String(Demo.quality)
@@ -221,7 +224,7 @@ Popup {
                 }
                 ColumnLayout {
                     spacing: 6
-                    Text { text: I18n.s.demoSmooth; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Bold }
+                    Text { textFormat: Text.PlainText; text: I18n.s.demoSmooth; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Bold }
                     Segmented {
                         model: [{ value: "15", label: "15 fps" }, { value: "30", label: "30 fps" }]
                         current: String(Demo.framesPerSecond)
@@ -231,7 +234,7 @@ Popup {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 6
-                    Text { text: I18n.s.demoAudio; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Bold }
+                    Text { textFormat: Text.PlainText; text: I18n.s.demoAudio; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Bold }
                     KSwitch {
                         checked: Demo.shareAudio
                         onToggled: Demo.shareAudio = checked

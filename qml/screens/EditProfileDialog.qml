@@ -60,6 +60,7 @@ Popup {
             width: scroller.availableWidth
             spacing: 14
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 Layout.margins: 24
                 Layout.bottomMargin: 0
@@ -101,6 +102,7 @@ Popup {
                                   enabled: !People.busy; onClicked: People.removeMedia("banner") }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: I18n.s.profilePictureHint
                         color: K.muted
@@ -126,11 +128,12 @@ Popup {
                 columns: 2
                 columnSpacing: 12
                 rowSpacing: 6
-                Text { text: I18n.s.profileNameLabel; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
-                Text { text: I18n.s.profileUsernameLabel; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                Text { textFormat: Text.PlainText; text: I18n.s.profileNameLabel; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                Text { textFormat: Text.PlainText; text: I18n.s.profileUsernameLabel; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
                 KTextField { id: nameField; Layout.fillWidth: true; maximumLength: 40 }
                 KTextField { id: usernameField; Layout.fillWidth: true; maximumLength: 24; iconName: "friends" }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.columnSpan: 2
                     visible: !dialog.nameOk || !dialog.usernameOk
                     text: !dialog.nameOk ? I18n.s.profileNameRule : I18n.s.profileUsernameRule
@@ -144,7 +147,7 @@ Popup {
                 Layout.leftMargin: 24
                 Layout.rightMargin: 24
                 spacing: 6
-                Text { text: I18n.s.profileAbout + "  ·  " + bioField.length + "/280"; color: K.muted
+                Text { textFormat: Text.PlainText; text: I18n.s.profileAbout + "  ·  " + bioField.length + "/280"; color: K.muted
                        font.family: Theme.fontFamily; font.pixelSize: 12 }
                 TextArea {
                     id: bioField
@@ -171,7 +174,7 @@ Popup {
                 Layout.leftMargin: 24
                 Layout.rightMargin: 24
                 spacing: 8
-                Text { text: I18n.s.profileFandoms + "  ·  " + dialog.chosen.length + "/30"; color: K.muted
+                Text { textFormat: Text.PlainText; text: I18n.s.profileFandoms + "  ·  " + dialog.chosen.length + "/30"; color: K.muted
                        font.family: Theme.fontFamily; font.pixelSize: 12 }
                 KTextField { id: search; Layout.fillWidth: true; iconName: "search"; placeholderText: I18n.s.profileFandomSearch }
                 // The list scrolls in its own box (about four rows), so Save stays in reach.
@@ -213,7 +216,7 @@ Popup {
                                     rightPadding: 12
                                     background: Rectangle { radius: 16; color: parent.on ? Theme.c.primary : (parent.hovered ? K.glassHover : K.glass)
                                                             border.width: 1; border.color: parent.on ? Theme.c.primary : K.stroke }
-                                    contentItem: Text { text: parent.name; color: parent.on ? Theme.c.primaryForeground : K.text
+                                    contentItem: Text { textFormat: Text.PlainText; text: parent.name; color: parent.on ? Theme.c.primaryForeground : K.text
                                                         font.family: Theme.fontFamily; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter }
                                     onClicked: dialog.toggle(fandomId)
                                 }
@@ -224,6 +227,7 @@ Popup {
             }
 
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 Layout.leftMargin: 24
                 visible: People.outcome !== "" && People.outcome !== "profileSaved"

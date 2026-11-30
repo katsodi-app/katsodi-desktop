@@ -76,6 +76,7 @@ Scroller {
                         Keys.onReturnPressed: page.searchRequested(text)
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.rightMargin: 12
                         text: "Ctrl K"
                         color: K.faint
@@ -110,6 +111,7 @@ Scroller {
             onActivated: page.navigate("rooms", "")
         }
         Text {
+            textFormat: Text.PlainText
             Layout.leftMargin: page.side
             visible: !Rooms.loading && Rooms.total === 0
             text: Rooms.errorKey ? (I18n.s[Rooms.errorKey] || I18n.s.errorServer) : I18n.s.roomsEmpty

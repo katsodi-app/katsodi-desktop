@@ -59,6 +59,7 @@ RowLayout {
                         border.width: modelData.speaking ? 2 : 0
                         border.color: Theme.c.success
                         Text {
+                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: modelData.initial
                             color: Theme.c.accent
@@ -123,7 +124,7 @@ RowLayout {
             background: Glass { solid: true; radius: K.rCard }
             contentItem: ColumnLayout {
                 spacing: 8
-                Text { text: I18n.s.voiceInput; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Bold }
+                Text { textFormat: Text.PlainText; text: I18n.s.voiceInput; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Bold }
                 ComboBox {
                     Layout.fillWidth: true
                     model: Voice.inputs
@@ -132,7 +133,7 @@ RowLayout {
                     onActivated: Voice.setInput(currentValue)
                     Accessible.name: I18n.s.voiceInput
                 }
-                Text { text: I18n.s.voiceOutput; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Bold }
+                Text { textFormat: Text.PlainText; text: I18n.s.voiceOutput; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Bold }
                 ComboBox {
                     Layout.fillWidth: true
                     model: Voice.outputs
@@ -142,6 +143,7 @@ RowLayout {
                     Accessible.name: I18n.s.voiceOutput
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: I18n.s.voiceNoRecording
                     color: K.muted

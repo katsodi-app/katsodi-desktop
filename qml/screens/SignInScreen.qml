@@ -59,6 +59,7 @@ Item {
                 onAccepted: submit.clicked()
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: Account.errorKey !== "" && Account.state !== "authenticating"
                 text: I18n.s[Account.errorKey] || I18n.s.errorServer
@@ -81,6 +82,7 @@ Item {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: !Account.persistent
                 text: I18n.s.accountSessionOnly

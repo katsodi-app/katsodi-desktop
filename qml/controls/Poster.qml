@@ -22,6 +22,7 @@ Item {
         color: Theme.c.selected
         visible: image.status !== Image.Ready
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             text: poster.initials
             color: Theme.c.accent

@@ -117,6 +117,7 @@ Popup {
                                 spacing: 2
                                 // The group's label before its first entry.
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: entry.index === 0 || dialog.shown[entry.index - 1].group !== entry.modelData.group
                                     Layout.topMargin: entry.index === 0 ? 0 : 12
                                     Layout.leftMargin: 10
@@ -161,6 +162,7 @@ Popup {
                                             color: item.on || item.hovered ? K.text : K.muted
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             Layout.fillWidth: true
                                             text: entry.modelData.label
                                             color: item.on ? K.text : (item.hovered ? K.text : K.muted)
@@ -174,6 +176,7 @@ Popup {
                             }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             visible: dialog.shown.length === 0
                             Layout.leftMargin: 10
                             text: I18n.s.settingsNothing
@@ -233,6 +236,7 @@ Popup {
                             Layout.fillWidth: true
                             spacing: 0
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: Account.signedIn ? Account.displayName : I18n.s.signIn
                                 color: K.text
@@ -242,6 +246,7 @@ Popup {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 visible: Account.signedIn && Account.username !== ""
                                 text: "@" + Account.username
@@ -289,6 +294,7 @@ Popup {
                 spacing: 6
 
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     Layout.rightMargin: 40
                     text: dialog.current.label
@@ -307,6 +313,7 @@ Popup {
                     onNavigate: (name, id) => { dialog.close(); dialog.navigate(name, id) }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: I18n.s.settingsFooter
                     color: K.faint
                     font.family: Theme.fontFamily

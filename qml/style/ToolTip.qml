@@ -28,6 +28,7 @@ T.ToolTip {
     }
 
     contentItem: Text {
+        textFormat: Text.PlainText
         text: control.text
         font.family: Theme.fontFamily
         font.pixelSize: 12

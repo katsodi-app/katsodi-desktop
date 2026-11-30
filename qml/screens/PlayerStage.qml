@@ -116,6 +116,7 @@ ColumnLayout {
                         implicitWidth: 34; implicitHeight: 34
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
@@ -238,6 +239,7 @@ ColumnLayout {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.leftMargin: 8
                         visible: !box.embedOnly
                         text: box.clock(seek.pressed ? seek.value : Player.position)
@@ -248,6 +250,7 @@ ColumnLayout {
                         font.features: { "tnum": 1 }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.leftMargin: 8
                         Layout.fillWidth: true
                         visible: box.embedOnly || (Room.playback === "" && Player.state === "ready")

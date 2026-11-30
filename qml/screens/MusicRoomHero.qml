@@ -204,6 +204,7 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 spacing: 8
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: hero.mix ? I18n.s.musicRoomMixTitle : (Room.playlist.title || Room.name)
                     color: K.text
@@ -216,6 +217,7 @@ Item {
                     wrapMode: Text.WordWrap
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     visible: text !== ""
                     text: hero.mix ? I18n.s.musicRoomMixOf.replace("{names}", hero.contributors.map((p) => p.name).join(", "))
@@ -241,6 +243,7 @@ Item {
                         spacing: 8
                         Icon { name: "music"; size: 15; color: K.text }
                         Text {
+                            textFormat: Text.PlainText
                             text: I18n.s.musicRoomTracks.replace("{n}", hero.rows.length)
                                   + (hero.total > 0 ? "  ·  " + hero.length(hero.total) : "")
                             color: K.text
@@ -280,7 +283,7 @@ Item {
                         anchors.centerIn: parent
                         spacing: 8
                         Icon { name: hero.shared && Player.playing ? "pause" : "play"; size: 17; color: Theme.c.background }
-                        Text { text: hero.shared && Player.playing ? I18n.s.playerPause : I18n.s.musicRoomPlayAll
+                        Text { textFormat: Text.PlainText; text: hero.shared && Player.playing ? I18n.s.playerPause : I18n.s.musicRoomPlayAll
                                color: Theme.c.background; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.DemiBold }
                     }
                 }
@@ -355,6 +358,7 @@ Item {
 
         // What just happened (a load, an error) or why nothing plays.
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.leftMargin: hero.narrow ? 18 : 28
             Layout.rightMargin: hero.narrow ? 18 : 28
@@ -458,6 +462,7 @@ Item {
                         Layout.fillWidth: true
                         spacing: 2
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: row.modelData.info.title || Links.host(row.modelData.url) || row.modelData.url
                             color: K.text
@@ -477,6 +482,7 @@ Item {
                                 initials: row.modelData.addedBy.slice(0, 1).toUpperCase()
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: [row.modelData.info.author || (row.modelData.info.title ? "" : row.modelData.url),
                                        hero.mix && row.modelData.addedBy ? I18n.s.musicRoomFrom.replace("{name}", row.modelData.addedBy) : ""]
@@ -489,6 +495,7 @@ Item {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: text !== ""
                         text: row.current ? (Player.duration > 0 ? hero.clock(Player.duration) : "")
                               : (row.modelData.info.duration || 0) > 0 ? hero.clock(row.modelData.info.duration) : ""
@@ -515,6 +522,7 @@ Item {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 width: parent.width - 60
                 horizontalAlignment: Text.AlignHCenter
@@ -593,6 +601,7 @@ Item {
                             Layout.fillWidth: true
                             spacing: 2
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: hero.shared ? (Room.media.title || Links.host(Room.source)) : I18n.s.musicRoomNothing
                                 color: K.text
@@ -602,6 +611,7 @@ Item {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 visible: text !== ""
                                 text: hero.shared ? (Room.media.author || "") : ""
@@ -647,7 +657,7 @@ Item {
                         Layout.alignment: Qt.AlignHCenter
                         visible: hero.shared && !hero.narrow
                         spacing: 10
-                        Text { text: hero.clock(Player.position); color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 11; font.features: { "tnum": 1 } }
+                        Text { textFormat: Text.PlainText; text: hero.clock(Player.position); color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 11; font.features: { "tnum": 1 } }
                         Scrub {
                             Layout.fillWidth: true
                             implicitHeight: 12
@@ -657,7 +667,7 @@ Item {
                             value: Player.duration > 0 ? Player.position / Player.duration : 0
                             onMoved: (v) => Player.seek(v * Player.duration)
                         }
-                        Text { text: Player.duration > 0 ? hero.clock(Player.duration) : "0:00"; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 11; font.features: { "tnum": 1 } }
+                        Text { textFormat: Text.PlainText; text: Player.duration > 0 ? hero.clock(Player.duration) : "0:00"; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 11; font.features: { "tnum": 1 } }
                     }
                 }
                 RowLayout {
@@ -726,7 +736,7 @@ Item {
                 anchors.centerIn: parent
                 spacing: 8
                 Icon { name: glassButton.iconName; size: 17; color: K.text }
-                Text { visible: glassButton.text !== ""; text: glassButton.text; color: K.text
+                Text { textFormat: Text.PlainText; visible: glassButton.text !== ""; text: glassButton.text; color: K.text
                        font.family: Theme.fontFamily; font.pixelSize: 14; font.weight: Font.DemiBold }
             }
         }

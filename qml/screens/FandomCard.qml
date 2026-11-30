@@ -104,6 +104,7 @@ AbstractButton {
             }
         }
         Text {
+            textFormat: Text.PlainText
             id: label
             anchors.top: poster.bottom
             anchors.topMargin: 10
@@ -116,6 +117,7 @@ AbstractButton {
             elide: Text.ElideRight
         }
         Text {
+            textFormat: Text.PlainText
             anchors.top: label.bottom
             anchors.topMargin: 2
             width: card.tile

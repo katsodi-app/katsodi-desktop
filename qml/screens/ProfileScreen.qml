@@ -33,6 +33,7 @@ Item {
             IconButton { iconName: "back"; tip: I18n.s.back; onClicked: page.back() }
 
             Text {
+                textFormat: Text.PlainText
                 visible: !People.profileLoading && People.profileErrorKey !== ""
                 Layout.fillWidth: true
                 text: I18n.s.profileHidden
@@ -88,6 +89,7 @@ Item {
                     Layout.topMargin: 56
                     spacing: 6
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: page.p.displayName || ""
                         color: K.text
@@ -97,6 +99,7 @@ Item {
                         elide: Text.ElideRight
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: "@" + (page.p.username || "")
                               + (page.p.createdAt ? "  ·  " + I18n.s.profileSince.replace("{date}", page.p.createdAt) : "")
                         color: K.muted
@@ -132,6 +135,7 @@ Item {
                             border.width: 1
                             border.color: K.stroke
                             Text {
+                                textFormat: Text.PlainText
                                 id: state
                                 anchors.centerIn: parent
                                 text: page.p.relation === "friend" ? I18n.s.profileFriend
@@ -175,6 +179,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         Text {
+                            textFormat: Text.PlainText
                             text: I18n.s.profileLevel.replace("{n}", page.p.level || 1)
                             color: K.text
                             font.family: Theme.displayFamily
@@ -183,6 +188,7 @@ Item {
                         }
                         Item { Layout.fillWidth: true }
                         Text {
+                            textFormat: Text.PlainText
                             text: I18n.s.profileAchievements.replace("{u}", page.p.unlocked || 0).replace("{n}", page.p.achievements || 0)
                             color: K.muted
                             font.family: Theme.fontFamily
@@ -203,6 +209,7 @@ Item {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: I18n.s.profileXp.replace("{into}", page.p.intoLevel || 0).replace("{next}", page.p.nextLevel || 1)
                         color: K.muted
                         font.family: Theme.fontFamily
@@ -218,6 +225,7 @@ Item {
                 spacing: 8
                 SectionTitle { Layout.fillWidth: true; iconName: "library"; title: I18n.s.profileAbout }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: page.p.bio || I18n.s.profileNoBio
                     color: page.p.bio ? K.text : K.muted
@@ -259,6 +267,7 @@ Item {
                                 border.color: K.stroke
                             }
                             contentItem: Text {
+                                textFormat: Text.PlainText
                                 leftPadding: 14; rightPadding: 14; topPadding: 7; bottomPadding: 7
                                 text: chip.label
                                 color: K.text

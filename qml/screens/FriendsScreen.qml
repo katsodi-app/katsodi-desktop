@@ -38,6 +38,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: !Account.signedIn
                 text: I18n.s.friendsSignIn
                 color: K.muted
@@ -77,6 +78,7 @@ Item {
                     }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     visible: text !== ""
                     text: page.invalidName ? I18n.s.friendsInvalidName
@@ -139,6 +141,7 @@ Item {
             title: section.title + (section.model.length ? " · " + section.model.length : "")
         }
         Text {
+            textFormat: Text.PlainText
             visible: section.model.length === 0 && section.empty !== ""
             text: section.empty
             color: K.muted
@@ -171,13 +174,14 @@ Item {
                             Rectangle {
                                 implicitWidth: 42; implicitHeight: 42; radius: 21
                                 color: Theme.c.selected
-                                Text { anchors.centerIn: parent; text: row.modelData.initials || "K"; color: Theme.c.accent
+                                Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: row.modelData.initials || "K"; color: Theme.c.accent
                                        font.family: Theme.displayFamily; font.pixelSize: 17; font.weight: Font.Bold }
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 1
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: row.modelData.name
                                     color: K.text
@@ -187,6 +191,7 @@ Item {
                                     elide: Text.ElideRight
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: "@" + row.modelData.username
                                           + (row.modelData.since ? "  ·  " + I18n.s.friendsSince.replace("{date}", row.modelData.since) : "")

@@ -113,6 +113,7 @@ Item {
                             spacing: 6
                             Icon { Layout.leftMargin: 4; name: "back"; size: 14; color: K.text }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: Room.name
                                 color: K.text
@@ -169,6 +170,7 @@ Item {
                         Layout.fillWidth: true
                         spacing: 0
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: Room.media.title || (Room.source ? Links.host(Room.source) : "")
                             color: K.text
@@ -178,6 +180,7 @@ Item {
                             elide: Text.ElideRight
                         }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: Room.playback === "playing" ? I18n.s.roomLive : Room.playback === "paused" ? I18n.s.playbackPaused : I18n.s.playbackNone
                             color: Room.playback === "playing" ? Theme.c.danger : K.muted

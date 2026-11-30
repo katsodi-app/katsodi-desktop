@@ -64,6 +64,7 @@ Glass {
         color: Qt.alpha(K.text, 0.25)
     }
     Text {
+        textFormat: Text.PlainText
         visible: (seek.containsMouse || seek.pressed) && Tune.duration > 0
         x: Math.max(8, Math.min(bar.width - width - 8, seek.mouseX - width / 2))
         y: 4
@@ -102,6 +103,7 @@ Glass {
             Layout.fillWidth: true
             spacing: 3
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: Tune.current.title || ""
                 color: K.text
@@ -111,6 +113,7 @@ Glass {
                 elide: Text.ElideRight
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: Tune.state === "error" ? (I18n.s[Tune.errorKey] || I18n.s.tuneError)
                       : Tune.state === "loading" ? I18n.s.loading
@@ -162,6 +165,7 @@ Glass {
             onClicked: Tune.next()
         }
         Text {
+            textFormat: Text.PlainText
             visible: bar.width >= 1000
             anchors.verticalCenter: parent.verticalCenter
             leftPadding: 6

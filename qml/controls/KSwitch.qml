@@ -31,6 +31,7 @@ Switch {
         }
     }
     contentItem: Text {
+        textFormat: Text.PlainText
         leftPadding: control.indicator.width + (control.text ? 12 : 0)
         text: control.text
         font: control.font

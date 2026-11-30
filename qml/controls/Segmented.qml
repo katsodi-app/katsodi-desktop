@@ -73,6 +73,7 @@ Rectangle {
                             color: option.ink
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.verticalCenter: parent.verticalCenter
                             text: option.modelData.label
                             font.family: Theme.fontFamily

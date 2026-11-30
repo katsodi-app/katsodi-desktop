@@ -39,6 +39,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 3
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: I18n.s.linkServicesTitle
             color: K.text
@@ -48,6 +49,7 @@ ColumnLayout {
             wrapMode: Text.WordWrap
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: I18n.s.linkServicesAbout
             color: K.muted
@@ -116,6 +118,7 @@ ColumnLayout {
         }
     }
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: !Room.canControl
         text: I18n.s.servicesHostOnly

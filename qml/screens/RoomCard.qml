@@ -197,6 +197,7 @@ AbstractButton {
                 width: card.width * 0.5 - 34
                 spacing: 4
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     text: (card.name || "Katsodi").toUpperCase()
                     color: "#ffffff"
@@ -211,6 +212,7 @@ AbstractButton {
                     elide: Text.ElideRight
                 }
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     text: card.draft ? I18n.s.draftLocal
                           : (card.fandomId ? Fandoms.nameOf(card.fandomId) : (card.description || (card.format === "music" ? I18n.s.roomMusic : I18n.s.roomVideo)))
@@ -411,6 +413,7 @@ AbstractButton {
                 anchors.bottomMargin: 4
                 spacing: 8
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     visible: text !== ""
                     text: card.videoTitle
@@ -428,6 +431,7 @@ AbstractButton {
                     spacing: 6
                     Icon { anchors.verticalCenter: parent.verticalCenter; name: "clock"; size: 13; color: Qt.rgba(1, 1, 1, 0.6) }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         text: card.age
                         color: Qt.rgba(1, 1, 1, 0.66)

@@ -81,6 +81,7 @@ Scroller {
                 onClicked: invitation.bad = !Room.redeemInvite(invitation.text)
             }
             Text {
+                textFormat: Text.PlainText
                 visible: invitation.bad || (Room.actionErrorKey !== "" && Room.roomId === "")
                 width: Math.min(420, page.width - 2 * page.side)
                 text: invitation.bad ? I18n.s.inviteBad : (I18n.s[Room.actionErrorKey] || I18n.s.errorServer)
@@ -99,6 +100,7 @@ Scroller {
         }
 
         Text {
+            textFormat: Text.PlainText
             Layout.leftMargin: page.side
             visible: Rooms.loading && Rooms.total === 0
             text: I18n.s.loading
@@ -109,10 +111,11 @@ Scroller {
             Layout.leftMargin: page.side
             visible: !Rooms.loading && Rooms.errorKey !== ""
             spacing: 12
-            Text { text: I18n.s[Rooms.errorKey] || I18n.s.errorServer; color: Theme.c.danger; font.family: Theme.fontFamily }
+            Text { textFormat: Text.PlainText; text: I18n.s[Rooms.errorKey] || I18n.s.errorServer; color: Theme.c.danger; font.family: Theme.fontFamily }
             KButton { kind: "ghost"; small: true; text: I18n.s.retry; onClicked: Rooms.reload() }
         }
         Text {
+            textFormat: Text.PlainText
             Layout.leftMargin: page.side
             visible: !Rooms.loading && !Rooms.errorKey && grid.count === 0
             text: Rooms.total === 0 ? I18n.s.roomsEmpty : I18n.s.roomsNoMatch

@@ -84,6 +84,7 @@ Scroller {
                                 }
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 Layout.leftMargin: 12
                                 text: option.modelData === "system" ? I18n.s.themeSystem
@@ -145,6 +146,7 @@ Scroller {
             // As in the design: the value in the heading, a slider over the five
             // steps with its marks, then "applies after a restart" and Restart.
             Text {
+                textFormat: Text.PlainText
                 id: scaleTitle
                 readonly property var steps: [0.9, 1, 1.1, 1.25, 1.5]
                 text: I18n.s.settingsScaleTitle + " · " + Math.round(Prefs.uiScale * 100) + " %"
@@ -189,6 +191,7 @@ Scroller {
                 Repeater {
                     model: scaleTitle.steps
                     delegate: Text {
+                        textFormat: Text.PlainText
                         required property var modelData
                         required property int index
                         x: scaleSlider.leftPadding + 8 + index / (scaleTitle.steps.length - 1) * (scaleSlider.availableWidth - 16) - width / 2
@@ -203,7 +206,7 @@ Scroller {
                 Layout.fillWidth: true
                 Layout.topMargin: 12
                 spacing: 10
-                Text { Layout.fillWidth: true; text: I18n.s.settingsScaleRestart; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 13 }
+                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: I18n.s.settingsScaleRestart; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 13 }
                 KButton {
                     Layout.preferredWidth: Math.max(implicitWidth, 120)
                     kind: "primary"
@@ -225,6 +228,7 @@ Scroller {
                 onToggled: Prefs.discordActivity = checked
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 // What it actually does right now.
                 text: !Discord.configured ? I18n.s.discordNotConfigured
@@ -262,6 +266,7 @@ Scroller {
                 onClicked: servicesCard.result = Links.forgetServiceSignIns() ? I18n.s.settingsServicesForgotten : I18n.s.settingsServicesBusy
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: servicesCard.result !== ""
                 text: servicesCard.result
@@ -277,6 +282,7 @@ Scroller {
             title: I18n.s.account
             hint: Account.signedIn ? I18n.format("accountSignedIn", "name", Account.displayName) : I18n.s.accountSignedOut
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: !Account.persistent
                 text: I18n.s.accountSessionOnly
@@ -315,6 +321,7 @@ Scroller {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 // What is true right now, in words.
                 text: Updates.state === "current" ? I18n.s.updatesUpToDate
@@ -384,8 +391,9 @@ Scroller {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 1
-                            Text { text: repo.modelData.label; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 14; font.weight: Font.Bold }
+                            Text { textFormat: Text.PlainText; text: repo.modelData.label; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 14; font.weight: Font.Bold }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: repo.modelData.url.replace("https://", "")
                                 color: K.muted
@@ -401,6 +409,7 @@ Scroller {
         }
 
         Text {
+            textFormat: Text.PlainText
             visible: !page.embedded || page.section === "updates"
             Layout.leftMargin: page.side
             Layout.bottomMargin: page.embedded ? 0 : 32
@@ -431,6 +440,7 @@ Scroller {
             spacing: 12
             // In the settings window the section title is its heading.
             Text {
+                textFormat: Text.PlainText
                 visible: !page.embedded
                 text: card.title
                 color: K.text
@@ -440,6 +450,7 @@ Scroller {
                 Accessible.role: Accessible.Heading
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: card.hint
                 color: K.muted

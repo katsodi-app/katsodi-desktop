@@ -31,6 +31,7 @@ Popup {
     contentItem: ColumnLayout {
         spacing: 12
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.margins: 22
             Layout.bottomMargin: 0
@@ -48,6 +49,7 @@ Popup {
             radius: 12
             color: Qt.alpha(Theme.c.warning, 0.14)
             Text {
+                textFormat: Text.PlainText
                 id: hint
                 anchors.fill: parent
                 anchors.margins: 10
@@ -92,10 +94,11 @@ Popup {
                     Rectangle {
                         implicitWidth: 34; implicitHeight: 34; radius: 17
                         color: Theme.c.selected
-                        Text { anchors.centerIn: parent; text: row.modelData.initials || "K"; color: Theme.c.accent
+                        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: row.modelData.initials || "K"; color: Theme.c.accent
                                font.family: Theme.displayFamily; font.pixelSize: 15; font.weight: Font.Bold }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: row.modelData.name
                         color: K.text
@@ -113,6 +116,7 @@ Popup {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 visible: parent.count === 0
                 text: I18n.s.browserAccessNobody

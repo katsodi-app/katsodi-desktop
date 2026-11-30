@@ -83,6 +83,7 @@ Glass {
                 Layout.fillWidth: true
                 spacing: 1
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: Room.name || I18n.s.loading
                     color: K.text
@@ -92,6 +93,7 @@ Glass {
                     elide: Text.ElideRight
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: bar.what
                     color: K.muted
@@ -118,6 +120,7 @@ Glass {
                         color: K.live
                     }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         text: bar.live ? I18n.s.roomLive : I18n.s.playbackPaused
                         color: bar.live ? K.live : K.muted
@@ -158,6 +161,7 @@ Glass {
                         border.width: 2
                         border.color: modelData.speaking ? Theme.c.success : Theme.c.surface
                         Text {
+                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: modelData.initial
                             color: K.text
@@ -169,6 +173,7 @@ Glass {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.leftMargin: 8
                 Layout.rightMargin: 8
                 visible: Voice.state !== "" && Voice.state !== "idle"

@@ -50,6 +50,7 @@ Item {
             Layout.topMargin: 6
             spacing: 3
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: I18n.s.servicesSubsTitle
                 color: K.text
@@ -59,6 +60,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: I18n.s.servicesSubsAbout
                 color: K.muted
@@ -95,10 +97,11 @@ Item {
                             Layout.alignment: Qt.AlignTop
                             implicitWidth: 26; implicitHeight: 26; radius: 13
                             color: Theme.c.selected
-                            Text { anchors.centerIn: parent; text: index + 1; color: Theme.c.accent
+                            Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: index + 1; color: Theme.c.accent
                                    font.family: Theme.fontFamily; font.pixelSize: 13; font.weight: Font.Bold }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             Layout.minimumWidth: 0
@@ -153,6 +156,7 @@ Item {
                             size: Math.max(20, Math.min(34, tile.width / 7))
                         }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.alignment: Qt.AlignHCenter
                             // The logo already names it: say what a click does.
                             visible: text !== ""
@@ -172,6 +176,7 @@ Item {
         }
 
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: Room.canControl ? I18n.s.servicesNoteHost : I18n.s.servicesNoteMember
             color: K.muted

@@ -171,6 +171,7 @@ Popup {
             }
             // Title (Bold 32) and artist (SemiBold 22, 70%).
             Text {
+                textFormat: Text.PlainText
                 y: 650 * view.s
                 width: 530 * view.s
                 text: Room.media.title || (Room.source ? Links.host(Room.source) : I18n.s.musicRoomNothing)
@@ -182,6 +183,7 @@ Popup {
                 elide: Text.ElideRight
             }
             Text {
+                textFormat: Text.PlainText
                 y: 694 * view.s
                 width: 530 * view.s
                 text: Room.media.author || ""
@@ -225,6 +227,7 @@ Popup {
                 onMoved: (v) => Player.seek(v * Player.duration)
             }
             Text {
+                textFormat: Text.PlainText
                 y: 798 * view.s
                 text: view.clock(Player.position)
                 color: Qt.rgba(1, 1, 1, 0.7)
@@ -234,6 +237,7 @@ Popup {
                 font.features: { "tnum": 1 }
             }
             Text {
+                textFormat: Text.PlainText
                 y: 798 * view.s
                 anchors.right: parent.right
                 text: view.clock(Player.duration)
@@ -337,6 +341,7 @@ Popup {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 y: 105 * view.s
                 visible: Room.lyrics.state === "loading"
                 text: I18n.s.lyricsLoading
@@ -370,6 +375,7 @@ Popup {
                     maskSpreadAtMin: 1
                 }
                 delegate: Text {
+                    textFormat: Text.PlainText
                     required property var modelData
                     required property int index
                     width: lines.width
@@ -433,6 +439,7 @@ Popup {
 
         // Where the lyrics come from, or that there are none.
         Text {
+            textFormat: Text.PlainText
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.margins: 18

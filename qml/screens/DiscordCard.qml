@@ -36,6 +36,7 @@ AbstractButton {
             Layout.fillWidth: true
             spacing: 4
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: I18n.s.freeWatchTitle
                 color: K.text
@@ -45,6 +46,7 @@ AbstractButton {
                 wrapMode: Text.WordWrap
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: I18n.s.freeWatchLead
                 color: K.muted
@@ -53,6 +55,7 @@ AbstractButton {
                 wrapMode: Text.WordWrap
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.topMargin: 4
                 text: I18n.s.freeWatchJoin + "  →"
                 color: "#AAB2FF"

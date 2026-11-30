@@ -176,6 +176,7 @@ Item {
                             Layout.preferredWidth: implicitWidth
                             spacing: 0
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: Room.name || (Room.loading ? I18n.s.loading : "")
                                 color: K.text
@@ -186,6 +187,7 @@ Item {
                                 Accessible.role: Accessible.Heading
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 visible: Room.name !== ""
                                 text: [Room.format === "music" ? I18n.s.roomMusic : I18n.s.roomVideo,
@@ -253,6 +255,7 @@ Item {
                             anchors.margins: 12
                             anchors.leftMargin: 18
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: I18n.s[Room.errorKey || Room.actionErrorKey] || I18n.s.errorServer
                                 color: Room.errorKey === "roomClosed" ? K.muted : Theme.c.danger
@@ -281,6 +284,7 @@ Item {
                             color: Theme.c.accent
                         }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: screen.stageMode === "browser" ? I18n.s.stageAboutBrowser
                                   : screen.stageMode === "demo" ? I18n.s.stageAboutScreen : I18n.s.stageAboutServices
@@ -360,6 +364,7 @@ Item {
                             spacing: 12
                             Icon { Layout.alignment: Qt.AlignHCenter; name: "video"; size: 32; color: Theme.c.accent }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
                                 text: !Room.source ? I18n.s.stageNoSource
@@ -418,6 +423,7 @@ Item {
                             spacing: 2
                             // What plays (the room's name and tags are in the header above).
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: Room.syncKind === "service" && Player.pageTitle ? Player.pageTitle
                                       : Room.media.title ? Room.media.title
@@ -429,6 +435,7 @@ Item {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 visible: text !== ""
                                 // Who made it and where; not repeated when the line above is the address.
@@ -465,6 +472,7 @@ Item {
                                         color: K.live
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: parent.parent.live ? I18n.s.roomLive : Room.playback === "paused" ? I18n.s.playbackPaused : I18n.s.playbackNone
                                         color: parent.parent.live ? K.live : K.muted
@@ -475,6 +483,7 @@ Item {
                                 }
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 id: timeline
                                 property real base: Room.playbackPosition
                                 property real ticks: 0
@@ -540,6 +549,7 @@ Item {
                                 border.width: 1
                                 border.color: K.hairline
                                 Text {
+                                    textFormat: Text.PlainText
                                     id: joinedText
                                     anchors.centerIn: parent
                                     text: I18n.s.roomJoinedShort + " · " + (Room.role === "owner" ? I18n.s.roleOwner
@@ -571,6 +581,7 @@ Item {
                             anchors.margins: 16
                             spacing: 6
                             Text {
+                                textFormat: Text.PlainText
                                 text: I18n.s.roomAbout
                                 color: K.text
                                 font.family: Theme.fontFamily
@@ -578,6 +589,7 @@ Item {
                                 font.weight: Font.Bold
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: Room.description
                                 color: K.muted
@@ -640,6 +652,7 @@ Item {
                                 }
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 visible: Room.queue.length === 0
                                 text: I18n.s.queueEmpty
                                 color: K.muted
@@ -662,6 +675,7 @@ Item {
                                         anchors.rightMargin: 8
                                         spacing: 12
                                         Text {
+                                            textFormat: Text.PlainText
                                             text: index + 1
                                             color: K.muted
                                             font.family: Theme.displayFamily
@@ -672,6 +686,7 @@ Item {
                                             Layout.fillWidth: true
                                             spacing: 0
                                             Text {
+                                                textFormat: Text.PlainText
                                                 Layout.fillWidth: true
                                                 text: modelData.host || modelData.url
                                                 color: K.text
@@ -681,6 +696,7 @@ Item {
                                                 elide: Text.ElideRight
                                             }
                                             Text {
+                                                textFormat: Text.PlainText
                                                 Layout.fillWidth: true
                                                 text: modelData.url + (modelData.addedBy ? "  ·  " + modelData.addedBy : "")
                                                 color: K.muted
@@ -794,6 +810,7 @@ Item {
                         onClicked: screen.stageFull ? screen.fullChat = false : screen.chatCollapsed = true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         Layout.leftMargin: 4
                         text: screen.sideTab === "members" ? I18n.s.roomMembers.toUpperCase() : I18n.s.roomChatTitle
@@ -845,6 +862,7 @@ Item {
                                 spacing: 5
                                 Icon { anchors.verticalCenter: parent.verticalCenter; name: screen.sideTab === "members" ? "chat" : "rooms"; size: 14; color: K.muted }
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: Room.members.length
                                     color: K.muted
@@ -854,6 +872,7 @@ Item {
                                 }
                                 Icon { visible: Room.bots.length > 0; anchors.verticalCenter: parent.verticalCenter; name: "robot"; size: 14; color: K.faint }
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: Room.bots.length > 0
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: Room.bots.length
@@ -996,6 +1015,7 @@ Item {
                                                                         Math.ceil(picture.height * Screen.devicePixelRatio))
                                                 }
                                                 Text {
+                                                    textFormat: Text.PlainText
                                                     anchors.centerIn: parent
                                                     visible: shot.status !== Image.Ready
                                                     text: shot.status === Image.Error ? I18n.s.chatImageGone : I18n.s.loading
@@ -1014,6 +1034,7 @@ Item {
                                         }
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         anchors.centerIn: parent
                                         width: parent.width - 32
                                         visible: chat.count === 0 && !Room.loading && Room.joined
@@ -1026,6 +1047,7 @@ Item {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     visible: !Room.joined
                                     text: Account.signedIn ? I18n.s.roomJoin + " — " + I18n.s.roomChat : I18n.s.roomSignInToJoin
@@ -1156,6 +1178,7 @@ Item {
                                     }
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     Layout.topMargin: -4
                                     visible: composerRow.visible
@@ -1220,6 +1243,7 @@ Item {
                                         implicitWidth: 36; implicitHeight: 36; radius: 18
                                         color: Theme.c.selected
                                         Text {
+                                            textFormat: Text.PlainText
                                             anchors.centerIn: parent
                                             text: modelData.initials
                                             color: Theme.c.accent
@@ -1229,6 +1253,7 @@ Item {
                                         }
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         text: modelData.name
                                         color: K.text
@@ -1242,6 +1267,7 @@ Item {
                                         radius: 12
                                         color: modelData.role === "member" ? K.glass : Qt.alpha(Theme.c.accent, 0.16)
                                         Text {
+                                            textFormat: Text.PlainText
                                             id: roleText
                                             anchors.centerIn: parent
                                             text: modelData.role === "owner" ? I18n.s.roleOwner

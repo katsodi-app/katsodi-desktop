@@ -37,6 +37,7 @@ Popup {
             Layout.margins: 24
             Layout.bottomMargin: 0
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: I18n.s.addMusicTitle
                 color: K.text
@@ -47,6 +48,7 @@ Popup {
             IconButton { flat: true; iconName: "close"; tip: I18n.s.close; onClicked: dialog.close() }
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.leftMargin: 24
             Layout.rightMargin: 24
@@ -100,6 +102,7 @@ Popup {
                 spacing: 10
                 BusyIndicator { visible: Room.queueing; running: visible && !K.still; implicitWidth: 22; implicitHeight: 22 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: Room.queueing ? I18n.s.addMusicLoading
                           : Room.actionErrorKey ? (I18n.s[Room.actionErrorKey] || I18n.s.errorServer)

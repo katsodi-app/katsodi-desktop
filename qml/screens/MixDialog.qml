@@ -51,6 +51,7 @@ Popup {
             Layout.bottomMargin: 6
             Icon { name: "shuffle"; size: 22; color: Theme.c.accent }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: I18n.s.musicRoomMixTitle
                 color: K.text
@@ -61,6 +62,7 @@ Popup {
             IconButton { flat: true; iconName: "close"; tip: I18n.s.close; onClicked: dialog.close() }
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.leftMargin: 24
             Layout.rightMargin: 24
@@ -90,12 +92,13 @@ Popup {
                         anchors.centerIn: parent
                         spacing: 8
                         Avatar { size: 26; userId: modelData.id; hasAvatar: true; initials: modelData.name.slice(0, 1).toUpperCase() }
-                        Text { text: modelData.name; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 13; font.weight: Font.DemiBold }
-                        Text { text: I18n.s.musicRoomTracks.replace("{n}", modelData.count); color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                        Text { textFormat: Text.PlainText; text: modelData.name; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        Text { textFormat: Text.PlainText; text: I18n.s.musicRoomTracks.replace("{n}", modelData.count); color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
                     }
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 visible: dialog.contributors.length < 2
                 text: I18n.s.mixNeedsTwo
                 color: K.muted
@@ -108,6 +111,7 @@ Popup {
 
         // The order it gives.
         Text {
+            textFormat: Text.PlainText
             Layout.leftMargin: 24
             Layout.topMargin: 6
             visible: dialog.contributors.length >= 2
@@ -134,9 +138,10 @@ Popup {
                     Layout.fillWidth: true
                     Layout.leftMargin: 8
                     spacing: 10
-                    Text { text: index + 1; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12; Layout.preferredWidth: 18 }
+                    Text { textFormat: Text.PlainText; text: index + 1; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12; Layout.preferredWidth: 18 }
                     Avatar { size: 22; userId: modelData.addedById || ""; hasAvatar: true; initials: (modelData.addedBy || "?").slice(0, 1).toUpperCase() }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: (info.title || Links.host(modelData.url)) + (info.author ? "  ·  " + info.author : "")
                         color: K.text
@@ -153,6 +158,7 @@ Popup {
             Layout.margins: 24
             spacing: 10
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: Room.canControl ? "" : I18n.s.mixHostOnly
                 color: K.muted

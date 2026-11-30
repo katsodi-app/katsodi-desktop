@@ -65,6 +65,7 @@ Scroller {
         spacing: 16
 
         Text {
+            textFormat: Text.PlainText
             Layout.leftMargin: page.side
             Layout.topMargin: 16
             text: I18n.s.navLibrary
@@ -98,6 +99,7 @@ Scroller {
             KButton { kind: "accent"; text: I18n.s.homeCreate; iconName: "plus"; onClicked: page.createRequested() }
         }
         Text {
+            textFormat: Text.PlainText
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
             Layout.fillWidth: true
@@ -115,6 +117,7 @@ Scroller {
             visible: Library.recovered || !Library.available
             implicitHeight: notice.implicitHeight + 28
             Text {
+                textFormat: Text.PlainText
                 id: notice
                 anchors.fill: parent
                 anchors.margins: 14
@@ -135,6 +138,7 @@ Scroller {
             title: I18n.s.draftsTitle
         }
         Text {
+            textFormat: Text.PlainText
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
             Layout.fillWidth: true
@@ -175,6 +179,7 @@ Scroller {
             }
         }
         Text {
+            textFormat: Text.PlainText
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
             Layout.fillWidth: true
@@ -196,6 +201,7 @@ Scroller {
             title: I18n.s.savedTitle
         }
         Text {
+            textFormat: Text.PlainText
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
             Layout.fillWidth: true
@@ -243,6 +249,7 @@ Scroller {
             title: I18n.s.followedTitle
         }
         Text {
+            textFormat: Text.PlainText
             Layout.leftMargin: page.side
             Layout.rightMargin: page.side
             Layout.fillWidth: true

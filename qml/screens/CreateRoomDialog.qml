@@ -159,15 +159,16 @@ Popup {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
-                Text { Layout.fillWidth: true; text: choice.title; color: K.text; font.family: Theme.fontFamily
+                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: choice.title; color: K.text; font.family: Theme.fontFamily
                        font.pixelSize: 15; font.weight: Font.Bold; elide: Text.ElideRight }
-                Text { Layout.fillWidth: true; text: choice.hint; color: K.muted; font.family: Theme.fontFamily
+                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: choice.hint; color: K.muted; font.family: Theme.fontFamily
                        font.pixelSize: 12; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
             }
             Icon { Layout.rightMargin: 14; visible: choice.selected; name: "check"; size: 18; color: Theme.c.primary }
         }
     }
     component FieldLabel: Text {
+        textFormat: Text.PlainText
         color: K.muted
         font.family: Theme.fontFamily
         font.pixelSize: 11
@@ -187,6 +188,7 @@ Popup {
                 spacing: 6
                 FieldLabel { text: I18n.s.createEyebrow; color: Theme.c.accent }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: I18n.s.createTitle
                     color: K.text
@@ -196,6 +198,7 @@ Popup {
                     Accessible.role: Accessible.Heading
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: I18n.s.createHint
                     color: K.muted
@@ -234,6 +237,7 @@ Popup {
                         onSelected: (value) => { dialog.kind = value; dialog.errorKey = "" }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: dialog.kind === "shared" ? (Account.signedIn ? I18n.s.createSharedHint : I18n.s.createSignIn) : I18n.s.createDraftHint
                         color: dialog.kind === "shared" && !Account.signedIn ? Theme.c.warning : K.muted
@@ -280,6 +284,7 @@ Popup {
                     // Fandom: optional; the chosen one stays visible, the list scrolls in its own box.
                     FieldLabel { Layout.topMargin: 6; text: I18n.s.createFandom }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: dialog.fandomId ? Fandoms.nameOf(dialog.fandomId) + "  ·  " + I18n.s.createFandomClear
                                               : I18n.s.createFandomOptional
@@ -310,6 +315,7 @@ Popup {
                         border.color: K.stroke
                         onVisibleChanged: if (visible) Qt.callLater(() => form.contentY = Math.max(0, form.contentHeight - form.height))
                         Text {
+                            textFormat: Text.PlainText
                             id: empty
                             anchors.centerIn: parent
                             visible: fandomBox.results.length === 0
@@ -344,7 +350,7 @@ Popup {
                                         Accessible.name: modelData.name
                                         background: Rectangle { radius: 16; color: parent.on ? Theme.c.primary : (parent.hovered ? K.glassHover : Theme.c.surfaceElevated)
                                                                 border.width: 1; border.color: parent.on ? Theme.c.primary : K.stroke }
-                                        contentItem: Text { text: parent.modelData.name; color: parent.on ? Theme.c.primaryForeground : K.text
+                                        contentItem: Text { textFormat: Text.PlainText; text: parent.modelData.name; color: parent.on ? Theme.c.primaryForeground : K.text
                                                             font.family: Theme.fontFamily; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter }
                                         // A second click clears it.
                                         onClicked: dialog.fandomId = on ? "" : modelData.fandomId
@@ -401,6 +407,7 @@ Popup {
             Layout.rightMargin: 28
             spacing: 10
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: dialog.errorKey !== "" ? (I18n.s[dialog.errorKey] || I18n.s.errorServer) : ""
                 color: Theme.c.danger

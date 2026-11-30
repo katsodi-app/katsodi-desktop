@@ -105,6 +105,7 @@ Popup {
             Item { Layout.fillWidth: true }
             // Where the videos come from.
             Text {
+                textFormat: Text.PlainText
                 text: I18n.s.searchVideoSources
                 color: K.muted
                 font.family: Theme.fontFamily
@@ -127,6 +128,7 @@ Popup {
                 spacing: 14
 
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     Layout.margins: 18
                     visible: !overlay.typed
@@ -146,6 +148,7 @@ Popup {
                     spacing: 10
                     Icon { name: "video"; size: 17; color: K.text }
                     Text {
+                        textFormat: Text.PlainText
                         text: I18n.s.searchVideos
                         color: K.text
                         font.family: Theme.fontFamily
@@ -153,6 +156,7 @@ Popup {
                         font.weight: Font.Bold
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: Search.videosLoading ? I18n.s.loading
                               : Search.videosFailed ? (Account.signedIn ? I18n.s.searchVideosFailed : I18n.s.searchVideosSignIn)
@@ -238,6 +242,7 @@ Popup {
                                         radius: 6
                                         color: card.modelData.live ? Theme.c.danger : Qt.rgba(0, 0, 0, 0.72)
                                         Text {
+                                            textFormat: Text.PlainText
                                             id: length
                                             anchors.centerIn: parent
                                             text: card.modelData.live ? I18n.s.roomLive.toUpperCase() : overlay.clock(card.modelData.duration)
@@ -263,6 +268,7 @@ Popup {
                                     width: parent.width - 12
                                     spacing: 2
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         text: card.modelData.title
                                         color: K.text
@@ -274,6 +280,7 @@ Popup {
                                         elide: Text.ElideRight
                                     }
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         visible: text !== ""
                                         text: card.modelData.author || ""
@@ -297,6 +304,7 @@ Popup {
                     spacing: 10
                     Icon { name: "rooms"; size: 17; color: K.text }
                     Text {
+                        textFormat: Text.PlainText
                         text: I18n.s.searchRoomsAndFandoms
                         color: K.text
                         font.family: Theme.fontFamily
@@ -304,6 +312,7 @@ Popup {
                         font.weight: Font.Bold
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: Search.count === 0
                         text: I18n.s.searchEmpty
                         color: K.muted
@@ -356,6 +365,7 @@ Popup {
                                 Layout.fillWidth: true
                                 spacing: 2
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: row.title
                                     color: K.text
@@ -365,6 +375,7 @@ Popup {
                                     elide: Text.ElideRight
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: row.type === "fandom"
                                           ? ({ cinema: I18n.s.catCinema, anime: I18n.s.catAnime, games: I18n.s.catGames,
@@ -384,6 +395,7 @@ Popup {
                                 border.width: 1
                                 border.color: K.stroke
                                 Text {
+                                    textFormat: Text.PlainText
                                     id: kind
                                     anchors.centerIn: parent
                                     text: row.type === "room" ? I18n.s.searchTabRooms : I18n.s.searchTabFandoms

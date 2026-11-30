@@ -17,6 +17,7 @@ ColumnLayout {
     spacing: 10
 
     Text {
+        textFormat: Text.PlainText
         visible: hero.badge.length > 0
         text: hero.badge
         color: K.muted
@@ -29,6 +30,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: hero.size * 0.22
         Text {
+            textFormat: Text.PlainText
             text: hero.title
             color: K.text
             font.family: Theme.displayFamily
@@ -40,6 +42,7 @@ ColumnLayout {
             Accessible.name: hero.title + " " + hero.accent
         }
         Text {
+            textFormat: Text.PlainText
             visible: hero.accent.length > 0
             text: hero.accent
             color: Theme.c.accent
@@ -52,6 +55,7 @@ ColumnLayout {
     }
 
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         Layout.maximumWidth: 620
         visible: hero.lead.length > 0

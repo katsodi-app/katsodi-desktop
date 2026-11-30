@@ -21,6 +21,7 @@ RowLayout {
         Layout.alignment: Qt.AlignVCenter
     }
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         text: section.title
         color: K.text
@@ -52,6 +53,7 @@ RowLayout {
                 anchors.centerIn: parent
                 spacing: 4
                 Text {
+                    textFormat: Text.PlainText
                     text: section.action
                     color: link.hovered ? K.text : K.muted
                     font.family: Theme.fontFamily

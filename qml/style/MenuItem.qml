@@ -18,6 +18,7 @@ T.MenuItem {
     hoverEnabled: true
 
     contentItem: Text {
+        textFormat: Text.PlainText
         text: control.text
         font.family: Theme.fontFamily
         font.pixelSize: 13
@@ -30,6 +31,7 @@ T.MenuItem {
     }
 
     indicator: Text {
+        textFormat: Text.PlainText
         x: 12
         y: (control.height - height) / 2
         visible: control.checkable
@@ -40,6 +42,7 @@ T.MenuItem {
     }
 
     arrow: Text {
+        textFormat: Text.PlainText
         x: control.width - width - 12
         y: (control.height - height) / 2
         visible: control.subMenu

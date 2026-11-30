@@ -128,6 +128,7 @@ Item {
 
             // The shelves: which playlist to show, as square cover cards.
             Text {
+                textFormat: Text.PlainText
                 Layout.topMargin: 16
                 text: I18n.s.musicShelvesTitle
                 color: K.text
@@ -211,6 +212,7 @@ Item {
                                     }
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     width: shelfCard.width
                                     text: page.shelfLabel(shelfCard.modelData)
                                     color: K.text
@@ -220,6 +222,7 @@ Item {
                                     elide: Text.ElideRight
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     width: shelfCard.width
                                     text: I18n.s.tuneTracks.replace("{n}", shelfCard.modelData.count || 0)
                                     color: K.muted
@@ -263,6 +266,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 14
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: page.shelfLabel(page.shelf)
                         color: K.text
@@ -273,6 +277,7 @@ Item {
                         elide: Text.ElideRight
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         visible: page.leadArtists.length > 0
                         text: page.leadArtists.join(", ")
@@ -295,6 +300,7 @@ Item {
                                 spacing: 9
                                 Icon { name: "music"; size: 16; color: K.text; anchors.verticalCenter: parent.verticalCenter }
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: I18n.s.tuneTracks.replace("{n}", Music.tracks.length)
                                           + (page.totalSeconds > 0 ? "  ·  " + page.length(page.totalSeconds) : "")
@@ -306,6 +312,7 @@ Item {
                             }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             visible: !!page.shelf.checked
                             text: I18n.s.musicChecked.replace("{date}", page.shelf.checked || "")
                                   + (page.shelf.stale === true ? "  ·  " + I18n.s.musicStale : "")
@@ -368,6 +375,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 Layout.topMargin: 12
                 visible: Music.errorKey !== ""
                 text: I18n.s[Music.errorKey] || I18n.s.errorServer
@@ -375,6 +383,7 @@ Item {
                 font.family: Theme.fontFamily
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.topMargin: 12
                 visible: !Tune.available
                 Layout.fillWidth: true
@@ -386,6 +395,7 @@ Item {
             }
             BusyIndicator { visible: Music.loading && Music.tracks.length === 0; running: visible && !K.still }
             Text {
+                textFormat: Text.PlainText
                 Layout.topMargin: 12
                 visible: !Music.loading && Music.tracks.length === 0 && Music.errorKey === ""
                 text: I18n.s.musicEmpty
@@ -476,6 +486,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 4
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: row.modelData.title
                         color: row.isCurrent ? Theme.c.accent : row.canPlay ? K.text : K.muted
@@ -485,6 +496,7 @@ Item {
                         elide: Text.ElideRight
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         visible: text !== ""
                         text: row.modelData.artists
@@ -495,6 +507,7 @@ Item {
                     }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: row.modelData.duration > 0
                     text: page.clock(row.modelData.duration)
                     color: K.muted

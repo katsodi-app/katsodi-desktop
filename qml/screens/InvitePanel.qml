@@ -22,6 +22,7 @@ ColumnLayout {
     Timer { id: copied; interval: 1600 }
 
     Text {
+        textFormat: Text.PlainText
         text: I18n.s.inviteTitle
         color: K.text
         font.family: Theme.displayFamily
@@ -29,6 +30,7 @@ ColumnLayout {
         font.weight: Font.Bold
     }
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         text: I18n.s.inviteHint
         color: K.muted
@@ -53,6 +55,7 @@ ColumnLayout {
         spacing: 6
         readonly property string shown: Room.issuedInvite.link || Room.issuedInvite.token || ""
         Text {
+            textFormat: Text.PlainText
             text: Room.issuedInvite.link ? I18n.s.inviteLink : I18n.s.inviteCode
             color: K.muted
             font.family: Theme.fontFamily
@@ -76,6 +79,7 @@ ColumnLayout {
             }
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             visible: !Room.issuedInvite.link
             text: I18n.s.inviteNoLink
@@ -94,6 +98,7 @@ ColumnLayout {
             spacing: 8
             Icon { name: "clock"; size: 14; color: K.muted }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: I18n.s.inviteUses.replace("{uses}", modelData.uses).replace("{max}", modelData.maxUses)
                       .replace("{date}", Qt.formatDateTime(modelData.expires, "dd.MM HH:mm"))
