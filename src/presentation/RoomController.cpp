@@ -7,6 +7,7 @@
 #include <QBuffer>
 
 #include "application/Session.h"
+#include "presentation/Strings.h"
 #include "domain/Text.h"
 #include "infrastructure/api/ApiClient.h"
 #include "presentation/Preferences.h"
@@ -269,7 +270,7 @@ void RoomController::applySnapshot(const QJsonObject &body)
     m_usernames.clear();
     for (const QJsonValue &item : body.value(QLatin1StringView("profiles")).toArray())
         if (auto profile = parseProfile(item.toObject())) {
-            names.insert(profile->id, profile->displayName);
+            names.insert(profile->id, profile->bot ? botName(profile->username, profile->displayName) : profile->displayName);
             m_usernames.insert(profile->id, profile->username);
             if (profile->bot)
                 botIds.insert(profile->id);
@@ -280,7 +281,8 @@ void RoomController::applySnapshot(const QJsonObject &body)
     for (const QJsonValue &item : body.value(QLatin1StringView("bots")).toArray()) {
         const QJsonObject bot = item.toObject();
         const QString id = bot.value(QLatin1StringView("id")).toString().toLower();
-        const QString name = bot.value(QLatin1StringView("display_name")).toString().left(60);
+        const QString name = botName(bot.value(QLatin1StringView("username")).toString().left(40),
+                                     bot.value(QLatin1StringView("display_name")).toString().left(60));
         if (!isUuid(id) || name.isEmpty())
             continue;
         names.insert(id, name);
@@ -1320,6 +1322,23 @@ bool RoomController::send(const QString &text)
         load(false);
     });
     return true;
+}
+
+} // namespace katsodi
+
+namespace katsodi {
+
+// A guest bot's name in the chosen language: "botName" + the username in
+// camel case (src/lib/bot-names.ts); without that string, the stored name.
+QString RoomController::botName(const QString &username, const QString &fallback) const
+{
+    if (!m_strings || username.isEmpty())
+        return fallback;
+    QString key = QStringLiteral("botName");
+    for (const QString &part : username.split(QLatin1Char('_'), Qt::SkipEmptyParts))
+        key += part.left(1).toUpper() + part.mid(1);
+    const QString text = m_strings->text(key);
+    return text == key ? fallback : text;
 }
 
 } // namespace katsodi

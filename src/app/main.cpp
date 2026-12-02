@@ -268,6 +268,7 @@ int main(int argc, char *argv[])
     FandomModel fandoms(artwork);
     RoomListModel rooms(&api);
     RoomController room(&api, &session, &preferences);
+    room.setStrings(&strings);
 #ifdef KATSODI_WITH_LIVEKIT
     LiveKitVoiceEngine voiceEngine;
 #else

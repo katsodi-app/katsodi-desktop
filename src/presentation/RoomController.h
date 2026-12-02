@@ -18,6 +18,7 @@ namespace katsodi {
 class ApiClient;
 class Session;
 class Preferences;
+class Strings;
 
 /**
  * Owns one open shared room: the authorized snapshot (polled with message
@@ -98,6 +99,8 @@ class RoomController : public QObject {
     Q_PROPERTY(QVariantMap lyrics READ lyrics NOTIFY lyricsChanged)
 public:
     RoomController(ApiClient *api, Session *session, Preferences *preferences, QObject *parent = nullptr);
+    /** Interface text, for guest bots' names in the chosen language (src/lib/bot-names.ts). */
+    void setStrings(Strings *strings) { m_strings = strings; }
 
     QString roomId() const { return m_roomId; }
     bool loading() const { return m_loading; }
@@ -251,6 +254,8 @@ private:
     ApiClient *m_api;
     Session *m_session;
     Preferences *m_preferences;
+    Strings *m_strings = nullptr;
+    QString botName(const QString &username, const QString &fallback) const;
     ChatModel m_chat;
     QTimer m_poll, m_occupancy;
     QString m_roomId, m_errorKey, m_role, m_actionErrorKey;
