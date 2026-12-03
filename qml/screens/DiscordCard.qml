@@ -11,7 +11,10 @@ AbstractButton {
     hoverEnabled: true
     padding: 18
     implicitHeight: content.implicitHeight + 36
-    Accessible.name: I18n.s.freeWatchTitle
+    // A fandom page names the fandom; elsewhere the general invitation.
+    property string title: I18n.s.freeWatchTitle
+    property string lead: I18n.s.freeWatchLead
+    Accessible.name: card.title
     onClicked: Links.openExternal(Links.discord)
 
     background: Rectangle {
@@ -38,7 +41,7 @@ AbstractButton {
             Text {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
-                text: I18n.s.freeWatchTitle
+                text: card.title
                 color: K.text
                 font.family: Theme.fontFamily
                 font.pixelSize: 17
@@ -48,7 +51,7 @@ AbstractButton {
             Text {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
-                text: I18n.s.freeWatchLead
+                text: card.lead
                 color: K.muted
                 font.family: Theme.fontFamily
                 font.pixelSize: 13

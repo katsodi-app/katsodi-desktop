@@ -153,6 +153,12 @@ Item {
                 }
             }
 
+            DiscordCard {
+                Layout.fillWidth: true
+                title: I18n.format("fandomFreeWatchTitle", "name", page.fandom.name || "")
+                lead: I18n.s.fandomFreeWatchLead
+            }
+
             SectionTitle {
                 Layout.fillWidth: true
                 iconName: "rooms"
