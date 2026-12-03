@@ -296,6 +296,26 @@ private slots:
         QCOMPARE(model.data(model.index(0), RoomListModel::NameRole).toString(), QStringLiteral("Плейлист вечера"));
     }
 
+    void forYouKeepsReasonsAndDropsClosedRooms()
+    {
+        ApiClient api(QUrl(QStringLiteral("http://127.0.0.1:1")));
+        RoomListModel model(&api);
+        QJsonObject closed = roomJson();
+        closed.insert("closed_at", "2026-11-12T11:00:00Z");
+        model.applyForYou(QJsonObject{{"items", QJsonArray{
+            QJsonObject{{"room", roomJson()}, {"people", 3},
+                        {"reason", QJsonObject{{"key", "recoFandom"}, {"values", QJsonObject{{"fandom", "Naruto"}}}}}},
+            QJsonObject{{"room", roomJson()}, {"reason", QJsonObject{{"key", "<script>"}}}},
+            QJsonObject{{"room", closed}, {"reason", QJsonObject{{"key", "recoNew"}}}}}}});
+        QCOMPARE(model.forYou().size(), 2);
+        const QVariantMap first = model.forYou().first().toMap();
+        QCOMPARE(first.value("reasonKey").toString(), QStringLiteral("recoFandom"));
+        QCOMPARE(first.value("reasonValues").toMap().value("fandom").toString(), QStringLiteral("Naruto"));
+        QCOMPARE(first.value("people").toInt(), 3);
+        // An unknown reason falls back to a neutral one.
+        QCOMPARE(model.forYou().at(1).toMap().value("reasonKey").toString(), QStringLiteral("recoPopular"));
+    }
+
     void bundledResourcesLoad()
     {
         Preferences preferences(QStringLiteral("Katsodi Test"));
@@ -854,6 +874,16 @@ private slots:
         QCOMPARE(profile.value("level").toInt(), 2);
         QCOMPARE(profile.value("unlocked").toInt(), 1);
         QCOMPARE(profile.value("achievements").toInt(), 2);
+        QVERIFY(!profile.contains("minutes")); // no stats before migration 2900
+        people.applyProfile(QJsonDocument::fromJson(QStringLiteral(R"({"id": "%1", "username": "anna", "together": 5400,
+            "stats": {"minutes": 95, "watch_minutes": 40, "fandoms": [{"id": "anime-3", "minutes": 60}],
+                      "sites": [{"host": "youtube.com", "minutes": 80}, {"minutes": 2}]}})")
+                                                     .arg(friendId).toUtf8()).object());
+        profile = people.profile();
+        QCOMPARE(profile.value("minutes").toInt(), 95);
+        QCOMPARE(profile.value("together").toInt(), 5400);
+        QCOMPARE(profile.value("sites").toList().size(), 1);
+        QCOMPARE(profile.value("statFandoms").toList().first().toMap().value("id").toString(), QStringLiteral("anime-3"));
         people.applyProfile(QJsonDocument::fromJson(QStringLiteral(R"({"id": "%1", "username": "boris"})")
                                                          .arg(askerId).toUtf8()).object());
         QCOMPARE(people.profile().value("relation").toString(), QStringLiteral("incoming"));

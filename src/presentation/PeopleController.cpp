@@ -29,6 +29,8 @@ QVariantMap person(const QJsonObject &json, const char *idField)
     const QString since = json.value(QLatin1StringView("since")).toString();
     if (!since.isEmpty())
         out.insert(QStringLiteral("since"), since.left(10));
+    // Time spent in the same room (friends, migration 2900); 0 without it.
+    out.insert(QStringLiteral("seconds"), qMax(0, json.value(QLatin1StringView("seconds")).toInt()));
     if (std::string_view(idField) == "user_id") {
         const QString request = json.value(QLatin1StringView("id")).toString().toLower();
         if (!isUuid(request))
@@ -357,6 +359,26 @@ void PeopleController::applyProfile(const QJsonObject &body)
         profile.insert(QStringLiteral("achievements"), int(achievements.size()));
         profile.insert(QStringLiteral("unlocked"), unlocked);
     }
+    // Time in rooms (migration 2900): absent before it, so the screen hides it.
+    const QJsonObject stats = body.value(QLatin1StringView("stats")).toObject();
+    if (stats.contains(QLatin1StringView("minutes"))) {
+        const auto rows = [&stats](const char *key, const char *name) {
+            QVariantList out;
+            for (const QJsonValue &v : stats.value(QLatin1StringView(key)).toArray()) {
+                const QJsonObject row = v.toObject();
+                const QString label = row.value(QLatin1StringView(name)).toString().left(120);
+                if (!label.isEmpty() && out.size() < 12)
+                    out.append(QVariantMap{{QStringLiteral("id"), label},
+                                           {QStringLiteral("minutes"), qMax(0, row.value(QLatin1StringView("minutes")).toInt())}});
+            }
+            return out;
+        };
+        profile.insert(QStringLiteral("minutes"), qMax(0, stats.value(QLatin1StringView("minutes")).toInt()));
+        profile.insert(QStringLiteral("watchMinutes"), qMax(0, stats.value(QLatin1StringView("watch_minutes")).toInt()));
+        profile.insert(QStringLiteral("statFandoms"), rows("fandoms", "id"));
+        profile.insert(QStringLiteral("sites"), rows("sites", "host"));
+    }
+    profile.insert(QStringLiteral("together"), qMax(0, body.value(QLatin1StringView("together")).toInt()));
     m_profile = profile;
     m_profile.insert(QStringLiteral("relation"), relationOf(id));
     m_profileError.clear();

@@ -31,6 +31,15 @@ QtObject {
     readonly property int gutter: 32
     readonly property int section: 40
 
+    // Time in rooms as people say it: "45 мин", then "1,5 ч" (one decimal under ten hours), "12 ч".
+    function duration(minutes) {
+        const m = Math.max(0, Math.round(minutes))
+        if (m < 60)
+            return I18n.s.durationMinutes.replace("{n}", m)
+        const h = m / 60
+        const n = h < 10 ? Number(h).toLocaleString(Qt.locale(I18n.locale), "f", 1).replace(/[.,]0$/, "") : Math.round(h)
+        return I18n.s.durationHours.replace("{n}", n)
+    }
     function mix(a, b, t) { return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1) }
 
     // --- Surfaces -------------------------------------------------------------

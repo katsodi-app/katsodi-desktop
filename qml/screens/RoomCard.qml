@@ -15,6 +15,8 @@ AbstractButton {
     property string roomId
     property string name
     property string description
+    // Replaces the fandom line when set ("For you" says why the room is there).
+    property string subtitle: ""
     property string format
     property string visibility
     property string art: "orbit"
@@ -214,7 +216,7 @@ AbstractButton {
                 Text {
                     textFormat: Text.PlainText
                     width: parent.width
-                    text: card.draft ? I18n.s.draftLocal
+                    text: card.subtitle ? card.subtitle : card.draft ? I18n.s.draftLocal
                           : (card.fandomId ? Fandoms.nameOf(card.fandomId) : (card.description || (card.format === "music" ? I18n.s.roomMusic : I18n.s.roomVideo)))
                     color: Qt.rgba(1, 1, 1, 0.72)
                     font.family: Theme.fontFamily

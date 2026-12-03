@@ -20,6 +20,8 @@ class RoomListModel : public QAbstractListModel {
     Q_PROPERTY(QString format READ format WRITE setFormat NOTIFY filterChanged)
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY filterChanged)
     Q_PROPERTY(int total READ total NOTIFY stateChanged)
+    /** "For you": room maps (as room()) plus reasonKey, reasonValues and people. */
+    Q_PROPERTY(QVariantList forYou READ forYou NOTIFY forYouChanged)
 public:
     enum Role { IdRole = Qt::UserRole + 1, NameRole, DescriptionRole, FormatRole, VisibilityRole, ArtRole, FandomRole, CreatedRole, UrlRole };
 
@@ -38,6 +40,15 @@ public:
     void setQuery(const QString &query);
 
     Q_INVOKABLE void reload();
+    /**
+     * GET /recommendations in [locale] ("ru", "en"): the server's ranking
+     * (src/lib/recommend.ts) from the account's history, who is in each room
+     * and the language. A failure keeps the last list.
+     */
+    Q_INVOKABLE void reloadForYou(const QString &locale);
+    QVariantList forYou() const { return m_forYou; }
+    /** Applies a recommendations body (public for tests). */
+    void applyForYou(const QJsonObject &body);
     /** Creates a shared room on the server (signed-in accounts). */
     Q_INVOKABLE void createShared(const QVariantMap &input);
     /** A loaded room by id as a map for QML, or empty. */
@@ -51,6 +62,7 @@ public:
 signals:
     void stateChanged();
     void filterChanged();
+    void forYouChanged();
     void created(const QString &roomId, bool importFailed);
     void createFailed(const QString &messageKey);
 
@@ -59,6 +71,8 @@ private:
     ApiClient *m_api;
     std::vector<RoomRecord> m_all;
     std::vector<int> m_visible;
+    QVariantList m_forYou;
+    quint64 m_forYouGeneration = 0;
     bool m_loading = false;
     QString m_errorKey, m_format, m_query;
     quint64 m_generation = 0;

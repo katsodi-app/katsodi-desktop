@@ -29,6 +29,45 @@ void RoomListModel::reload()
     });
 }
 
+void RoomListModel::reloadForYou(const QString &locale)
+{
+    const quint64 generation = ++m_forYouGeneration;
+    const QString lang = locale == QLatin1StringView("en") ? QStringLiteral("en") : QStringLiteral("ru");
+    m_api->get(QStringLiteral("/api/native/v1/recommendations?limit=10&locale=") + lang, this,
+               [this, generation](const QJsonObject &body, const ApiError *error) {
+        if (generation == m_forYouGeneration && !error)
+            applyForYou(body);
+    });
+}
+
+void RoomListModel::applyForYou(const QJsonObject &body)
+{
+    QVariantList out;
+    for (const QJsonValue &item : body.value(QLatin1StringView("items")).toArray()) {
+        if (out.size() >= 24)
+            break;
+        const QJsonObject obj = item.toObject();
+        const auto room = parseRoom(obj.value(QLatin1StringView("room")).toObject());
+        if (!room || room->closed)
+            continue;
+        const QJsonObject reason = obj.value(QLatin1StringView("reason")).toObject();
+        QString key = reason.value(QLatin1StringView("key")).toString();
+        if (!key.startsWith(QLatin1StringView("reco")) || key.size() > 32)
+            key = QStringLiteral("recoPopular");
+        QVariantMap values;
+        const QJsonObject given = reason.value(QLatin1StringView("values")).toObject();
+        for (auto it = given.begin(); it != given.end(); ++it)
+            values.insert(it.key().left(32), it.value().toString().left(120));
+        out.append(QVariantMap{{"roomId", room->id}, {"name", room->name}, {"description", room->description},
+                               {"format", room->format}, {"visibility", room->visibility}, {"art", room->art},
+                               {"fandomId", room->fandomId}, {"url", room->url}, {"createdAt", room->createdAt},
+                               {"reasonKey", key}, {"reasonValues", values},
+                               {"people", obj.value(QLatin1StringView("people")).toInt()}});
+    }
+    m_forYou = out;
+    emit forYouChanged();
+}
+
 void RoomListModel::apply(const QJsonObject &body)
 {
     std::vector<RoomRecord> rooms;

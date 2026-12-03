@@ -12,7 +12,25 @@ Scroller {
     signal createRequested()
     readonly property int side: width < 760 ? 20 : K.gutter
     contentHeight: column.implicitHeight + 64
-    Component.onCompleted: Rooms.reload()
+    Component.onCompleted: { Rooms.reload(); Rooms.reloadForYou(I18n.locale) }
+    Connections {
+        target: I18n
+        function onChanged() { Rooms.reloadForYou(I18n.locale) }
+    }
+    readonly property var catLabels: ({ cinema: I18n.s.catCinema, anime: I18n.s.catAnime, games: I18n.s.catGames,
+                                        music: I18n.s.catMusic, books: I18n.s.catBooks, sport: I18n.s.catSport })
+    // Why a room is in "For you", in the reader's language.
+    function reasonText(item) {
+        let text = I18n.s[item.reasonKey] || I18n.s.recoPopular
+        const values = item.reasonValues || {}
+        for (const key in values) {
+            let value = values[key]
+            if (key === "fandom" && item.fandomId) value = Fandoms.nameOf(item.fandomId) || value
+            if (key === "category") value = catLabels[value] || value
+            text = text.replace("{" + key + "}", value)
+        }
+        return text
+    }
 
     ColumnLayout {
         id: column
@@ -122,6 +140,58 @@ Scroller {
             color: K.muted
             font.family: Theme.fontFamily
             font.pixelSize: 14
+        }
+
+        // "For you": the server's picks, each with its reason.
+        ColumnLayout {
+            visible: Rooms.forYou.length > 0 && !Rooms.format && !Rooms.query
+            Layout.fillWidth: true
+            Layout.leftMargin: page.side
+            Layout.rightMargin: page.side
+            spacing: 6
+            Text {
+                text: I18n.s.forYou
+                color: K.text
+                font.family: Theme.fontFamily
+                font.pixelSize: 22
+                font.weight: Font.Bold
+            }
+            Text {
+                Layout.fillWidth: true
+                text: I18n.s.forYouHint
+                color: K.muted
+                wrapMode: Text.Wrap
+                font.family: Theme.fontFamily
+                font.pixelSize: 13
+            }
+            ListView {
+                id: forYou
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                Layout.preferredHeight: 150 + 58
+                orientation: ListView.Horizontal
+                spacing: 16
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: Rooms.forYou
+                delegate: RoomCard {
+                    required property var modelData
+                    required property int index
+                    tile: 150
+                    order: index
+                    roomId: modelData.roomId
+                    name: modelData.name
+                    description: modelData.description
+                    subtitle: page.reasonText(modelData)
+                    format: modelData.format
+                    visibility: modelData.visibility
+                    art: modelData.art
+                    fandomId: modelData.fandomId
+                    url: modelData.url || ""
+                    created: modelData.createdAt ?? null
+                    onClicked: page.navigate("room", roomId)
+                }
+            }
         }
 
         GridView {

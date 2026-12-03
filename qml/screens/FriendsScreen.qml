@@ -194,6 +194,7 @@ Item {
                                     textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: "@" + row.modelData.username
+                                          + (row.modelData.seconds >= 60 ? "  ·  " + I18n.s.profileTogether.replace("{time}", K.duration(row.modelData.seconds / 60)) : "")
                                           + (row.modelData.since ? "  ·  " + I18n.s.friendsSince.replace("{date}", row.modelData.since) : "")
                                     color: K.muted
                                     font.family: Theme.fontFamily

@@ -15,7 +15,7 @@ Item {
     readonly property var p: People.profile
     readonly property int side: width < 760 ? 20 : 40
 
-    Component.onCompleted: People.openProfile(username)
+    Component.onCompleted: { People.openProfile(username); if (Account.signedIn) People.reload() }
     onUsernameChanged: People.openProfile(username)
 
     Scroller {
@@ -218,6 +218,122 @@ Item {
                 }
             }
 
+            // Time in rooms: hours, watched together, with you, favourite sites.
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: page.p.minutes !== undefined
+                spacing: 12
+                SectionTitle { Layout.fillWidth: true; iconName: "rooms"; title: I18n.s.profileTimeTitle }
+                Text {
+                    visible: !page.p.minutes
+                    textFormat: Text.PlainText
+                    text: I18n.s.profileNoTime
+                    color: K.muted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 14
+                }
+                Flow {
+                    visible: !!page.p.minutes
+                    Layout.fillWidth: true
+                    spacing: 36
+                    Repeater {
+                        model: [
+                            { value: page.p.minutes || 0, label: I18n.s.profileInRooms },
+                            { value: page.p.watchMinutes || 0, label: I18n.s.profileWatchedTogether }
+                        ].concat(page.p.together >= 60 ? [{ value: page.p.together / 60, label: I18n.s.profileWithYou }] : [])
+                        delegate: Column {
+                            required property var modelData
+                            Text {
+                                textFormat: Text.PlainText
+                                text: K.duration(modelData.value)
+                                color: K.text
+                                font.family: Theme.displayFamily
+                                font.pixelSize: 30
+                                font.weight: Font.Bold
+                            }
+                            Text {
+                                textFormat: Text.PlainText
+                                text: modelData.label
+                                color: K.muted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                            }
+                        }
+                    }
+                }
+                Text {
+                    visible: (page.p.sites || []).length > 0
+                    textFormat: Text.PlainText
+                    text: I18n.s.profileTopSites
+                    color: K.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Repeater {
+                        model: page.p.sites || []
+                        delegate: Rectangle {
+                            required property var modelData
+                            radius: 10
+                            color: K.glass
+                            implicitWidth: site.implicitWidth + 28
+                            implicitHeight: site.implicitHeight + 16
+                            Text {
+                                id: site
+                                anchors.centerIn: parent
+                                textFormat: Text.PlainText
+                                text: modelData.id + "   " + K.duration(modelData.minutes)
+                                color: K.text
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 13
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Your friends with the time spent together (your own profile).
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: page.p.self === true && People.friends.length > 0
+                spacing: 8
+                SectionTitle { Layout.fillWidth: true; iconName: "friends"; title: I18n.s.profileFriendsTitle }
+                Repeater {
+                    model: People.friends.slice().sort((a, b) => (b.seconds || 0) - (a.seconds || 0)).slice(0, 8)
+                    delegate: AbstractButton {
+                        id: friend
+                        required property var modelData
+                        Layout.fillWidth: true
+                        hoverEnabled: true
+                        onClicked: People.openProfile(modelData.username)
+                        background: Rectangle { radius: 10; color: friend.hovered ? K.glassHover : "transparent" }
+                        contentItem: Column {
+                            leftPadding: 10; topPadding: 6; bottomPadding: 6
+                            Text {
+                                textFormat: Text.PlainText
+                                text: friend.modelData.name
+                                color: K.text
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                textFormat: Text.PlainText
+                                text: friend.modelData.seconds >= 60
+                                      ? I18n.s.profileTogether.replace("{time}", K.duration(friend.modelData.seconds / 60))
+                                      : I18n.s.profileNotTogether
+                                color: K.muted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                            }
+                        }
+                    }
+                }
+            }
+
             // About.
             ColumnLayout {
                 Layout.fillWidth: true
@@ -238,14 +354,17 @@ Item {
             // Fandoms.
             ColumnLayout {
                 Layout.fillWidth: true
-                visible: (page.p.fandoms || []).length > 0
+                // Followed fandoms, else the ones watched most.
+                readonly property bool followed: (page.p.fandoms || []).length > 0
+                readonly property var shown: followed ? page.p.fandoms : (page.p.statFandoms || []).map(f => f.id)
+                visible: shown.length > 0
                 spacing: 12
-                SectionTitle { Layout.fillWidth: true; iconName: "fandoms"; title: I18n.s.profileFandoms }
+                SectionTitle { Layout.fillWidth: true; iconName: "fandoms"; title: parent.followed ? I18n.s.profileFandoms : I18n.s.profileMostWatched }
                 Flow {
                     Layout.fillWidth: true
                     spacing: 8
                     Repeater {
-                        model: page.p.fandoms || []
+                        model: parent.parent.shown
                         delegate: AbstractButton {
                             id: chip
                             required property string modelData
