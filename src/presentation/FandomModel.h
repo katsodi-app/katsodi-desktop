@@ -40,6 +40,13 @@ public:
      */
     Q_INVOKABLE QVariantList search(const QString &query, int limit = 40) const;
     /**
+     * One category of the whole catalogue, whatever the screen's own filter,
+     * for the home shelves: [{ fandomId, name, category, art, initials }].
+     * An empty category means every fandom; ids in `only` limit it further.
+     */
+    Q_INVOKABLE QVariantList ofCategory(const QString &category, int limit = 24,
+                                        const QStringList &only = {}) const;
+    /**
      * One fandom for its page: { id, name, category, art, summary, source,
      * checked } in the given locale, falling back to English. Empty when
      * the id is unknown. The summary is a Wikipedia excerpt (CC BY-SA).

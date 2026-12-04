@@ -4,38 +4,160 @@ import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// Home: a compact hero (create a room, search), what plays together, then
-// shelves: rooms open now, fandoms, drafts from this device, and our Discord.
+// Home, in shelves: a greeting with "create" and search, filter chips
+// (all, rooms, music, fandoms), a quick-access grid of what this person
+// keeps, then rows: for you, open now, watching and listening together,
+// music collections, fandoms of each category, "browse all", drafts, Discord.
 Scroller {
-    id: page
+    id: home
     signal navigate(string name, string id)
     signal createRequested()
     /** Typing in the home screen's search field: the full search takes over. */
     signal searchRequested(string text)
     readonly property int side: width < 760 ? 20 : K.gutter
+    /** Which shelves show: "" (all), "rooms", "music" or "fandoms". */
+    property string filter: ""
+    readonly property bool showRooms: filter === "" || filter === "rooms"
+    readonly property bool showMusic: filter === "" || filter === "music"
+    readonly property bool showFandoms: filter === "" || filter === "fandoms"
     contentHeight: column.implicitHeight + 64
+
+    Component.onCompleted: {
+        Rooms.reloadForYou(I18n.locale)
+        if (Music.shelves.length === 0)
+            Music.reload()
+    }
+    Connections {
+        target: I18n
+        function onChanged() { Rooms.reloadForYou(I18n.locale) }
+    }
+
+    readonly property var categories: ["cinema", "anime", "games", "music", "books", "sport"]
+    readonly property var catLabels: ({ cinema: I18n.s.catCinema, anime: I18n.s.catAnime, games: I18n.s.catGames,
+                                        music: I18n.s.catMusic, books: I18n.s.catBooks, sport: I18n.s.catSport })
+    // Each category's tile in "Browse all", and the icon on it.
+    readonly property var catTones: ({ cinema: "#c2410c", anime: "#db2777", games: "#7c3aed",
+                                       music: "#059669", books: "#b45309", sport: "#2563eb" })
+    readonly property var providers: ({ spotify: "Spotify", youtube: "YouTube", soundcloud: "SoundCloud",
+                                        deezer: "Deezer", apple: "Apple Music", yandex: "Yandex Music" })
+
+    // The greeting follows the local clock; refreshed every few minutes.
+    property int hour: new Date().getHours()
+    Timer { interval: 300000; running: true; repeat: true; onTriggered: home.hour = new Date().getHours() }
+    readonly property string greeting: hour < 5 ? I18n.s.homeNight : hour < 12 ? I18n.s.homeMorning
+                                     : hour < 18 ? I18n.s.homeAfternoon : hour < 23 ? I18n.s.homeEvening : I18n.s.homeNight
+
+    // Why a room is in "For you", in the reader's language (as on Rooms).
+    function reasonText(item) {
+        let text = I18n.s[item.reasonKey] || I18n.s.recoPopular
+        const values = item.reasonValues || {}
+        for (const key in values) {
+            let value = values[key]
+            if (key === "fandom" && item.fandomId) value = Fandoms.nameOf(item.fandomId) || value
+            if (key === "category") value = catLabels[value] || value
+            text = text.replace("{" + key + "}", value)
+        }
+        return text
+    }
+    function shelfLabel(s) {
+        if (s.id === "all-time") return I18n.s.musicShelfAllTime
+        if (s.id === "popular") return I18n.s.musicShelfPopular
+        if (s.id === "trending") return I18n.s.musicShelfTrending
+        if (s.provider === "youtube") return I18n.s.musicShelfYoutube
+        return I18n.s.musicShelfChart.replace("{provider}", providers[s.provider] || s.provider)
+    }
+    function initialsOf(name) {
+        const words = String(name || "").trim().split(/\s+/).filter(w => w.length > 0)
+        return words.length === 0 ? "K" : (words[0][0] + (words.length > 1 ? words[1][0] : "")).toUpperCase()
+    }
+
+    // Rooms from the loaded list (`Rooms.total` re-evaluates them when it loads).
+    readonly property var openRooms: Rooms.total >= 0 ? Rooms.roomsOfFormat("", 20) : []
+    readonly property var videoRooms: Rooms.total >= 0 ? Rooms.roomsOfFormat("video", 20) : []
+    readonly property var musicRooms: Rooms.total >= 0 ? Rooms.roomsOfFormat("music", 20) : []
+    // Quick access: saved rooms and followed fandoms first, then rooms open now; eight at most.
+    readonly property var quick: {
+        Library.version
+        Rooms.total
+        const out = []
+        const seen = {}
+        const push = (tile) => { if (out.length < 8 && !seen[tile.kind + tile.id]) { seen[tile.kind + tile.id] = true; out.push(tile) } }
+        for (const room of Rooms.roomsOfFormat("", 8, Library.savedIds()))
+            push({ kind: "room", id: room.roomId, name: room.name, fandomId: room.fandomId, format: room.format })
+        for (const fandom of Fandoms.ofCategory("", 8, Library.followedIds()))
+            push({ kind: "fandom", id: fandom.fandomId, name: fandom.name, art: fandom.art, initials: fandom.initials })
+        for (const room of openRooms)
+            push({ kind: "room", id: room.roomId, name: room.name, fandomId: room.fandomId, format: room.format })
+        return out
+    }
+
+    // Inline components get the screen through `host` (they do not see its id).
+    component Shelf: SectionTitle {
+        property Flickable host: null
+        Layout.fillWidth: true
+        Layout.topMargin: 20
+        Layout.leftMargin: host ? host.side : 0
+        Layout.rightMargin: host ? host.side : 0
+    }
+    component RoomShelf: HRow {
+        id: roomShelf
+        property Flickable host: null
+        Layout.fillWidth: true
+        Layout.preferredHeight: 150 + 58 + 10
+        Layout.leftMargin: host ? host.side : 0
+        page: host
+        property bool reasons: false
+        delegate: RoomCard {
+            required property var modelData
+            required property int index
+            tile: 150
+            order: index
+            roomId: modelData.roomId
+            name: modelData.name
+            description: modelData.description
+            subtitle: roomShelf.reasons && roomShelf.host ? roomShelf.host.reasonText(modelData) : ""
+            format: modelData.format
+            visibility: modelData.visibility
+            art: modelData.art
+            fandomId: modelData.fandomId || ""
+            url: modelData.url || ""
+            created: modelData.createdAt ?? null
+            onClicked: if (roomShelf.host) roomShelf.host.navigate("room", roomId)
+        }
+    }
 
     ColumnLayout {
         id: column
-        width: page.width
-        spacing: 16
+        width: home.width
+        spacing: 12
 
-        // A compact hero: the headline, then "create" and the search field in one row.
-        PageHero {
+        // The greeting, then "create" and the search field in one row.
+        Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
-            Layout.leftMargin: page.side
-            Layout.rightMargin: page.side
-            Layout.topMargin: 8
-            badge: I18n.s.homeOpenRooms
-            title: I18n.s.homeDisplay
-            accent: I18n.s.homeAccent
-            lead: I18n.s.homeIntro
+            Layout.leftMargin: home.side
+            Layout.rightMargin: home.side
+            Layout.topMargin: 20
+            text: home.greeting
+            color: K.text
+            elide: Text.ElideRight
+            font.family: Theme.fontFamily
+            font.pixelSize: home.width < 760 ? 30 : 40
+            font.weight: Font.ExtraBold
+            Accessible.role: Accessible.Heading
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: home.side
+            Layout.rightMargin: home.side
+            Layout.topMargin: 4
+            spacing: 12
             KButton {
                 kind: "accent"
                 text: I18n.s.homeCreate
                 iconName: "plus"
-                Layout.preferredWidth: Math.max(implicitWidth, 200)
-                onClicked: page.createRequested()
+                Layout.preferredWidth: Math.max(implicitWidth, 180)
+                onClicked: home.createRequested()
             }
             // Search, in plain sight: the first letter opens the full search
             // (videos, rooms, fandoms) with what was typed.
@@ -47,7 +169,7 @@ Scroller {
                 hoverEnabled: true
                 focusPolicy: Qt.NoFocus
                 Accessible.name: I18n.s.searchPlaceholder
-                onClicked: { homeField.forceActiveFocus(); page.searchRequested("") }
+                onClicked: { homeField.forceActiveFocus(); home.searchRequested("") }
                 background: Rectangle {
                     radius: K.rSmall
                     color: K.raised
@@ -71,9 +193,9 @@ Scroller {
                         onTextEdited: {
                             const typed = text
                             text = ""
-                            page.searchRequested(typed)
+                            home.searchRequested(typed)
                         }
-                        Keys.onReturnPressed: page.searchRequested(text)
+                        Keys.onReturnPressed: home.searchRequested(text)
                     }
                     Text {
                         textFormat: Text.PlainText
@@ -86,109 +208,377 @@ Scroller {
                     }
                 }
             }
+            Item { Layout.fillWidth: true }
         }
 
-        // What plays together, in four small groups of logos.
-        ServiceStrip {
-            Layout.fillWidth: true
-            Layout.leftMargin: page.side - 8
-            Layout.rightMargin: page.side
-            Layout.topMargin: 12
-            onPicked: (service) => service === "spotify" || service === "soundcloud"
-                                   ? page.navigate("music", "") : page.createRequested()
+        // Which shelves to show.
+        Segmented {
+            Layout.leftMargin: home.side
+            Layout.topMargin: 8
+            model: [{ value: "", label: I18n.s.searchAll },
+                    { value: "rooms", label: I18n.s.searchTabRooms },
+                    { value: "music", label: I18n.s.filterMusic },
+                    { value: "fandoms", label: I18n.s.searchTabFandoms }]
+            current: home.filter
+            onSelected: (value) => home.filter = value
         }
 
-        Item { implicitHeight: 12 }
-
-        SectionTitle {
+        // Quick access: two to four columns of small tiles.
+        GridLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 24
-            Layout.leftMargin: page.side
-            Layout.rightMargin: page.side
-            iconName: "rooms"
-            title: I18n.s.homeRooms
+            Layout.leftMargin: home.side
+            Layout.rightMargin: home.side
+            Layout.topMargin: 8
+            visible: home.filter === "" && home.quick.length > 0
+            columns: home.width < 760 ? 2 : home.width < 1180 ? 3 : 4
+            columnSpacing: 12
+            rowSpacing: 12
+            Repeater {
+                model: home.quick
+                delegate: AbstractButton {
+                    id: quickTile
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: 64
+                    hoverEnabled: true
+                    Accessible.name: modelData.name
+                    onClicked: home.navigate(modelData.kind, modelData.id)
+                    background: Rectangle {
+                        radius: K.rSmall
+                        color: quickTile.hovered ? K.hover : K.raised
+                        border.width: quickTile.visualFocus ? 2 : 0
+                        border.color: Theme.c.focusRing
+                        Behavior on color { ColorAnimation { duration: K.fast } }
+                    }
+                    contentItem: RowLayout {
+                        spacing: 12
+                        Poster {
+                            Layout.preferredWidth: 64
+                            Layout.preferredHeight: 64
+                            radius: K.rSmall
+                            art: quickTile.modelData.kind === "fandom" ? (quickTile.modelData.art || "")
+                                 : (quickTile.modelData.fandomId ? Fandoms.artOf(quickTile.modelData.fandomId) : "")
+                            initials: quickTile.modelData.initials || home.initialsOf(quickTile.modelData.name)
+                        }
+                        Text {
+                            textFormat: Text.PlainText
+                            Layout.fillWidth: true
+                            text: quickTile.modelData.name
+                            color: K.text
+                            elide: Text.ElideRight
+                            maximumLineCount: 2
+                            wrapMode: Text.Wrap
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 14
+                            font.weight: Font.Bold
+                        }
+                        Icon {
+                            Layout.rightMargin: 14
+                            name: quickTile.modelData.kind === "fandom" ? "fandoms"
+                                  : quickTile.modelData.format === "music" ? "music" : "rooms"
+                            size: 16
+                            color: K.muted
+                        }
+                    }
+                }
+            }
+        }
+
+        // For you: the same picks as on Rooms, with the reason under each card.
+        Shelf {
+            host: home
+            visible: home.showRooms && Rooms.forYou.length > 0
+            iconName: "flame"
+            title: I18n.s.forYou
             action: I18n.s.homeRoomsAll
-            onActivated: page.navigate("rooms", "")
+            onActivated: home.navigate("rooms", "")
         }
         Text {
             textFormat: Text.PlainText
-            Layout.leftMargin: page.side
-            visible: !Rooms.loading && Rooms.total === 0
+            Layout.fillWidth: true
+            Layout.leftMargin: home.side
+            Layout.rightMargin: home.side
+            visible: home.showRooms && Rooms.forYou.length > 0
+            text: I18n.s.forYouHint
+            color: K.muted
+            wrapMode: Text.Wrap
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+        }
+        RoomShelf {
+            host: home
+            visible: home.showRooms && Rooms.forYou.length > 0
+            reasons: true
+            model: Rooms.forYou
+        }
+
+        Shelf {
+
+            host: home
+            visible: home.filter === ""
+            iconName: "rooms"
+            title: I18n.s.homeRooms
+            action: I18n.s.homeRoomsAll
+            onActivated: home.navigate("rooms", "")
+        }
+        Text {
+            textFormat: Text.PlainText
+            Layout.leftMargin: home.side
+            visible: home.filter === "" && !Rooms.loading && home.openRooms.length === 0
             text: Rooms.errorKey ? (I18n.s[Rooms.errorKey] || I18n.s.errorServer) : I18n.s.roomsEmpty
             color: K.muted
             font.family: Theme.fontFamily
             font.pixelSize: 14
         }
+        RoomShelf {
+            host: home
+            visible: home.filter === "" && home.openRooms.length > 0
+            model: home.openRooms
+        }
+
+        Shelf {
+
+            host: home
+            visible: home.showRooms && home.videoRooms.length > 0 && (home.filter === "rooms" || home.musicRooms.length > 0)
+            iconName: "rooms"
+            title: I18n.s.homeVideoRooms
+            action: I18n.s.homeRoomsAll
+            onActivated: { Rooms.format = "video"; home.navigate("rooms", "") }
+        }
+        RoomShelf {
+            host: home
+            visible: home.showRooms && home.videoRooms.length > 0 && (home.filter === "rooms" || home.musicRooms.length > 0)
+            model: home.videoRooms
+        }
+
+        Shelf {
+
+            host: home
+            visible: (home.showRooms || home.showMusic) && home.musicRooms.length > 0
+            iconName: "music"
+            title: I18n.s.homeMusicRooms
+            action: I18n.s.homeRoomsAll
+            onActivated: { Rooms.format = "music"; home.navigate("rooms", "") }
+        }
+        RoomShelf {
+            host: home
+            visible: (home.showRooms || home.showMusic) && home.musicRooms.length > 0
+            model: home.musicRooms
+        }
+
+        // Music collections: a cover opens Music on that collection.
+        Shelf {
+            host: home
+            visible: home.showMusic && Music.shelves.length > 0
+            iconName: "music"
+            title: I18n.s.homeMusicShelves
+            action: I18n.s.navMusic
+            onActivated: home.navigate("music", "")
+        }
         HRow {
             Layout.fillWidth: true
-            Layout.preferredHeight: 248
-            Layout.leftMargin: page.side
-            visible: Rooms.total > 0
-            page: page
-            model: Rooms
-            delegate: RoomCard {
-                required property var model
-                required property int index
-                order: index
-                roomId: model.roomId
-                name: model.name
-                description: model.description
-                format: model.format
-                visibility: model.visibility
-                art: model.art
-                fandomId: model.fandomId
-                url: model.url || ""
-                created: model.createdAt ?? null
-                onClicked: page.navigate("room", roomId)
+            Layout.preferredHeight: 160 + 56
+            Layout.leftMargin: home.side
+            visible: home.showMusic && Music.shelves.length > 0
+            page: home
+            model: Music.shelves
+            delegate: AbstractButton {
+                id: shelfCard
+                required property var modelData
+                width: 160
+                height: 160 + 56
+                hoverEnabled: true
+                Accessible.name: home.shelfLabel(modelData)
+                onClicked: { Music.shelf = modelData.id; home.navigate("music", "") }
+                contentItem: Column {
+                    spacing: 10
+                    Rectangle {
+                        width: shelfCard.width
+                        height: width
+                        radius: K.rCard
+                        color: K.raised
+                        clip: true
+                        Image {
+                            anchors.fill: parent
+                            source: shelfCard.modelData.cover || ""
+                            sourceSize: Qt.size(320, 320)
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                        }
+                        Icon {
+                            visible: !shelfCard.modelData.cover
+                            anchors.centerIn: parent
+                            name: "music"
+                            size: 36
+                            color: K.muted
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: K.rCard
+                            color: shelfCard.hovered ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                            border.width: shelfCard.visualFocus ? 3 : 0
+                            border.color: Theme.c.focusRing
+                        }
+                    }
+                    Text {
+                        textFormat: Text.PlainText
+                        width: shelfCard.width
+                        text: home.shelfLabel(shelfCard.modelData)
+                        color: K.text
+                        elide: Text.ElideRight
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 14
+                        font.weight: Font.Bold
+                    }
+                    Text {
+                        textFormat: Text.PlainText
+                        width: shelfCard.width
+                        text: String(shelfCard.modelData.count || 0)
+                        color: K.muted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                    }
+                }
             }
         }
 
-        SectionTitle {
-            Layout.fillWidth: true
-            Layout.topMargin: 24
-            Layout.leftMargin: page.side
-            Layout.rightMargin: page.side
+        // Fandoms, one row per category.
+        Repeater {
+            model: home.showFandoms ? home.categories : []
+            delegate: ColumnLayout {
+                id: catRow
+                required property string modelData
+                readonly property var fandoms: Fandoms.ofCategory(modelData, 20)
+                Layout.fillWidth: true
+                spacing: 12
+                visible: fandoms.length > 0
+                Shelf {
+                    host: home
+                    iconName: "fandoms"
+                    title: I18n.s.homeCategoryRow.replace("%1", home.catLabels[catRow.modelData] || catRow.modelData)
+                    action: I18n.s.homeFandomsAll
+                    onActivated: { Fandoms.category = catRow.modelData; home.navigate("fandoms", "") }
+                }
+                HRow {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 270
+                    Layout.leftMargin: home.side
+                    page: home
+                    model: catRow.fandoms
+                    delegate: FandomCard {
+                        required property var modelData
+                        required property int index
+                        onOpenRequested: (id) => home.navigate("fandom", id)
+                        tile: 140
+                        order: index
+                        fandomId: modelData.fandomId
+                        name: modelData.name
+                        category: modelData.category
+                        art: modelData.art || ""
+                        initials: modelData.initials
+                    }
+                }
+            }
+        }
+
+        // Browse all: one coloured tile per category.
+        Shelf {
+            host: home
+            visible: home.showFandoms
             iconName: "fandoms"
-            title: I18n.s.homeFandoms
+            title: I18n.s.homeBrowseAll
             action: I18n.s.homeFandomsAll
-            onActivated: page.navigate("fandoms", "")
+            onActivated: home.navigate("fandoms", "")
         }
-        HRow {
+        GridLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 290
-            Layout.leftMargin: page.side
-            page: page
-            model: Fandoms
-            delegate: FandomCard {
-                onOpenRequested: (id) => page.navigate("fandom", id)
-                required property var model
-                required property int index
-                order: index
-                fandomId: model.fandomId
-                name: model.name
-                category: model.category
-                art: model.art || ""
-                initials: model.initials
+            Layout.leftMargin: home.side
+            Layout.rightMargin: home.side
+            visible: home.showFandoms
+            columns: home.width < 760 ? 2 : 3
+            columnSpacing: 14
+            rowSpacing: 14
+            Repeater {
+                model: home.categories
+                delegate: AbstractButton {
+                    id: catTile
+                    required property string modelData
+                    readonly property var sample: Fandoms.ofCategory(modelData, 1)
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: 112
+                    hoverEnabled: true
+                    Accessible.name: home.catLabels[modelData] || modelData
+                    onClicked: { Fandoms.category = modelData; home.navigate("fandoms", "") }
+                    background: Rectangle {
+                        radius: K.rCard
+                        color: home.catTones[catTile.modelData] || Theme.c.accent
+                        clip: true
+                        // A tilted poster of the category's first fandom, Spotify-style.
+                        Poster {
+                            visible: catTile.sample.length > 0
+                            width: 70
+                            height: 96
+                            x: parent.width - 62
+                            y: 26
+                            rotation: 24
+                            radius: 8
+                            art: catTile.sample.length > 0 ? (catTile.sample[0].art || "") : ""
+                            initials: catTile.sample.length > 0 ? catTile.sample[0].initials : "K"
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: K.rCard
+                            color: catTile.hovered ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
+                            border.width: catTile.visualFocus ? 3 : 0
+                            border.color: Theme.c.focusRing
+                        }
+                    }
+                    contentItem: Item {
+                        Text {
+                            textFormat: Text.PlainText
+                            x: 16
+                            y: 14
+                            width: catTile.width - 96
+                            text: home.catLabels[catTile.modelData] || catTile.modelData
+                            color: "#ffffff"
+                            wrapMode: Text.Wrap
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 20
+                            font.weight: Font.ExtraBold
+                        }
+                    }
+                }
             }
         }
 
-        SectionTitle {
+        // What plays together, in four small groups of logos.
+        ServiceStrip {
             Layout.fillWidth: true
+            Layout.leftMargin: home.side - 8
+            Layout.rightMargin: home.side
             Layout.topMargin: 24
-            Layout.leftMargin: page.side
-            Layout.rightMargin: page.side
-            visible: Library.count > 0
+            visible: home.filter === ""
+            onPicked: (service) => service === "spotify" || service === "soundcloud"
+                                   ? home.navigate("music", "") : home.createRequested()
+        }
+
+        Shelf {
+
+            host: home
+            visible: home.filter === "" && Library.count > 0
             iconName: "library"
             title: I18n.s.homeDrafts
             action: I18n.s.navLibrary
-            onActivated: page.navigate("library", "")
+            onActivated: home.navigate("library", "")
         }
         HRow {
             Layout.fillWidth: true
             Layout.preferredHeight: 248
-            Layout.leftMargin: page.side
-            visible: Library.count > 0
-            page: page
+            Layout.leftMargin: home.side
+            visible: home.filter === "" && Library.count > 0
+            page: home
             model: Library
             delegate: RoomCard {
                 required property var model
@@ -211,8 +601,9 @@ Scroller {
         DiscordCard {
             Layout.fillWidth: true
             Layout.maximumWidth: 720
-            Layout.leftMargin: page.side
+            Layout.leftMargin: home.side
             Layout.topMargin: 16
+            visible: home.filter === ""
         }
     }
 }

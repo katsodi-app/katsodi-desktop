@@ -55,6 +55,8 @@ public:
     Q_INVOKABLE bool toggleFollowed(const QString &fandomId);
     Q_INVOKABLE QStringList savedIds() const { return QStringList(m_saved.begin(), m_saved.end()); }
     Q_INVOKABLE int followedCount() const { return static_cast<int>(m_followed.size()); }
+    /** Followed fandom ids (no particular order). */
+    Q_INVOKABLE QStringList followedIds() const { return QStringList(m_followed.cbegin(), m_followed.cend()); }
 
     /** Validation shared with tests: "" when valid, else a string id. */
     static QString validate(const QVariantMap &input);

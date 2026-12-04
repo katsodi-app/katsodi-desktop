@@ -298,6 +298,15 @@ private slots:
         model.setQuery(QStringLiteral("плейлист"));
         QCOMPARE(model.rowCount(), 1);
         QCOMPARE(model.data(model.index(0), RoomListModel::NameRole).toString(), QStringLiteral("Плейлист вечера"));
+        // Home's shelves read every loaded room, whatever the screen's filter.
+        QCOMPARE(model.roomsOfFormat(QStringLiteral("video")).size(), 1);
+        QCOMPARE(model.roomsOfFormat(QStringLiteral("music")).size(), 1);
+        QCOMPARE(model.roomsOfFormat(QString()).size(), 2);
+        QCOMPARE(model.roomsOfFormat(QString(), 1).size(), 1);
+        const QVariantList saved = model.roomsOfFormat(QString(), 8, {QStringLiteral("20000000-0000-4000-8000-000000000002"),
+                                                                      QStringLiteral("missing")});
+        QCOMPARE(saved.size(), 1);
+        QCOMPARE(saved.first().toMap().value("name").toString(), QStringLiteral("Плейлист вечера"));
     }
 
     void forYouKeepsReasonsAndDropsClosedRooms()
@@ -348,6 +357,14 @@ private slots:
         QVERIFY(fandoms.rowCount() >= 2);
         QCOMPARE(fandoms.nameOf(QStringLiteral("cinema-0")), QStringLiteral("Star Wars"));
         QCOMPARE(fandoms.artOf(QStringLiteral("cinema-0")), QStringLiteral("fandoms/cinema-0.webp"));
+        // Home's category rows ignore the screen's own filter.
+        const QVariantList anime = fandoms.ofCategory(QStringLiteral("anime"), 100);
+        QCOMPARE(anime.size(), 25);
+        QCOMPARE(anime.first().toMap().value("category").toString(), QStringLiteral("anime"));
+        QCOMPARE(fandoms.ofCategory(QStringLiteral("anime"), 5).size(), 5);
+        const QVariantList only = fandoms.ofCategory(QString(), 8, {QStringLiteral("cinema-0")});
+        QCOMPARE(only.size(), 1);
+        QCOMPARE(only.first().toMap().value("art").toString(), QStringLiteral("fandoms/cinema-0.webp"));
     }
 
     void preferencesValidateInput()

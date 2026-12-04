@@ -175,6 +175,30 @@ QVariantList RoomListModel::roomsOfFandom(const QString &fandomId) const
     return out;
 }
 
+QVariantList RoomListModel::roomsOfFormat(const QString &format, int limit, const QStringList &only) const
+{
+    QVariantList out;
+    const int most = qBound(1, limit, 60);
+    if (!only.isEmpty()) {
+        for (const QString &id : only) {
+            for (const RoomRecord &record : m_all)
+                if (record.id == id && (format.isEmpty() || record.format == format))
+                    out.append(room(record.id));
+            if (out.size() >= most)
+                break;
+        }
+        return out;
+    }
+    for (const RoomRecord &record : m_all) {
+        if (!format.isEmpty() && record.format != format)
+            continue;
+        out.append(room(record.id));
+        if (out.size() >= most)
+            break;
+    }
+    return out;
+}
+
 int RoomListModel::rowCount(const QModelIndex &parent) const
 {
     return parent.isValid() ? 0 : static_cast<int>(m_visible.size());

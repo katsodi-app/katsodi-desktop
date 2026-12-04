@@ -55,6 +55,12 @@ public:
     Q_INVOKABLE QVariantMap room(const QString &id) const;
     /** The loaded rooms of one fandom, as room() maps (at most 60). */
     Q_INVOKABLE QVariantList roomsOfFandom(const QString &fandomId) const;
+    /**
+     * Loaded rooms of one format ("video", "music"), whatever the screen's
+     * own filter, for the home shelves; ids in `only` (if any) in that order.
+     */
+    Q_INVOKABLE QVariantList roomsOfFormat(const QString &format, int limit = 20,
+                                           const QStringList &only = {}) const;
     const std::vector<RoomRecord> &all() const { return m_all; }
     /** Applies a response body (public for tests). */
     void apply(const QJsonObject &body);

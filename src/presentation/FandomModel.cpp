@@ -83,6 +83,23 @@ QVariantList FandomModel::search(const QString &query, int limit) const
     return found;
 }
 
+QVariantList FandomModel::ofCategory(const QString &category, int limit, const QStringList &only) const
+{
+    QVariantList found;
+    for (const Fandom &fandom : m_all) {
+        if (found.size() >= qBound(1, limit, 150))
+            break;
+        if ((!category.isEmpty() && fandom.category != category) || (!only.isEmpty() && !only.contains(fandom.id)))
+            continue;
+        found.append(QVariantMap{{QStringLiteral("fandomId"), fandom.id},
+                                 {QStringLiteral("name"), fandom.name},
+                                 {QStringLiteral("category"), fandom.category},
+                                 {QStringLiteral("art"), fandom.art.isEmpty() ? QString() : QStringLiteral("fandoms/") + fandom.art},
+                                 {QStringLiteral("initials"), fandom.initials}});
+    }
+    return found;
+}
+
 void FandomModel::refilter()
 {
     std::vector<int> visible;
