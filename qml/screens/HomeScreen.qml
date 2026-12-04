@@ -4,10 +4,11 @@ import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// Home, in shelves: a greeting with "create" and search, filter chips
-// (all, rooms, music, fandoms), a quick-access grid of what this person
-// keeps, then rows: for you, open now, watching and listening together,
-// music collections, fandoms of each category, "browse all", drafts, Discord.
+// Home: the hero (a greeting by time of day, the headline, create and search),
+// the services that play together, then filter chips (all, rooms, music,
+// fandoms), a quick-access grid of what this person keeps, and shelves:
+// for you, open now, watching and listening together, music collections,
+// fandoms of each category, "browse all", drafts, Discord.
 Scroller {
     id: home
     signal navigate(string name, string id)
@@ -131,32 +132,22 @@ Scroller {
         width: home.width
         spacing: 12
 
-        // The greeting, then "create" and the search field in one row.
-        Text {
-            textFormat: Text.PlainText
+        // The hero: the greeting as its overline, the headline, then "create"
+        // and the search field in one row.
+        PageHero {
             Layout.fillWidth: true
             Layout.leftMargin: home.side
             Layout.rightMargin: home.side
-            Layout.topMargin: 20
-            text: home.greeting
-            color: K.text
-            elide: Text.ElideRight
-            font.family: Theme.fontFamily
-            font.pixelSize: home.width < 760 ? 30 : 40
-            font.weight: Font.ExtraBold
-            Accessible.role: Accessible.Heading
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: home.side
-            Layout.rightMargin: home.side
-            Layout.topMargin: 4
-            spacing: 12
+            Layout.topMargin: 8
+            badge: home.greeting
+            title: I18n.s.homeDisplay
+            accent: I18n.s.homeAccent
+            lead: I18n.s.homeIntro
             KButton {
                 kind: "accent"
                 text: I18n.s.homeCreate
                 iconName: "plus"
-                Layout.preferredWidth: Math.max(implicitWidth, 180)
+                Layout.preferredWidth: Math.max(implicitWidth, 200)
                 onClicked: home.createRequested()
             }
             // Search, in plain sight: the first letter opens the full search
@@ -208,13 +199,24 @@ Scroller {
                     }
                 }
             }
-            Item { Layout.fillWidth: true }
         }
+
+        // What plays together, in four small groups of logos.
+        ServiceStrip {
+            Layout.fillWidth: true
+            Layout.leftMargin: home.side - 8
+            Layout.rightMargin: home.side
+            Layout.topMargin: 12
+            onPicked: (service) => service === "spotify" || service === "soundcloud"
+                                   ? home.navigate("music", "") : home.createRequested()
+        }
+
+        Item { implicitHeight: 12 }
 
         // Which shelves to show.
         Segmented {
             Layout.leftMargin: home.side
-            Layout.topMargin: 8
+            Layout.topMargin: 24
             model: [{ value: "", label: I18n.s.searchAll },
                     { value: "rooms", label: I18n.s.searchTabRooms },
                     { value: "music", label: I18n.s.filterMusic },
@@ -551,17 +553,6 @@ Scroller {
                     }
                 }
             }
-        }
-
-        // What plays together, in four small groups of logos.
-        ServiceStrip {
-            Layout.fillWidth: true
-            Layout.leftMargin: home.side - 8
-            Layout.rightMargin: home.side
-            Layout.topMargin: 24
-            visible: home.filter === ""
-            onPicked: (service) => service === "spotify" || service === "soundcloud"
-                                   ? home.navigate("music", "") : home.createRequested()
         }
 
         Shelf {
