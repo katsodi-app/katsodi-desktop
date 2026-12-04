@@ -2,6 +2,8 @@
 
 #include <QSet>
 
+#include <algorithm>
+
 namespace katsodi {
 
 ChatModel::ChatModel(QObject *parent) : QAbstractListModel(parent) {}
@@ -98,6 +100,17 @@ std::vector<MessageRecord> ChatModel::withPending(std::vector<MessageRecord> tar
     }
     m_pending = std::move(waiting);
     return target;
+}
+
+QString ChatModel::lastId() const
+{
+    for (auto row = m_rows.rbegin(); row != m_rows.rend(); ++row) {
+        const QString &id = row->id;
+        if (std::none_of(m_pending.begin(), m_pending.end(),
+                         [&id](const MessageRecord &m) { return m.id == id; }))
+            return id;
+    }
+    return {};
 }
 
 void ChatModel::addPending(const MessageRecord &message)

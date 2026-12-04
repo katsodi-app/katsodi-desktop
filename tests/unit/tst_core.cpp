@@ -245,12 +245,16 @@ private slots:
         model.addPending(pending);
         QCOMPARE(ids(model), (QStringList{"m1", "m2"}));
         QVERIFY(model.data(model.index(1), ChatModel::OwnRole).toBool());
+        // The next delta asks after the newest confirmed message: a pending
+        // row's local id would be refused by the server (invalid_request).
+        QCOMPARE(model.lastId(), message(1).id);
         // A snapshot without it yet keeps it; the server's copy replaces it (no double).
         model.applyDelta({message(1).id}, {});
         QCOMPARE(ids(model), (QStringList{"m1", "m2"}));
         model.applyDelta({message(1).id, message(2).id}, {message(2)});
         QCOMPARE(ids(model), (QStringList{"m1", "m2"}));
         QCOMPARE(model.data(model.index(1), ChatModel::IdRole).toString(), message(2).id);
+        QCOMPARE(model.lastId(), message(2).id);
         // Refused by the server: it goes away.
         MessageRecord refused = message(3);
         refused.id = QStringLiteral("pending:2");

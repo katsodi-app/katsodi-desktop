@@ -30,7 +30,11 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 
     int count() const { return static_cast<int>(m_rows.size()); }
-    QString lastId() const { return m_rows.empty() ? QString() : m_rows.back().id; }
+    /**
+     * The newest message the server has confirmed: the cursor for the next
+     * delta (`?after=`). Pending rows carry a local id the server would refuse.
+     */
+    QString lastId() const;
 
     void setViewer(const QString &userId) { m_viewer = userId; }
     void setNames(QHash<QString, QString> names);
