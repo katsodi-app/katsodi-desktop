@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import Katsodi.App
 import Katsodi.Ui
 
-// Home: the hero (a greeting by time of day, the headline, create and search),
+// Home: the hero (a greeting by time of day with the headline, create, search),
 // the services that play together, then filter chips (all, rooms, music,
 // fandoms), a quick-access grid of what this person keeps, and shelves:
 // for you, open now, watching and listening together, music collections,
@@ -132,17 +132,15 @@ Scroller {
         width: home.width
         spacing: 12
 
-        // The hero: the greeting as its overline, the headline, then "create"
+        // The hero: the greeting and the headline on one line, then "create"
         // and the search field in one row.
         PageHero {
             Layout.fillWidth: true
             Layout.leftMargin: home.side
             Layout.rightMargin: home.side
             Layout.topMargin: 8
-            badge: home.greeting
-            title: I18n.s.homeDisplay
+            title: home.greeting + ", " + I18n.s.homeDisplay
             accent: I18n.s.homeAccent
-            lead: I18n.s.homeIntro
             KButton {
                 kind: "accent"
                 text: I18n.s.homeCreate
