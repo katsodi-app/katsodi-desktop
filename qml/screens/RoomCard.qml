@@ -62,6 +62,7 @@ AbstractButton {
         const known = { "youtube.com": "youtube", "youtu.be": "youtube", "vk.com": "vk", "vk.ru": "vk", "vkvideo.ru": "vk",
                         "twitch.tv": "twitch", "clips.twitch.tv": "twitch", "kick.com": "kick", "vimeo.com": "vimeo",
                         "rutube.ru": "rutube", "ok.ru": "ok", "drive.google.com": "googledrive", "soundcloud.com": "soundcloud",
+                        "tiktok.com": "tiktok", "vm.tiktok.com": "tiktok", "vt.tiktok.com": "tiktok",
                         "open.spotify.com": "spotify", "netflix.com": "netflix", "play.hbomax.com": "hbomax", "max.com": "hbomax",
                         "primevideo.com": "primevideo", "disneyplus.com": "disneyplus", "crunchyroll.com": "crunchyroll" }
         return known[h] || ""

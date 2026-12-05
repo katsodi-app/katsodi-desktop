@@ -208,6 +208,15 @@ QString syncSource(const QString &input)
         return {};
     const QUrl url(input.trimmed(), QUrl::StrictMode);
     const QString host = url.host().toLower();
+    // TikTok: its embed player's postMessage API (a video page, an embed or
+    // a short share link, which the server reads to the video).
+    static const QRegularExpression tiktokVideo(QStringLiteral(R"(^/(?:@[A-Za-z0-9._]{0,40}/video|embed/v2|embed|player/v1)/\d{15,21}/?$)"));
+    static const QRegularExpression tiktokOld(QStringLiteral(R"(^/v/\d{15,21}\.html$)"));
+    static const QRegularExpression tiktokShort(QStringLiteral(R"(^/[A-Za-z0-9]{5,20}/?$)"));
+    if (((host == QLatin1StringView("tiktok.com") || host == QLatin1StringView("www.tiktok.com") || host == QLatin1StringView("m.tiktok.com"))
+         && (tiktokVideo.match(url.path()).hasMatch() || tiktokOld.match(url.path()).hasMatch()))
+        || ((host == QLatin1StringView("vm.tiktok.com") || host == QLatin1StringView("vt.tiktok.com")) && tiktokShort.match(url.path()).hasMatch()))
+        return QStringLiteral("tiktok");
     if (host == QLatin1StringView("vimeo.com") || host == QLatin1StringView("www.vimeo.com"))
         return QStringLiteral("vimeo");
     // VK Video (its player API; the room plays the embed the server resolves).

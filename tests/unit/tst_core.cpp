@@ -524,6 +524,18 @@ private slots:
         QCOMPARE(syncSource(QStringLiteral("https://ok.ru/video/8540390816")), QStringLiteral("frame"));
         QCOMPARE(syncSource(QStringLiteral("https://www.dailymotion.com/video/x2kdx9f")), QString());
         QCOMPARE(syncSource(QStringLiteral("https://kick.com.evil.org/xqc")), QString());
+        // TikTok: its embed player's postMessage API; a short link plays what
+        // the server reads behind its redirect.
+        QCOMPARE(syncSource(QStringLiteral("https://www.tiktok.com/@scout2015/video/6718335390845095173")), QStringLiteral("tiktok"));
+        QCOMPARE(syncSource(QStringLiteral("https://www.tiktok.com/@scout2015/video/6718335390845095173?is_from_webapp=1")), QStringLiteral("tiktok"));
+        QCOMPARE(syncSource(QStringLiteral("https://m.tiktok.com/v/6718335390845095173.html")), QStringLiteral("tiktok"));
+        QCOMPARE(syncSource(QStringLiteral("https://www.tiktok.com/embed/v2/6718335390845095173")), QStringLiteral("tiktok"));
+        QCOMPARE(syncSource(QStringLiteral("https://vm.tiktok.com/ZMhvqA1bC/")), QStringLiteral("tiktok"));
+        QCOMPARE(syncSource(QStringLiteral("https://vt.tiktok.com/ZSabc123/")), QStringLiteral("tiktok"));
+        QCOMPARE(syncSource(QStringLiteral("https://www.tiktok.com/@scout2015")), QString());
+        QCOMPARE(syncSource(QStringLiteral("https://www.tiktok.com/@scout2015/video/123")), QString());
+        QCOMPARE(syncSource(QStringLiteral("https://www.tiktok.com.evil.org/@a/video/6718335390845095173")), QString());
+        QCOMPARE(syncSource(QStringLiteral("http://www.tiktok.com/@a/video/6718335390845095173")), QString());
 
         // The shared timeline advances only while playing.
         QCOMPARE(PlayerController::expectedPosition(QStringLiteral("playing"), 10, 2500), 12.5);
@@ -678,6 +690,13 @@ private slots:
         QVERIFY(!RoomController::allowedEmbed(iframe("https://www.youtube.com/embed/videoseries?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSU"), &provider).isEmpty());
         QCOMPARE(provider, QStringLiteral("YouTube"));
         QVERIFY(RoomController::allowedEmbed(iframe("https://www.youtube.com/embed/aqz-KE-bpKQ"), &provider).isEmpty());
+        // TikTok's embed player, exactly its host and path.
+        QCOMPARE(RoomController::allowedEmbed(iframe("https://www.tiktok.com/player/v1/6718335390845095173?rel=0"), &provider),
+                 QStringLiteral("https://www.tiktok.com/player/v1/6718335390845095173?rel=0"));
+        QCOMPARE(provider, QStringLiteral("TikTok"));
+        QVERIFY(RoomController::allowedEmbed(iframe("https://tiktok.com/player/v1/6718335390845095173"), &provider).isEmpty());
+        QVERIFY(RoomController::allowedEmbed(iframe("https://www.tiktok.com/@a/video/6718335390845095173"), &provider).isEmpty());
+        QVERIFY(RoomController::allowedEmbed(iframe("https://www.tiktok.com/player/v1/abc"), &provider).isEmpty());
         // Now-playing details: an https cover only.
         QVariantMap media = RoomController::mediaFrom(QJsonObject{{"title", "Track"}, {"author", "Artist"},
                                                                   {"thumbnail", "http:" "//x.example/a.jpg"}, {"provider", "SoundCloud"}});

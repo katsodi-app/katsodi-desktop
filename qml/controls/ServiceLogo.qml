@@ -17,7 +17,8 @@ Row {
         youtube: "YouTube", spotify: "Spotify", soundcloud: "SoundCloud", vk: "VK Видео", vimeo: "Vimeo",
         twitch: "Twitch", netflix: "Netflix", hbomax: "HBO Max", primevideo: "prime video",
         disneyplus: "Disney+", crunchyroll: "Crunchyroll", discord: "Discord", browser: I18n.s.browserStart,
-        kick: "Kick", googledrive: "Google Drive", rutube: "RUTUBE", ok: "OK Видео", dailymotion: "Dailymotion"
+        kick: "Kick", googledrive: "Google Drive", rutube: "RUTUBE", ok: "OK Видео", dailymotion: "Dailymotion",
+        tiktok: "TikTok"
     })
     // Brands drawn as letters, in their colour ("" for the theme text colour).
     readonly property var letters: ({ primevideo: "#00A8E1", disneyplus: "#6E8BFF", rutube: "" })

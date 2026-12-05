@@ -17,7 +17,7 @@ ColumnLayout {
 
     readonly property var rows: [
         [{ label: I18n.s.homeGroupSync, tip: I18n.s.homeServiceSync,
-           items: ["youtube", "vk", "twitch", "kick", "vimeo", "rutube", "ok", "googledrive"] },
+           items: ["youtube", "vk", "twitch", "kick", "vimeo", "rutube", "ok", "googledrive", "tiktok"] },
          { label: I18n.s.homeGroupMusic, tip: I18n.s.homeServiceMusic, items: ["spotify", "soundcloud"] }],
         [{ label: I18n.s.homeGroupOwn, tip: I18n.s.homeServiceOwn,
            items: ["netflix", "hbomax", "primevideo", "disneyplus", "crunchyroll"] },

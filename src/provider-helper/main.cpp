@@ -829,7 +829,8 @@ struct Player {
         }
         static const QStringList kinds{QStringLiteral("youtube"), QStringLiteral("vimeo"), QStringLiteral("soundcloud"),
                                         QStringLiteral("spotify"), QStringLiteral("embed"),
-                                        QStringLiteral("vk"), QStringLiteral("twitch"), QStringLiteral("frame")};
+                                        QStringLiteral("vk"), QStringLiteral("twitch"), QStringLiteral("frame"),
+                                        QStringLiteral("tiktok")};
         if (!kinds.contains(kind) || source.size() > 2048)
             return;
         run(QStringLiteral("katsodi.load(%1, %2, %3, %4)")

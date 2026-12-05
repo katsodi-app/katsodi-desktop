@@ -1022,6 +1022,12 @@ QString RoomController::allowedEmbed(const QJsonObject &player, QString *provide
         *provider = QStringLiteral("Twitch");
         return src;
     }
+    // TikTok's embed player (its postMessage API keeps the room in step).
+    static const QRegularExpression tiktok(QStringLiteral(R"(^/player/v1/\d{15,21}/?$)"));
+    if (host == QLatin1StringView("www.tiktok.com") && tiktok.match(url.path()).hasMatch()) {
+        *provider = QStringLiteral("TikTok");
+        return src;
+    }
     // Players without an API, kept in step through the <video> in their frame.
     static const QRegularExpression kick(QStringLiteral(R"(^/(?:video/[0-9a-fA-F-]{36}|[A-Za-z0-9_-]{2,40})/?$)"));
     static const QRegularExpression drive(QStringLiteral(R"(^/file/d/[A-Za-z0-9_-]{20,80}/preview$)"));
