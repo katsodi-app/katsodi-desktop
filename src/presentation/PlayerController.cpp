@@ -44,12 +44,13 @@ double PlayerController::expectedPosition(const QString &state, double position,
     return state == QLatin1StringView("playing") ? position + std::max<qint64>(0, elapsedMs) / 1000.0 : position;
 }
 
-void PlayerController::setState(const QString &state, const QString &errorKey)
+void PlayerController::setState(const QString &state, const QString &errorKey, const QString &errorCode)
 {
-    if (m_state == state && m_errorKey == errorKey)
+    if (m_state == state && m_errorKey == errorKey && m_errorCode == errorCode)
         return;
     m_state = state;
     m_errorKey = errorKey;
+    m_errorCode = errorCode;
     emit changed();
 }
 
@@ -143,8 +144,11 @@ void PlayerController::pushGeometry()
         return;
     }
     // A service page shows as soon as it has loaded (sign-in, browsing), not
-    // only once it has a video.
-    const bool show = m_surfaceVisible && !m_obscured && (m_ready || m_servicePage);
+    // only once it has a video. So does VK's player while it loads: it may
+    // first ask "are you a robot?" and wait for a click on Continue, which
+    // nobody could give a hidden window (the load then ran out at 20 s).
+    const bool vkLoading = m_state == QLatin1StringView("loading") && m_room->syncKind() == QLatin1StringView("vk");
+    const bool show = m_surfaceVisible && !m_obscured && (m_ready || m_servicePage || vkLoading);
     if (show && m_surface != m_sentGeometry) {
         m_sentGeometry = m_surface;
         send({{QStringLiteral("op"), QStringLiteral("geometry")},
@@ -350,7 +354,8 @@ void PlayerController::handle(const QJsonObject &event)
         return;
     }
     if (kind == QLatin1StringView("error")) {
-        setState(QStringLiteral("error"), QStringLiteral("playerFailed"));
+        setState(QStringLiteral("error"), QStringLiteral("playerFailed"),
+                 event.value(QLatin1StringView("code")).toString().left(24));
         return;
     }
     if (kind == QLatin1StringView("page") && m_helperMode == QLatin1StringView("service")) {
@@ -369,7 +374,8 @@ void PlayerController::handle(const QJsonObject &event)
     if (!error.isEmpty()) {
         m_ready = false;
         setState(QStringLiteral("error"), error == QLatin1StringView("embed_blocked") ? QStringLiteral("playerBlocked")
-                                                                                      : QStringLiteral("playerFailed"));
+                                                                                      : QStringLiteral("playerFailed"),
+                 error.left(24));
         pushGeometry();
         return;
     }

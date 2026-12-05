@@ -137,6 +137,28 @@ void emitError(const QString &code)
     emitLine({{QStringLiteral("ev"), QStringLiteral("error")}, {QStringLiteral("code"), code}});
 }
 
+/**
+ * A WebView2 process failed. Only the page's own renderer or the browser
+ * process ends playback; the GPU, utility and other helper processes (and a
+ * frame's renderer: often a provider's ad or tracker frame) restart on their
+ * own, so they are reported for diagnosis and the player goes on. A 4K
+ * video can take the GPU process down once without stopping anything.
+ */
+void processFailed(ICoreWebView2ProcessFailedEventArgs *args)
+{
+    COREWEBVIEW2_PROCESS_FAILED_KIND kind = COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED;
+    if (args)
+        args->get_ProcessFailedKind(&kind);
+    const bool fatal = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
+                       || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+                       || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE;
+    if (fatal)
+        emitError(QStringLiteral("renderer"));
+    else
+        emitLine({{QStringLiteral("ev"), QStringLiteral("diag")}, {QStringLiteral("what"), QStringLiteral("process")},
+                  {QStringLiteral("kind"), int(kind)}});
+}
+
 QString take(LPWSTR value)
 {
     const QString out = value ? QString::fromWCharArray(value) : QString();
@@ -913,11 +935,21 @@ struct Player {
             [this](ICoreWebView2 *, ICoreWebView2NavigationCompletedEventArgs *args) -> HRESULT {
             BOOL ok = FALSE;
             args->get_IsSuccess(&ok);
-            pageReady = ok;
             if (!ok) {
+                // A navigation the guard above refused (a provider's frame trying
+                // to take the top document) also ends here, unsuccessful, while
+                // the player page stays loaded and playing: not a failure.
+                COREWEBVIEW2_WEB_ERROR_STATUS status = COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN;
+                args->get_WebErrorStatus(&status);
+                if (status == COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED && pageReady) {
+                    emitLine({{"ev", "diag"}, {"what", "navigation"}, {"status", int(status)}});
+                    return S_OK;
+                }
+                pageReady = false;
                 emitError(QStringLiteral("page"));
                 return S_OK;
             }
+            pageReady = true;
             emitLine({{QStringLiteral("ev"), QStringLiteral("page")}});
             if (!pendingLoad.isEmpty()) {
                 load(pendingLoad);
@@ -944,8 +976,8 @@ struct Player {
             return S_OK;
         }).Get(), &token);
         view->add_ProcessFailed(Callback<ICoreWebView2ProcessFailedEventHandler>(
-            [](ICoreWebView2 *, ICoreWebView2ProcessFailedEventArgs *) -> HRESULT {
-            emitError(QStringLiteral("renderer"));
+            [](ICoreWebView2 *, ICoreWebView2ProcessFailedEventArgs *args) -> HRESULT {
+            processFailed(args);
             return S_OK;
         }).Get(), &token);
         ComPtr<ICoreWebView2_4> view4;
@@ -1031,8 +1063,8 @@ struct Player {
             return S_OK;
         }).Get(), &token);
         view->add_ProcessFailed(Callback<ICoreWebView2ProcessFailedEventHandler>(
-            [](ICoreWebView2 *, ICoreWebView2ProcessFailedEventArgs *) -> HRESULT {
-            emitError(QStringLiteral("renderer"));
+            [](ICoreWebView2 *, ICoreWebView2ProcessFailedEventArgs *args) -> HRESULT {
+            processFailed(args);
             return S_OK;
         }).Get(), &token);
         ComPtr<ICoreWebView2_4> view4;
@@ -1111,8 +1143,8 @@ struct Player {
             return S_OK;
         }).Get(), &token);
         view->add_ProcessFailed(Callback<ICoreWebView2ProcessFailedEventHandler>(
-            [](ICoreWebView2 *, ICoreWebView2ProcessFailedEventArgs *) -> HRESULT {
-            emitError(QStringLiteral("renderer"));
+            [](ICoreWebView2 *, ICoreWebView2ProcessFailedEventArgs *args) -> HRESULT {
+            processFailed(args);
             return S_OK;
         }).Get(), &token);
         ComPtr<ICoreWebView2_4> view4;

@@ -33,6 +33,8 @@ class PlayerController : public QObject {
     /** "off", "starting", "loading", "ready" or "error". */
     Q_PROPERTY(QString state READ state NOTIFY changed)
     Q_PROPERTY(QString errorKey READ errorKey NOTIFY changed)
+    /** The helper's own code for the last failure ("sdk", "page", "renderer"…), for support. */
+    Q_PROPERTY(QString errorCode READ errorCode NOTIFY changed)
     Q_PROPERTY(bool playing READ playing NOTIFY progress)
     Q_PROPERTY(double position READ position NOTIFY progress)
     Q_PROPERTY(double duration READ duration NOTIFY progress)
@@ -52,6 +54,7 @@ public:
     bool available() const { return !m_helperPath.isEmpty(); }
     QString state() const { return m_state; }
     QString errorKey() const { return m_errorKey; }
+    QString errorCode() const { return m_errorCode; }
     bool playing() const { return m_playing; }
     double position() const { return m_position; }
     double duration() const { return m_duration; }
@@ -108,7 +111,7 @@ private:
     void applyServer();
     void publish(const QString &state, double position);
     void publishStarted();
-    void setState(const QString &state, const QString &errorKey = {});
+    void setState(const QString &state, const QString &errorKey = {}, const QString &errorCode = {});
     void pushGeometry();
     bool suppressed() const { return m_suppress.isValid() && m_suppress.elapsed() < 2500; }
 
@@ -123,7 +126,7 @@ private:
     QRect m_surface;
     bool m_surfaceVisible = false, m_obscured = false, m_sentVisible = false;
     QRect m_sentGeometry;
-    QString m_state = QStringLiteral("off"), m_errorKey;
+    QString m_state = QStringLiteral("off"), m_errorKey, m_errorCode;
     QString m_loadedSource;
     qint64 m_generation = 0, m_appliedStamp = -1;
     bool m_ready = false, m_playing = false, m_wantedByStage = false;

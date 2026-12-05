@@ -120,7 +120,9 @@ ColumnLayout {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
+                        // The helper's code after the message, so a report says which failure it was.
                         text: Player.state === "error" ? (I18n.s[Player.errorKey] || I18n.s.playerFailed)
+                                                         + (/^[a-z_]{1,24}$/.test(Player.errorCode) ? " (" + Player.errorCode + ")" : "")
                               : Player.state === "loading" ? I18n.s.playerLoading
                               : I18n.s.playerStarting
                         color: Player.state === "error" ? Theme.c.danger : "#c8c8c8"

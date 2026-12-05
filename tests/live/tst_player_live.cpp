@@ -13,6 +13,7 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QImage>
+#include <QUrl>
 #include <QQuickWindow>
 
 #include <windows.h>
@@ -50,6 +51,11 @@ class PlayerLive : public QObject {
         while ((end = m_buffer.indexOf('\n')) >= 0) {
             const QJsonObject event = QJsonDocument::fromJson(m_buffer.left(end)).object();
             m_buffer.remove(0, end + 1);
+            // What the helper survived (a refused navigation, a helper process
+            // that restarted) and what it did not.
+            const QString ev = event.value(QLatin1StringView("ev")).toString();
+            if (ev == QLatin1StringView("diag") || ev == QLatin1StringView("error"))
+                qInfo("helper %s", QJsonDocument(event).toJson(QJsonDocument::Compact).constData());
             if (event.value(QLatin1StringView("ev")).toString() == QLatin1StringView("state")
                 && qint64(event.value(QLatin1StringView("generation")).toDouble()) == m_generation) {
                 m_last = event;
@@ -160,6 +166,29 @@ private slots:
             QSKIP("set KATSODI_VK_EMBED and KATSODI_API_ORIGIN=https://katsodi.watch");
         exercise("vk", qEnvironmentVariable("KATSODI_VK_EMBED"));
     }
+    // As the app loads it: the helper stays hidden (and 1 px) until the
+    // source reports ready (PlayerController::pushGeometry), so VK has to
+    // answer from a page that is not shown.
+    void vkWhileHidden()
+    {
+        if (!qEnvironmentVariableIsSet("KATSODI_VK_EMBED"))
+            QSKIP("set KATSODI_VK_EMBED and KATSODI_API_ORIGIN=https://katsodi.watch");
+        send({{"op", "visible"}, {"value", false}});
+        send({{"op", "geometry"}, {"x", 0}, {"y", 0}, {"w", 1}, {"h", 1}});
+        ++m_generation;
+        m_last = {};
+        QElapsedTimer timer;
+        timer.start();
+        send({{"op", "load"}, {"generation", double(m_generation)}, {"kind", "vk"},
+              {"source", qEnvironmentVariable("KATSODI_VK_EMBED")}, {"controls", true}});
+        const bool answered = waitFor([&] { return m_last.value("ready").toBool() || !m_last.value("error").toString().isEmpty(); }, 40000);
+        send({{"op", "geometry"}, {"x", 0}, {"y", 0}, {"w", 960}, {"h", 540}});
+        send({{"op", "visible"}, {"value", true}});
+        QVERIFY2(answered, "no ready state");
+        QVERIFY2(m_last.value("error").toString().isEmpty(), qPrintable("error " + m_last.value("error").toString()));
+        qInfo("vk ready while hidden after %lld ms", timer.elapsed());
+        send({{"op", "unload"}});
+    }
     // Players without an API (kind "frame"): the helper's frame script finds
     // the <video> in their frame and the page drives it on the timeline.
     // Public copies of Big Buck Bunny (Blender Foundation, CC BY).
@@ -215,6 +244,42 @@ private slots:
         } else {
             QCOMPARE(m_last.value("error").toString(), QStringLiteral("unsupported"));
         }
+        send({{"op", "unload"}});
+    }
+    // Live channels (no seeking): KATSODI_LIVE_EMBEDS, "kind|player link"
+    // pairs separated by spaces, e.g. a Twitch channel (twitch|https://player.twitch.tv/?channel=…&parent=katsodi.watch)
+    // or a Kick channel (frame|https://player.kick.com/…). Ready and playing is the check.
+    void liveChannels_data()
+    {
+        QTest::addColumn<QString>("kind");
+        QTest::addColumn<QString>("source");
+        for (const QString &pair : qEnvironmentVariable("KATSODI_LIVE_EMBEDS").split(u' ', Qt::SkipEmptyParts)) {
+            const QStringList parts = pair.split(u'|');
+            if (parts.size() == 2)
+                QTest::newRow(qPrintable(QUrl(parts.at(1)).host())) << parts.at(0) << parts.at(1);
+        }
+    }
+    void liveChannels()
+    {
+        QFETCH(QString, kind);
+        QFETCH(QString, source);
+        if (source.isEmpty())
+            QSKIP("set KATSODI_LIVE_EMBEDS");
+        ++m_generation;
+        m_last = {};
+        QElapsedTimer timer;
+        timer.start();
+        send({{"op", "load"}, {"generation", double(m_generation)}, {"kind", kind}, {"source", source}, {"controls", true}});
+        QVERIFY2(waitFor([&] { return m_last.value("ready").toBool() || !m_last.value("error").toString().isEmpty(); }, 40000),
+                 "no ready state");
+        QVERIFY2(m_last.value("error").toString().isEmpty(), qPrintable(m_last.value("error").toString()));
+        send({{"op", "volume"}, {"value", 0}});
+        send({{"op", "play"}});
+        const bool started = waitFor([&] { return playing(); }, 30000);
+        if (!qEnvironmentVariableIsEmpty("KATSODI_PLAYER_SHOTS"))
+            ownWindowImage().save(qEnvironmentVariable("KATSODI_PLAYER_SHOTS") + "/live-" + QUrl(source).host() + ".png");
+        QVERIFY2(started, qPrintable("did not play: " + QString::fromUtf8(QJsonDocument(m_last).toJson(QJsonDocument::Compact))));
+        qInfo("%s live: playing after %lld ms", qPrintable(QUrl(source).host()), timer.elapsed());
         send({{"op", "unload"}});
     }
     void soundcloud() { exercise("soundcloud", "https://soundcloud.com/forss/flickermood"); }
