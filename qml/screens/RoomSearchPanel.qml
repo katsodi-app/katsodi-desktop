@@ -5,7 +5,8 @@ import Katsodi.App
 import Katsodi.Ui
 
 // The room's Search tab: videos from YouTube and Rutube (the server's
-// lookup, as on the website and Android). A click puts one in the room's
+// lookup, as on the website and Android), then VK Video, Yandex Video and
+// Google to open with the same words. A click puts one in the room's
 // queue, which every member may do; starting it stays with the host.
 Rectangle {
     id: box
@@ -86,7 +87,7 @@ Rectangle {
             Layout.fillHeight: true
             clip: true
             contentWidth: width
-            contentHeight: grid.implicitHeight
+            contentHeight: grid.implicitHeight + (grid.implicitHeight > 0 ? 16 : 0) + elsewhere.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             GridLayout {
@@ -199,6 +200,64 @@ Rectangle {
                                 }
                             }
                         }
+                    }
+                }
+            }
+            // Under the results: the same words on VK Video, Yandex Video and
+            // Google, opened in the browser (VK searches only for a signed-in
+            // person and search engines refuse programs), and where to paste.
+            Rectangle {
+                id: elsewhere
+                y: grid.implicitHeight + (grid.implicitHeight > 0 ? 16 : 0)
+                width: parent.width
+                implicitHeight: elsewhereColumn.implicitHeight + 28
+                radius: 12
+                color: K.glass
+                border.width: 1
+                border.color: K.hairline
+                readonly property string q: encodeURIComponent(RoomSearch.query.trim())
+                ColumnLayout {
+                    id: elsewhereColumn
+                    x: 16; y: 14
+                    width: parent.width - 32
+                    spacing: 8
+                    Text { textFormat: Text.PlainText; text: I18n.s.searchTabElsewhere; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    Text {
+                        textFormat: Text.PlainText
+                        Layout.fillWidth: true
+                        text: I18n.s.searchTabElsewhereHint
+                        color: K.text
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        wrapMode: Text.WordWrap
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        KButton {
+                            small: true; kind: "ghost"; iconName: "video"
+                            text: I18n.s.searchTabVk
+                            onClicked: Links.openExternal(elsewhere.q ? "https://vkvideo.ru/?q=" + elsewhere.q : "https://vkvideo.ru/")
+                        }
+                        KButton {
+                            small: true; kind: "ghost"; iconName: "video"
+                            text: I18n.s.searchTabYandex
+                            onClicked: Links.openExternal(elsewhere.q ? "https://yandex.ru/video/search?text=" + elsewhere.q : "https://yandex.ru/video/")
+                        }
+                        KButton {
+                            small: true; kind: "ghost"; iconName: "globe"
+                            text: I18n.s.searchTabWeb
+                            onClicked: Links.openExternal(elsewhere.q ? "https://www.google.com/search?tbm=vid&q=" + elsewhere.q : "https://www.google.com/")
+                        }
+                    }
+                    Text {
+                        textFormat: Text.PlainText
+                        Layout.fillWidth: true
+                        text: I18n.s.searchTabElsewhereWhy
+                        color: K.muted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
                     }
                 }
             }

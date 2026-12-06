@@ -197,7 +197,11 @@ Item {
                     // Top bar: back, the room's views, and (when the room bar is
                     // not shown) its name.
                     RowLayout {
+                        id: topBar
                         Layout.fillWidth: true
+                        // Never wider than the column: a row that does not fit would
+                        // widen every pane under it (they slid under the chat).
+                        Layout.minimumWidth: 0
                         // The window's own buttons sit above the right edge when the chat is hidden.
                         Layout.rightMargin: screen.sideShown || screen.narrow ? 0 : 130
                         visible: !screen.stageFull
@@ -205,6 +209,7 @@ Item {
                         IconButton { iconName: "back"; flat: true; tip: I18n.s.back; onClicked: screen.back() }
                         // The name and tags; they give way (elide) before the tabs do.
                         ColumnLayout {
+                            id: titleColumn
                             Layout.fillWidth: true
                             Layout.minimumWidth: 80
                             Layout.preferredWidth: implicitWidth
@@ -236,6 +241,10 @@ Item {
                         Segmented {
                             id: tabs
                             visible: screen.videoRoom && Room.joined && !Room.closed
+                            // Labels give way to icons when the row would not fit (the
+                            // name keeps at least 140 px).
+                            compact: fullWidth + topBar.implicitWidth - implicitWidth - titleColumn.implicitWidth + 140
+                                     > column.width - topBar.Layout.rightMargin
                             readonly property bool live: Room.demoStatus !== ""
                             model: [{ value: "player", label: I18n.s.stagePlayer, icon: "play" },
                                     { value: "services", label: I18n.s.stageServices, icon: "app" }]
@@ -444,6 +453,7 @@ Item {
                     RowLayout {
                         id: infoBar
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         Layout.topMargin: 4
                         visible: screen.videoRoom && screen.stageMode === "player" && !screen.stageFull
                         spacing: 14

@@ -10,6 +10,22 @@ Rectangle {
     property var model: []
     property string current: ""
     signal selected(string value)
+    // Too little room: only the chosen option keeps its label; the others
+    // show their icon, with the label as a tooltip.
+    property bool compact: false
+    // The width with every label shown (to decide on compact from outside).
+    readonly property real fullWidth: {
+        let w = 8
+        for (let i = 0; i < model.length; ++i)
+            w += Math.max(labelMetrics.advanceWidth(model[i].label) + (model[i].icon ? 24 : 0) + (model[i].live ? 14 : 0) + 32, 72)
+        return w
+    }
+    FontMetrics {
+        id: labelMetrics
+        font.family: Theme.fontFamily
+        font.pixelSize: 14
+        font.weight: Font.DemiBold
+    }
     implicitHeight: K.hControl
     implicitWidth: row.implicitWidth + 8
     radius: K.rSmall
@@ -49,8 +65,12 @@ Rectangle {
                 id: option
                 required property var modelData
                 readonly property bool on: modelData.value === root.current
+                readonly property bool bare: root.compact && !on && (modelData.icon || "") !== ""
                 height: root.height - 8
-                width: Math.max(content.implicitWidth + 32, 72)
+                width: bare ? content.implicitWidth + 24 : Math.max(content.implicitWidth + 32, 72)
+                ToolTip.visible: bare && hovered
+                ToolTip.delay: 400
+                ToolTip.text: modelData.label
                 hoverEnabled: true
                 focusPolicy: Qt.StrongFocus
                 Accessible.role: Accessible.PageTab
@@ -74,6 +94,7 @@ Rectangle {
                         }
                         Text {
                             textFormat: Text.PlainText
+                            visible: !option.bare
                             anchors.verticalCenter: parent.verticalCenter
                             text: option.modelData.label
                             font.family: Theme.fontFamily

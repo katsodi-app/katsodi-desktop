@@ -271,6 +271,9 @@ const wchar_t *const serviceScript = LR"JS((() => {
       const nf = /(^|\.)netflix\.com$/.test(location.hostname) ? netflixPlayer() : null;
       if (nf) nf.seek(Math.round(value * 1000)); else video.currentTime = value;
     } else if (op === "volume") video.volume = Math.max(0, Math.min(1, value / 100));
+    // A gentle catch-up for the room's sync (not on Netflix, whose player keeps its own speed).
+    else if (op === "rate" && !/(^|\.)netflix\.com$/.test(location.hostname) && isFinite(video.duration))
+      video.playbackRate = Math.max(0.85, Math.min(1.15, value));
     return true;
   }
   const state = (v) => ({ playing: !v.paused && !v.ended, position: v.currentTime || 0,
@@ -305,6 +308,7 @@ const wchar_t *const serviceScript = LR"JS((() => {
     pause() { send("pause", 0); },
     seek(s) { s = Number(s); if (isFinite(s) && s >= 0 && s <= 172800) send("seek", s); },
     volume(v) { v = Number(v); if (isFinite(v)) send("volume", v); },
+    rate(r) { r = Number(r); if (isFinite(r)) send("rate", r); },
     unload() {},
     poll() {
       const out = video ? Object.assign({ ready: true }, state(video))
@@ -1504,6 +1508,11 @@ int main(int argc, char *argv[])
             const int value = command.value(QLatin1StringView("value")).toInt(-1);
             if (value >= 0 && value <= 100)
                 player.run(QStringLiteral("katsodi.volume(%1)").arg(value));
+        } else if (op == QLatin1StringView("rate")) {
+            // Older player pages have no rate(): nothing happens there.
+            const double rate = command.value(QLatin1StringView("value")).toDouble(1);
+            if (rate >= 0.85 && rate <= 1.15)
+                player.run(QStringLiteral("katsodi.rate && katsodi.rate(%1)").arg(rate, 0, 'f', 3));
         } else if (op == QLatin1StringView("unload")) {
             player.run(QStringLiteral("katsodi.unload()"));
         } else if (op == QLatin1StringView("geometry")) {

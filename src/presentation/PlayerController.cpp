@@ -6,12 +6,19 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QVariantMap>
+#include <algorithm>
 #include <cmath>
 
 namespace katsodi {
 namespace {
 
-constexpr double driftTolerance = 1.5; // seconds, DRIFT_TOLERANCE on the website
+// The room's sync (the same rules on the website and Android): further than
+// seekSeconds from the shared time, a seek; between nudgeSeconds and that, a
+// speed of up to 10 % more or less until the gap closes (no buffering).
+constexpr double seekSeconds = 0.75;
+constexpr double nudgeSeconds = 0.2;
+constexpr double settledSeconds = 0.08;
+constexpr qint64 fixGapMs = 2000;
 constexpr qsizetype maxEventLine = 16 * 1024;
 
 } // namespace
@@ -24,6 +31,14 @@ PlayerController::PlayerController(RoomController *room, Preferences *preference
     m_idle.setSingleShot(true);
     m_idle.setInterval(20000);
     connect(&m_idle, &QTimer::timeout, this, &PlayerController::stopHelper);
+    // A player still loading after a few seconds may be waiting for the person
+    // (a consent page, a robot check): the window shows what it shows.
+    m_slowLoad.setSingleShot(true);
+    m_slowLoad.setInterval(6000);
+    connect(&m_slowLoad, &QTimer::timeout, this, [this]() {
+        m_loadingLong = m_state == QLatin1StringView("loading");
+        pushGeometry();
+    });
     connect(m_room, &RoomController::stateChanged, this, &PlayerController::roomChanged);
     connect(m_room, &RoomController::roomChanged, this, &PlayerController::roomChanged);
     // A host's change made while the previous one was in flight goes next.
@@ -50,6 +65,11 @@ void PlayerController::setState(const QString &state, const QString &errorKey, c
         return;
     m_state = state;
     m_errorKey = errorKey;
+    m_loadingLong = false;
+    if (state == QLatin1StringView("loading"))
+        m_slowLoad.start();
+    else
+        m_slowLoad.stop();
     m_errorCode = errorCode;
     emit changed();
 }
@@ -148,7 +168,7 @@ void PlayerController::pushGeometry()
     // first ask "are you a robot?" and wait for a click on Continue, which
     // nobody could give a hidden window (the load then ran out at 20 s).
     const bool vkLoading = m_state == QLatin1StringView("loading") && m_room->syncKind() == QLatin1StringView("vk");
-    const bool show = m_surfaceVisible && !m_obscured && (m_ready || m_servicePage || vkLoading);
+    const bool show = m_surfaceVisible && !m_obscured && (m_ready || m_servicePage || vkLoading || m_loadingLong);
     if (show && m_surface != m_sentGeometry) {
         m_sentGeometry = m_surface;
         send({{QStringLiteral("op"), QStringLiteral("geometry")},
@@ -207,6 +227,8 @@ void PlayerController::roomChanged()
         m_playing = false;
         m_position = m_duration = 0;
         m_appliedStamp = -1;
+        m_rate = 1; // a new player starts at normal speed
+        m_measureLead = false;
         ++m_generation;
         setState(QStringLiteral("loading"));
         emit progress();
@@ -392,7 +414,10 @@ void PlayerController::handle(const QJsonObject &event)
     const bool playing = event.value(QLatin1StringView("playing")).toBool();
     // A jump of the local position that time does not explain is a seek.
     const double elapsed = m_sinceLastPosition.isValid() ? m_sinceLastPosition.elapsed() / 1000.0 : 0;
-    const bool jumped = m_ready && wasReady && std::abs(position - (m_lastPosition + (m_playing ? elapsed : 0))) > 2.5;
+    // A stall (buffering) only falls behind: it is not a seek, or one device
+    // that buffers would pull the whole room back.
+    const bool jumped = m_ready && wasReady
+                        && (position > m_lastPosition + (m_playing ? elapsed : 0) + 2.5 || position < m_lastPosition - 1.0);
     m_sinceLastPosition.start();
     m_lastPosition = position;
     const bool changedPlaying = playing != m_playing;
@@ -440,23 +465,78 @@ void PlayerController::handle(const QJsonObject &event)
     }
     if (suppressed())
         return;
+    const QString room = m_room->playback();
+    const bool roomPlaying = room == QLatin1StringView("playing");
     if (m_room->canControl()) {
-        // The host's own actions in the provider's controls become the room's.
-        if (changedPlaying || jumped)
+        // A host's own actions in the provider's controls become the room's:
+        // a seek, or a play or pause the room does not have yet. A player
+        // that just starts (or stops) along with the room is following it,
+        // and publishing its position would pull everyone back to it.
+        if (jumped || (changedPlaying && (room.isEmpty() || roomPlaying != m_playing))) {
             publish(m_playing ? QStringLiteral("playing") : QStringLiteral("paused"), m_position);
-        return;
-    }
-    // Followers: correct drift while both play, at most every 3 s.
-    if (m_room->playback() == QLatin1StringView("playing") && m_playing
-        && (!m_sinceDriftFix.isValid() || m_sinceDriftFix.elapsed() > 3000)) {
-        const double expected = expectedPosition(m_room->playback(), m_room->playbackPosition(),
-                                                 m_receivedAt.isValid() ? m_receivedAt.elapsed() : 0);
-        if (std::abs(expected - m_position) > driftTolerance) {
-            m_sinceDriftFix.start();
-            m_suppress.start();
-            send({{QStringLiteral("op"), QStringLiteral("seek")}, {QStringLiteral("position"), expected}});
+            return;
         }
     }
+    if (room.isEmpty() || !m_ready)
+        return; // no shared timeline yet (independent until a host starts one), or no player yet
+    follow(roomPlaying,
+           expectedPosition(room, m_room->playbackPosition(), m_receivedAt.isValid() ? m_receivedAt.elapsed() : 0),
+           changedPlaying);
+}
+
+void PlayerController::follow(bool roomPlaying, double expected, bool changedPlaying)
+{
+    if (m_duration > 0)
+        expected = std::min(expected, m_duration);
+    const bool due = !m_sinceDriftFix.isValid() || m_sinceDriftFix.elapsed() > fixGapMs;
+    // A member's own play or pause: the room's state comes back at once.
+    if (roomPlaying != m_playing) {
+        if (m_room->canControl() || (!changedPlaying && !due))
+            return;
+        m_sinceDriftFix.start();
+        m_suppress.start();
+        setRate(1);
+        if (roomPlaying) {
+            m_measureLead = true;
+            send({{QStringLiteral("op"), QStringLiteral("seek")}, {QStringLiteral("position"), expected + m_lead}});
+            send({{QStringLiteral("op"), QStringLiteral("play")}});
+        } else {
+            send({{QStringLiteral("op"), QStringLiteral("pause")}});
+        }
+        return;
+    }
+    if (!roomPlaying)
+        return;
+    const double drift = expected - m_position; // > 0: behind the room
+    if (m_measureLead) {
+        // The first sample after a seek: what the seek missed by is the lead.
+        m_measureLead = false;
+        if (std::abs(drift) < 3)
+            m_lead = std::clamp(m_lead + drift * 0.8, 0.0, 2.0);
+    }
+    if (std::abs(drift) > seekSeconds) {
+        if (!due)
+            return;
+        m_sinceDriftFix.start();
+        m_suppress.start();
+        m_measureLead = true;
+        setRate(1);
+        send({{QStringLiteral("op"), QStringLiteral("seek")}, {QStringLiteral("position"), expected + m_lead}});
+        return;
+    }
+    if (std::abs(drift) > nudgeSeconds)
+        setRate(1 + std::clamp(drift * 0.25, -0.1, 0.1));
+    else if (std::abs(drift) < settledSeconds)
+        setRate(1);
+}
+
+void PlayerController::setRate(double rate)
+{
+    rate = std::round(rate * 100) / 100;
+    if (rate == m_rate)
+        return;
+    m_rate = rate;
+    send({{QStringLiteral("op"), QStringLiteral("rate")}, {QStringLiteral("value"), rate}});
 }
 
 void PlayerController::applyServer()
@@ -470,9 +550,13 @@ void PlayerController::applyServer()
     const double expected = expectedPosition(state, m_room->playbackPosition(),
                                              m_receivedAt.isValid() ? m_receivedAt.elapsed() : 0);
     m_suppress.start();
-    if (std::abs(expected - m_position) > driftTolerance)
-        send({{QStringLiteral("op"), QStringLiteral("seek")}, {QStringLiteral("position"), expected}});
-    send({{QStringLiteral("op"), state == QLatin1StringView("playing") ? QStringLiteral("play") : QStringLiteral("pause")}});
+    setRate(1);
+    const bool playing = state == QLatin1StringView("playing");
+    if (std::abs(expected - m_position) > seekSeconds) {
+        m_measureLead = playing;
+        send({{QStringLiteral("op"), QStringLiteral("seek")}, {QStringLiteral("position"), expected + (playing ? m_lead : 0)}});
+    }
+    send({{QStringLiteral("op"), playing ? QStringLiteral("play") : QStringLiteral("pause")}});
 }
 
 void PlayerController::publishStarted()

@@ -57,6 +57,12 @@ ColumnLayout {
     }
     /** The stage fills the window. */
     property bool full: false
+    // Full screen with the bars hidden: the picture, and one slim row with
+    // the buttons that bring the bars back (the shared browser is a native
+    // window: nothing can float over it).
+    property bool bare: false
+    onFullChanged: if (!full) bare = false
+    readonly property bool bars: !(full && bare)
     /** Room kept free on the right of the header (the full-screen Chat button). */
     property real headerInset: 0
     signal switchTo(string mode)
@@ -540,16 +546,28 @@ ColumnLayout {
     // --- A running demo ---------------------------------------------------
     RowLayout {
         Layout.fillWidth: true
+        Layout.minimumWidth: 0
         Layout.rightMargin: panel.headerInset
         visible: panel.running && panel.ours
         spacing: 8
+        Item { Layout.fillWidth: true; visible: !panel.bars }
+        IconButton {
+            visible: !panel.bars
+            iconName: "sliders"
+            diameter: 30
+            flat: true
+            tip: I18n.s.stageShowBars
+            onClicked: panel.bare = false
+        }
         Rectangle {
+            visible: panel.bars
             width: 8; height: 8; radius: 4
             color: Room.demoStatus === "live" ? Theme.c.danger : K.muted
         }
         Text {
             textFormat: Text.PlainText
             Layout.fillWidth: true
+            visible: panel.bars
             text: Demo.browserSession ? (Browser.title || I18n.s.browserStart)
                   : Demo.sharing ? I18n.s.demoYouShare
                   : Room.demoStatus === "paused" ? I18n.s.demoPausedBy
@@ -564,46 +582,54 @@ ColumnLayout {
             iconName: "link"
             diameter: 34
             tip: I18n.s.demoOpenLink
-            visible: Room.demoUrl !== ""
+            visible: panel.bars && Room.demoUrl !== ""
             onClicked: Links.openExternal(Room.demoUrl)
         }
         KButton {
-            visible: Room.canControl
+            visible: panel.bars && Room.canControl
             small: true; kind: "ghost"
             text: Room.demoStatus === "paused" ? I18n.s.demoResume : I18n.s.demoPause
             enabled: !Demo.busy
             onClicked: Demo.togglePause()
         }
         KButton {
-            visible: Demo.browserSession
+            visible: panel.bars && Demo.browserSession
             small: true; kind: "ghost"
             iconName: "rooms"
             text: I18n.s.browserAccess + (Demo.controlAll ? " · ∞" : Demo.controllers.length ? " · " + Demo.controllers.length : "")
             onClicked: access.open()
         }
         KButton {
-            visible: Demo.presenter && !Demo.sharing
+            visible: panel.bars && Demo.presenter && !Demo.sharing
             small: true; kind: "primary"
             iconName: "monitor"
             text: I18n.s.demoShare
             onClicked: picker.open()
         }
         KButton {
-            visible: Demo.sharing
+            visible: panel.bars && Demo.sharing
             small: true; kind: "primary"
             text: I18n.s.demoStopSharing
             onClicked: Demo.stopSharing()
         }
         KButton {
-            visible: (Room.canControl || Room.demoMine) && !Demo.sharing
+            visible: panel.bars && (Room.canControl || Room.demoMine) && !Demo.sharing
             small: true; kind: "ghost"
             text: I18n.s.demoEnd
             enabled: !Demo.busy
             onClicked: Demo.stop()
         }
         IconButton {
-            iconName: panel.full ? "restore" : "expand"
+            visible: panel.full && panel.bars
+            iconName: "collapse"
             diameter: 34
+            tip: I18n.s.stageHideBars
+            onClicked: panel.bare = true
+        }
+        IconButton {
+            iconName: panel.full ? "restore" : "expand"
+            diameter: panel.bars ? 34 : 30
+            flat: !panel.bars
             tip: panel.full ? I18n.s.stageExitFull : I18n.s.stageFull
             onClicked: panel.fullToggled()
         }
@@ -613,7 +639,7 @@ ColumnLayout {
     // in a new tab, so the page being watched stays one click away.
     Flickable {
         Layout.fillWidth: true
-        visible: panel.running && panel.ours && Demo.browserSession
+        visible: panel.bars && panel.running && panel.ours && Demo.browserSession
         implicitHeight: 38
         contentWidth: tabRow.implicitWidth
         clip: true
@@ -676,7 +702,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        visible: panel.running && panel.ours && Demo.browserSession
+        visible: panel.bars && panel.running && panel.ours && Demo.browserSession
         spacing: 6
         IconButton { iconName: "back"; diameter: 34; tip: I18n.s.browserBack; enabled: Browser.canBack; onClicked: Browser.back() }
         IconButton { iconName: "chevron"; diameter: 34; tip: I18n.s.browserForward; enabled: Browser.canForward; onClicked: Browser.forward() }
@@ -939,7 +965,7 @@ ColumnLayout {
     Text {
         textFormat: Text.PlainText
         Layout.fillWidth: true
-        visible: panel.running && panel.ours && (Demo.sharing || (Demo.errorKey !== "" && Demo.state !== "error"))
+        visible: panel.bars && panel.running && panel.ours && (Demo.sharing || (Demo.errorKey !== "" && Demo.state !== "error"))
         text: Demo.errorKey !== "" ? (I18n.s[Demo.errorKey] || I18n.s.errorServer)
               : (({ window: I18n.s.demoAudioWindow, system: I18n.s.demoAudioSystem, unavailable: I18n.s.demoAudioUnavailable })[Demo.audioState]
                     || I18n.s.demoAudioOff)
@@ -953,7 +979,7 @@ ColumnLayout {
     Text {
         textFormat: Text.PlainText
         Layout.fillWidth: true
-        visible: panel.running && panel.ours && !Demo.sharing && Demo.remote
+        visible: panel.bars && panel.running && panel.ours && !Demo.sharing && Demo.remote
         text: Demo.browserDemo ? (Demo.canControl ? I18n.s.browserYouControl : I18n.s.browserViewOnly)
               : I18n.s.demoViewOnlyNote
         color: Demo.canControl ? Theme.c.success : K.muted

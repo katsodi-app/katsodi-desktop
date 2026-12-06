@@ -114,6 +114,9 @@ private:
     void setState(const QString &state, const QString &errorKey = {}, const QString &errorCode = {});
     void pushGeometry();
     bool suppressed() const { return m_suppress.isValid() && m_suppress.elapsed() < 2500; }
+    /** Follows the room's timeline: a seek (with the learned lead) or a gentle speed change. */
+    void follow(bool roomPlaying, double expected, bool changedPlaying);
+    void setRate(double rate);
 
     RoomController *m_room;
     Preferences *m_preferences;
@@ -122,6 +125,8 @@ private:
     QProcess *m_helper = nullptr;
     QByteArray m_buffer;
     QTimer m_idle;
+    QTimer m_slowLoad; // a load that takes long shows what the provider shows
+    bool m_loadingLong = false;
     QPointer<QWindow> m_window;
     QRect m_surface;
     bool m_surfaceVisible = false, m_obscured = false, m_sentVisible = false;
@@ -132,6 +137,10 @@ private:
     bool m_ready = false, m_playing = false, m_wantedByStage = false;
     double m_position = 0, m_duration = 0, m_lastPosition = 0, m_serverPosition = -1;
     int m_volume = 80;
+    // How far a seek lands behind (the player buffers after it): learned, added to the next one.
+    double m_lead = 0;
+    bool m_measureLead = false;
+    double m_rate = 1;
     QElapsedTimer m_receivedAt, m_suppress, m_sinceLastPosition, m_sinceDriftFix;
     QString m_pendingState;
     double m_pendingPosition = -1;
