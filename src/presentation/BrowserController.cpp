@@ -61,6 +61,7 @@ bool BrowserController::start(QWindow *window, const QString &url, QSize box, in
         m_tabs.clear();
         emit tabsChanged();
         m_pending.clear();
+        m_browserProcess = 0;
         m_sentGeometry = {};
         m_sentVisible = false;
         if (!expected) {
@@ -263,6 +264,13 @@ void BrowserController::readEvents()
         m_buffer.remove(0, end + 1);
         if (line.size() > maxLine)
             continue;
+        // Frames are most of the traffic: the helper writes them in this exact
+        // shape, so the base64 is taken as is, without parsing 0.3 MB of JSON.
+        static const QByteArray frameHead = R"({"ev":"frame","jpeg":")";
+        if (line.startsWith(frameHead) && line.endsWith("\"}")) {
+            decode(line.mid(frameHead.size(), line.size() - frameHead.size() - 2));
+            continue;
+        }
         const QJsonObject event = QJsonDocument::fromJson(line).object();
         const QString kind = event.value(QLatin1StringView("ev")).toString();
         if (kind == QLatin1StringView("frame")) {
@@ -285,6 +293,8 @@ void BrowserController::readEvents()
             m_canBack = event.value(QLatin1StringView("canBack")).toBool();
             m_canForward = event.value(QLatin1StringView("canForward")).toBool();
             emit navigated();
+        } else if (kind == QLatin1StringView("process")) {
+            m_browserProcess = quint32(event.value(QLatin1StringView("pid")).toInteger());
         } else if (kind == QLatin1StringView("error")) {
             m_errorKey = QStringLiteral("browserFailed");
             emit changed();

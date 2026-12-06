@@ -109,6 +109,10 @@ std::optional<MessageRecord> parseMessage(const QJsonObject &json)
         message.imageWidth = width;
         message.imageHeight = height;
     }
+    const QJsonValue reply = json.value(QLatin1StringView("reply_to"));
+    message.replyKnown = !reply.isUndefined();
+    if (reply.isString() && isUuid(reply.toString()))
+        message.replyTo = reply.toString().toLower();
     return message;
 }
 
@@ -126,7 +130,13 @@ std::optional<ProfileRecord> parseProfile(const QJsonObject &json)
                username = text(json, "username", 60);
     if (!id || !display || !username || !isUuid(*id))
         return std::nullopt;
-    return ProfileRecord{id->toLower(), *display, *username, json.value(QLatin1StringView("is_bot")).toBool(false)};
+    ProfileRecord profile{id->toLower(), *display, *username, json.value(QLatin1StringView("is_bot")).toBool(false)};
+    const QJsonValue avatar = json.value(QLatin1StringView("avatar_path"));
+    profile.hasAvatar = avatar.isString() && !avatar.toString().isEmpty();
+    const QJsonValue version = json.value(QLatin1StringView("media_updated_at"));
+    if (version.isString() && version.toString().size() <= 40)
+        profile.mediaVersion = version.toString();
+    return profile;
 }
 
 } // namespace katsodi

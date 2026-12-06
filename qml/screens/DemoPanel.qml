@@ -31,6 +31,9 @@ ColumnLayout {
         if (Demo.requestWindow())
             panel.autoShare = "picker"
     }
+    // A link the room's player could not show, handed over from the queue.
+    function prefillLink(url) { demoField.text = url; demoField.forceActiveFocus() }
+    function prefillBrowser(url) { browserField.text = url; siteField.text = url; browserField.forceActiveFocus() }
     readonly property bool readyToShare: Demo.presenter && !Demo.sharing && Room.demoStatus === "live"
     onReadyToShareChanged: {
         if (!readyToShare || autoShare === "")
@@ -345,6 +348,97 @@ ColumnLayout {
             font.family: Theme.fontFamily
             font.pixelSize: 12
         }
+        // "Open on each device": the page loads on every device by itself,
+        // each person scrolls their own (no shared control, no sync).
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+            visible: Room.siteAvailable
+            implicitHeight: eachColumn.implicitHeight + 32
+            radius: K.rCard
+            color: K.raised
+            ColumnLayout {
+                id: eachColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 16
+                spacing: 8
+                RowLayout {
+                    spacing: 8
+                    Icon { name: "link"; size: 16; color: Theme.c.accent }
+                    Text { textFormat: Text.PlainText; text: I18n.s.browserEachTitle; color: K.text; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.Bold }
+                }
+                Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    text: I18n.s.browserEachHint
+                    color: K.muted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                }
+                // Open now: every device has the link, each opens it itself.
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: Room.siteUrl !== ""
+                    spacing: 8
+                    Text {
+                        textFormat: Text.PlainText
+                        Layout.fillWidth: true
+                        text: I18n.s.browserEachNow + " " + Room.siteUrl
+                        color: K.text
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        elide: Text.ElideMiddle
+                    }
+                    KButton {
+                        small: true
+                        kind: "accent"
+                        iconName: "globe"
+                        text: I18n.s.browserEachOpen
+                        onClicked: Links.openExternal(Room.siteUrl)
+                    }
+                    KButton {
+                        small: true
+                        kind: "ghost"
+                        visible: Room.canControl
+                        text: I18n.s.browserEachClose
+                        enabled: !Room.siteSaving
+                        onClicked: Room.setSite("")
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: Room.canControl
+                    spacing: 8
+                    KTextField {
+                        id: siteField
+                        Layout.fillWidth: true
+                        iconName: "link"
+                        placeholderText: I18n.s.browserEachPlaceholder
+                        maximumLength: 2048
+                        onAccepted: if (Room.setSite(text)) clear()
+                    }
+                    KButton {
+                        kind: "ghost"
+                        text: Room.siteSaving ? I18n.s.loading : I18n.s.browserEachButton
+                        enabled: !Room.siteSaving && siteField.text.trim().startsWith("https://")
+                        onClicked: if (Room.setSite(siteField.text)) siteField.clear()
+                    }
+                }
+                Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    visible: !Room.canControl
+                    text: I18n.s.browserEachHostOnly
+                    color: K.faint
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                }
+            }
+        }
     }
         }
     }
@@ -613,10 +707,26 @@ ColumnLayout {
         onHeightChanged: fitBrowser()
         onVisibleChanged: fitBrowser()
         Connections { target: Demo; function onChanged() { pictureArea.fitBrowser() } }
-        color: "#000000"
-        border.width: 1
-        border.color: K.stroke
+        // No black bars: the area itself is see-through and only the picture
+        // gets a frame, hugging it at its own shape (never stretched), so a
+        // stream of another shape than this screen sits on the page, not in
+        // a black box.
+        color: "transparent"
         clip: true
+
+        Rectangle {
+            id: pictureFrame
+            readonly property var video: Demo.sharing ? selfVideo : remoteVideo
+            readonly property rect shown: video.contentRect
+            x: video.x + shown.x - 1
+            y: video.y + shown.y - 1
+            width: shown.width + 2
+            height: shown.height + 2
+            visible: video.visible && shown.width > 1 && shown.height > 1
+            color: "#000000"
+            border.width: 1
+            border.color: K.stroke
+        }
 
         // The presenter's shared browser is drawn here by the helper process.
         Item {
@@ -821,7 +931,7 @@ ColumnLayout {
             text: Demo.state === "error" ? (I18n.s[Demo.errorKey] || I18n.s.screenUnavailable)
                   : Demo.presenter ? I18n.s.demoChoose
                   : I18n.s.demoWaiting.replace("{name}", Room.demoUserName)
-            color: Demo.state === "error" ? Theme.c.danger : "#c8c8c8"
+            color: Demo.state === "error" ? Theme.c.danger : Theme.c.mutedForeground
             font.family: Theme.fontFamily
             font.pixelSize: 14
         }

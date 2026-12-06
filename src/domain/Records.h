@@ -33,6 +33,8 @@ struct MessageRecord {
     QString stickerId;
     int imageWidth = 0, imageHeight = 0; // kind image: the stored picture's size
     QDateTime createdAt;
+    QString replyTo;         // the message this one answers, or empty
+    bool replyKnown = false; // the server sends reply_to (migration 3000)
 };
 
 struct MemberRecord {
@@ -45,6 +47,8 @@ struct ProfileRecord {
     QString displayName;
     QString username;
     bool bot = false; // a Katsodi bot (fandom rooms): marked in every view
+    bool hasAvatar = false;
+    QString mediaVersion; // media_updated_at: keys the avatar cache
 };
 
 std::optional<RoomRecord> parseRoom(const QJsonObject &json);

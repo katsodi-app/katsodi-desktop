@@ -54,7 +54,9 @@ struct LiveKitScreenEngine::Session : livekit::RoomDelegate {
     // Captures deliver frames only on change: the last picture is repeated
     // so a still page reaches viewers and late joiners; a frame that came
     // before the track was ready is sent once it is.
-    std::vector<std::uint8_t> lastPicture;
+    // Kept as the (implicitly shared) image, not a byte copy: copying 8 MB
+    // every frame cost the shared browser frames.
+    QImage lastPicture;
     std::chrono::steady_clock::time_point lastSent{};
     QImage early;
     qint64 started = 0;
@@ -413,40 +415,54 @@ void LiveKitScreenEngine::startPublishing(QSize size, int framesPerSecond, int m
     });
 }
 
+namespace {
+// The SDK takes the picture as one tightly packed BGRA buffer (RGB32 in
+// memory on little-endian): one copy, row by row only when padded.
+std::vector<std::uint8_t> bgraBytes(const QImage &image)
+{
+    const std::size_t rowBytes = std::size_t(image.width()) * 4;
+    std::vector<std::uint8_t> bytes(rowBytes * std::size_t(image.height()));
+    if (std::size_t(image.bytesPerLine()) == rowBytes) {
+        std::memcpy(bytes.data(), image.constBits(), bytes.size());
+    } else {
+        for (int row = 0; row < image.height(); ++row)
+            std::memcpy(bytes.data() + rowBytes * std::size_t(row), image.constScanLine(row), rowBytes);
+    }
+    return bytes;
+}
+} // namespace
+
 void LiveKitScreenEngine::encode(Session &session, const QImage &image)
 {
     // Fit into the published size, letterboxed, as 32-bit BGRA.
     const QSize target = session.size;
-    QImage canvas(target, QImage::Format_RGB32);
+    QImage canvas;
     if (image.size() == target) {
-        canvas = image.convertToFormat(QImage::Format_RGB32);
+        canvas = image.convertToFormat(QImage::Format_RGB32); // no copy when already RGB32
     } else {
+        canvas = QImage(target, QImage::Format_RGB32);
         canvas.fill(Qt::black);
         const QImage scaled = image.scaled(target, Qt::KeepAspectRatio, Qt::SmoothTransformation)
                                   .convertToFormat(QImage::Format_RGB32);
         QPainter painter(&canvas);
         painter.drawImage((target.width() - scaled.width()) / 2, (target.height() - scaled.height()) / 2, scaled);
     }
-    const int rowBytes = target.width() * 4;
-    std::vector<std::uint8_t> bytes(std::size_t(rowBytes) * std::size_t(target.height()));
-    for (int row = 0; row < target.height(); ++row)
-        std::memcpy(bytes.data() + qsizetype(row) * rowBytes, canvas.constScanLine(row), size_t(rowBytes));
-    session.lastPicture = bytes;
+    session.lastPicture = canvas;
     session.lastSent = std::chrono::steady_clock::now();
     ++g_screenFramesSent;
     session.source->captureFrame(
-        livekit::VideoFrame(target.width(), target.height(), livekit::VideoBufferType::BGRA, std::move(bytes)));
+        livekit::VideoFrame(target.width(), target.height(), livekit::VideoBufferType::BGRA, bgraBytes(canvas)));
 }
 
 void LiveKitScreenEngine::repeatPicture()
 {
     auto session = m_session;
-    if (!session || !session->source || session->paused || session->lastPicture.empty()
+    if (!session || !session->source || session->paused || session->lastPicture.isNull()
         || std::chrono::steady_clock::now() - session->lastSent < std::chrono::milliseconds(450))
         return;
     session->lastSent = std::chrono::steady_clock::now();
     session->source->captureFrame(livekit::VideoFrame(session->size.width(), session->size.height(),
-                                                      livekit::VideoBufferType::BGRA, session->lastPicture));
+                                                      livekit::VideoBufferType::BGRA, bgraBytes(session->lastPicture)));
 }
 
 void LiveKitScreenEngine::pushFrame(const QImage &frame)

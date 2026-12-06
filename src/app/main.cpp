@@ -289,6 +289,9 @@ int main(int argc, char *argv[])
     BrowserController browser(apiOrigin(), QFileInfo::exists(playerHelper) ? playerHelper : QString());
     ScreenController screen(&api, &room, &preferences, &screenEngine, &browser);
     SearchModel search(&rooms, &fandoms, &api);
+    // The room's Search tab: videos only, apart from the quick search's query.
+    SearchModel roomSearch(&rooms, &fandoms, &api);
+    roomSearch.setFilter(QStringLiteral("videos"));
     PeopleController people(&api);
     MusicController music(&api, &room);
     LocalLibrary library(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
@@ -318,6 +321,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Room", &room);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Voice", &voice);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Search", &search);
+    qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "RoomSearch", &roomSearch);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Library", &library);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Links", &links);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Player", &player);

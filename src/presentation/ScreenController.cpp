@@ -866,7 +866,10 @@ void ScreenController::startSound()
     quint32 process = 0;
     bool include = true;
     if (m_browserSession && m_browser) {
-        process = m_browser->processId();
+        // The pages play in WebView2's browser process tree, which is not part
+        // of the helper's tree for loopback capture (measured: the helper's
+        // tree was silent, the browser's carried the page).
+        process = m_browser->audioProcessId();
     } else if (m_shareProcess) {
         process = m_shareProcess;
     } else {

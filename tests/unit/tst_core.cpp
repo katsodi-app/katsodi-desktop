@@ -494,6 +494,11 @@ private slots:
             QVERIFY2(youtubeVideoId(QString::fromLatin1(bad)).isEmpty(), bad);
         QCOMPARE(syncSource(QStringLiteral("https://youtu.be/aqz-KE-bpKQ")), QStringLiteral("youtube"));
         QCOMPARE(syncSource(QStringLiteral("https://vimeo.com/22439234")), QStringLiteral("vimeo"));
+        // Direct HLS: https only, by the manifest path.
+        QCOMPARE(syncSource(QStringLiteral("https://cdn.example.org/v/master.m3u8")), QStringLiteral("stream"));
+        QCOMPARE(syncSource(QStringLiteral("https://cdn.example.org/v/master.M3U8?token=a")), QStringLiteral("stream"));
+        QCOMPARE(syncSource(QStringLiteral("http:" "//cdn.example.org/v/master.m3u8")), QString());
+        QCOMPARE(syncSource(QStringLiteral("https://cdn.example.org/live/manifest.mpd")), QString());
         QCOMPARE(syncSource(QStringLiteral("https://soundcloud.com/forss/flickermood")), QStringLiteral("soundcloud"));
         QCOMPARE(syncSource(QStringLiteral("https:" "//open.spotify.com/track/4HCOHRCSQelz2GPX8iTamO")), QStringLiteral("spotify"));
         QCOMPARE(syncSource(QStringLiteral("https:" "//open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")), QString());
@@ -542,6 +547,89 @@ private slots:
         QCOMPARE(PlayerController::expectedPosition(QStringLiteral("paused"), 10, 2500), 10.0);
         QCOMPARE(PlayerController::expectedPosition(QStringLiteral("playing"), 10, -500), 10.0);
         QCOMPARE(PlayerController::expectedPosition(QStringLiteral("playing"), -1, 100), 0.0);
+    }
+
+    void linkCheckReadsTheSharedRegistry()
+    {
+        // POST /rooms/<id>/resolve → { media } (src/lib/media-support.ts).
+        const QJsonObject synced{{"embed", true}, {"playPause", true}, {"seek", true}, {"sync", true}};
+        const QJsonObject live{{"embed", true}, {"playPause", true}, {"seek", false}, {"sync", true}};
+        const QJsonObject own{{"embed", true}, {"playPause", false}, {"seek", false}, {"sync", false}};
+        const QVariantMap twitch = RoomController::linkCheckFrom(QJsonObject{
+            {"status", "ready"}, {"providerName", "Twitch"}, {"mediaType", "live"},
+            {"url", "https://www.twitch.tv/somechannel"},
+            {"support", QJsonObject{{"web", own}, {"desktop", live}, {"android", live}}},
+            {"limitations", QJsonArray{"perPersonOnWebsite", "livePauseOnly", "unknownLimit"}},
+            {"details", QJsonObject{{"title", "  Stream\n title "}, {"thumbnail", "http://insecure.example/x.jpg"}}}});
+        QCOMPARE(twitch.value("state").toString(), QStringLiteral("done"));
+        QCOMPARE(twitch.value("statusKey").toString(), QStringLiteral("mediaStatusReady"));
+        QCOMPARE(twitch.value("typeKey").toString(), QStringLiteral("mediaTypeLive"));
+        QCOMPARE(twitch.value("title").toString(), QStringLiteral("Stream title"));
+        QCOMPARE(twitch.value("cover").toString(), QString()); // https only
+        QVERIFY(twitch.value("canAdd").toBool());
+        QVERIFY(!twitch.value("openSite").toBool());
+        const QVariantList clients = twitch.value("clients").toList();
+        QCOMPARE(clients.size(), 3);
+        QCOMPARE(clients[0].toMap().value("supportKey").toString(), QStringLiteral("mediaSupportOwn"));
+        QCOMPARE(clients[1].toMap().value("supportKey").toString(), QStringLiteral("mediaSupportPause"));
+        QVERIFY(clients[1].toMap().value("here").toBool());
+        QCOMPARE(twitch.value("limits").toStringList(),
+                 QStringList({QStringLiteral("mediaLimitWebsite"), QStringLiteral("mediaLimitLive")}));
+        const QVariantMap youtube = RoomController::linkCheckFrom(QJsonObject{
+            {"status", "ready"}, {"support", QJsonObject{{"web", synced}, {"desktop", synced}, {"android", synced}}}});
+        QCOMPARE(youtube.value("clients").toList()[1].toMap().value("supportKey").toString(), QStringLiteral("mediaSupportSync"));
+        const QVariantMap blocked = RoomController::linkCheckFrom(QJsonObject{
+            {"status", "blocked"}, {"providerName", "Dailymotion"}, {"url", "https://www.dailymotion.com/video/x8abcd"}});
+        QVERIFY(!blocked.value("canAdd").toBool());
+        QVERIFY(blocked.value("openSite").toBool());
+        QCOMPARE(blocked.value("clients").toList()[2].toMap().value("supportKey").toString(), QStringLiteral("mediaSupportNone"));
+        const QVariantMap companion = RoomController::linkCheckFrom(QJsonObject{
+            {"status", "companion"},
+            {"support", QJsonObject{{"desktop", QJsonObject{{"companion", true}, {"sync", true}}}}}});
+        QCOMPARE(companion.value("clients").toList()[1].toMap().value("supportKey").toString(), QStringLiteral("mediaSupportCompanion"));
+        QVERIFY(RoomController::linkCheckFrom(QJsonObject{{"status", "invalid"}}).value("clients").toList().isEmpty());
+        QVERIFY(!RoomController::linkCheckFrom(QJsonObject{{"status", "invalid"}}).value("canAdd").toBool());
+        // Anything unexpected reads as a failed check, never as a player.
+        QCOMPARE(RoomController::linkCheckFrom(QJsonObject{{"status", "iframe"}}).value("state").toString(), QStringLiteral("network"));
+        const QVariantMap unsafe = RoomController::linkCheckFrom(QJsonObject{{"status", "unavailable"}, {"url", "javascript:alert(1)"}});
+        QCOMPARE(unsafe.value("url").toString(), QString());
+        QVERIFY(!unsafe.value("openSite").toBool());
+        // Scans: a stream is described, not queued; a found player is never "official".
+        const QVariantMap stream = RoomController::linkCheckFrom(QJsonObject{
+            {"status", "protected"}, {"providerName", "cdn.example.org"}, {"mediaType", "video"},
+            {"limitations", QJsonArray{"encrypted"}},
+            {"scan", QJsonObject{{"source", "stream"},
+                                 {"stream", QJsonObject{{"format", "hls"}, {"timing", "vod"}, {"protection", "sample-aes"},
+                                                        {"renditions", 3}, {"maxHeight", 720}, {"durationSeconds", 634},
+                                                        {"features", QJsonArray{"subtitles"}}}}}}});
+        QCOMPARE(stream.value("statusKey").toString(), QStringLiteral("mediaStatusProtected"));
+        QVERIFY(!stream.value("canAdd").toBool());
+        QVERIFY(!stream.value("openSite").toBool());
+        QCOMPARE(stream.value("limits").toStringList(), QStringList({QStringLiteral("mediaLimitEncrypted")}));
+        QCOMPARE(stream.value("factsKey").toString(), QStringLiteral("mediaScanStream"));
+        QStringList facts;
+        for (const QVariant &fact : stream.value("facts").toList())
+            facts.append(fact.toMap().value("key").toString() + fact.toMap().value("text").toString());
+        QCOMPARE(facts, QStringList({"HLS", "mediaScanVod", "10:34", "mediaScanRenditions", "720p", "mediaScanCaptions", "SAMPLE-AES"}));
+        const QVariantMap found = RoomController::linkCheckFrom(QJsonObject{
+            {"status", "ready"}, {"providerName", "players.brightcove.net"},
+            {"limitations", QJsonArray{"discoveredPlayer"}},
+            {"scan", QJsonObject{{"source", "page"}, {"players", QJsonArray{"Brightcove"}}, {"video", 1},
+                                 {"embeds", QJsonArray{"players.brightcove.net"}}}}});
+        QCOMPARE(found.value("statusKey").toString(), QStringLiteral("mediaStatusDiscovered"));
+        QVERIFY(found.value("canAdd").toBool());
+        QCOMPARE(found.value("facts").toList().size(), 3);
+        QCOMPARE(found.value("facts").toList()[2].toMap().value("value").toString(), QStringLiteral("players.brightcove.net"));
+        QCOMPARE(found.value("limits").toStringList(), QStringList({QStringLiteral("mediaLimitDiscovered")}));
+        // A clear HLS stream plays everywhere on the shared timeline: it may be queued.
+        const QVariantMap clear = RoomController::linkCheckFrom(QJsonObject{
+            {"status", "stream"}, {"providerName", "cdn.example.org"}, {"mediaType", "video"},
+            {"limitations", QJsonArray{"livePauseOnly"}},
+            {"support", QJsonObject{{"web", QJsonObject{}}, {"desktop", QJsonObject{{"embed", true}, {"playPause", true}, {"seek", true}, {"sync", true}}},
+                                    {"android", QJsonObject{{"embed", true}, {"playPause", true}, {"seek", true}, {"sync", true}}}}}});
+        QCOMPARE(clear.value("statusKey").toString(), QStringLiteral("mediaStatusStream"));
+        QVERIFY(clear.value("canAdd").toBool());
+        QCOMPARE(clear.value("limits").toStringList(), QStringList({QStringLiteral("mediaLimitLive")}));
     }
 
     void demoFollowsTheWebsitesTimeRules()
@@ -690,6 +778,10 @@ private slots:
         QVERIFY(!RoomController::allowedEmbed(iframe("https://www.youtube.com/embed/videoseries?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSU"), &provider).isEmpty());
         QCOMPARE(provider, QStringLiteral("YouTube"));
         QVERIFY(RoomController::allowedEmbed(iframe("https://www.youtube.com/embed/aqz-KE-bpKQ"), &provider).isEmpty());
+        // OK.ru's embed (its id is digits).
+        QVERIFY(!RoomController::allowedEmbed(iframe("https://ok.ru/videoembed/1234567890"), &provider).isEmpty());
+        QCOMPARE(provider, QStringLiteral("OK"));
+        QVERIFY(RoomController::allowedEmbed(iframe("https://ok.ru/videoembed/abc"), &provider).isEmpty());
         // TikTok's embed player, exactly its host and path.
         QCOMPARE(RoomController::allowedEmbed(iframe("https://www.tiktok.com/player/v1/6718335390845095173?rel=0"), &provider),
                  QStringLiteral("https://www.tiktok.com/player/v1/6718335390845095173?rel=0"));
@@ -697,6 +789,35 @@ private slots:
         QVERIFY(RoomController::allowedEmbed(iframe("https://tiktok.com/player/v1/6718335390845095173"), &provider).isEmpty());
         QVERIFY(RoomController::allowedEmbed(iframe("https://www.tiktok.com/@a/video/6718335390845095173"), &provider).isEmpty());
         QVERIFY(RoomController::allowedEmbed(iframe("https://www.tiktok.com/player/v1/abc"), &provider).isEmpty());
+        // A player the server found on a public page: a sandboxed "page", named by its host,
+        // only where the caller asks for one (a source with no synchronized player).
+        QJsonObject found = iframe("https://players.brightcove.net/42/p1_default/index.html?videoId=7");
+        found.insert("presentation", "discovered");
+        found.insert("provider", "Official Brightcove");
+        QString kind;
+        QCOMPARE(RoomController::allowedEmbed(found, &provider, &kind),
+                 QStringLiteral("https://players.brightcove.net/42/p1_default/index.html?videoId=7"));
+        QCOMPARE(kind, QStringLiteral("page"));
+        QCOMPARE(provider, QStringLiteral("players.brightcove.net"));
+        QVERIFY(RoomController::allowedEmbed(found, &provider).isEmpty());
+        found.insert("presentation", "source-page");
+        found.insert("src", "https://news.example.org/clip");
+        QCOMPARE(RoomController::allowedEmbed(found, &provider, &kind), QStringLiteral("https://news.example.org/clip"));
+        found.insert("src", "http:" "//news.example.org/clip");
+        QVERIFY(RoomController::allowedEmbed(found, &provider, &kind).isEmpty());
+        found.insert("src", "https://user:pw@news.example.org/clip");
+        QVERIFY(RoomController::allowedEmbed(found, &provider, &kind).isEmpty());
+        QVERIFY(!RoomController::allowedEmbed(iframe("https://vk.com/video_ext.php?oid=-1&id=2&hash=abc"), &provider, &kind).isEmpty());
+        QCOMPARE(kind, QStringLiteral("embed"));
+        // A stream: only the room's own clear HLS link, as the server read it.
+        const QString room = QStringLiteral("https://cdn.example.org/v/master.m3u8");
+        const auto stream = [](const QString &src, const char *format) { return QJsonObject{{"src", src}, {"format", format}, {"live", false}}; };
+        QCOMPARE(RoomController::allowedStream(stream(room, "hls"), room), room);
+        QVERIFY(RoomController::allowedStream(stream(room, "dash"), room).isEmpty());
+        QVERIFY(RoomController::allowedStream(stream(QStringLiteral("https://other.example.org/x.m3u8"), "hls"), room).isEmpty());
+        QVERIFY(RoomController::allowedStream(QJsonObject{}, room).isEmpty());
+        const QString plain = QStringLiteral("http:" "//cdn.example.org/v/master.m3u8");
+        QVERIFY(RoomController::allowedStream(stream(plain, "hls"), plain).isEmpty());
         // Now-playing details: an https cover only.
         QVariantMap media = RoomController::mediaFrom(QJsonObject{{"title", "Track"}, {"author", "Artist"},
                                                                   {"thumbnail", "http:" "//x.example/a.jpg"}, {"provider", "SoundCloud"}});

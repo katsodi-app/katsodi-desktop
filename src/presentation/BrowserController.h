@@ -45,6 +45,10 @@ public:
     bool running() const { return m_helper != nullptr; }
     /** The helper's process id (its browser processes are its children). */
     quint32 processId() const { return m_helper ? quint32(m_helper->processId()) : 0; }
+    /** WebView2's browser process (its tree plays the pages' sound), once the helper reports it. */
+    quint32 browserProcessId() const { return m_helper ? m_browserProcess : 0; }
+    /** What a demo captures for sound: the browser's tree when known, else the helper's. */
+    quint32 audioProcessId() const { return browserProcessId() ? browserProcessId() : processId(); }
     QString url() const { return m_url; }
     QString title() const { return m_title; }
     bool canBack() const { return m_canBack; }
@@ -99,6 +103,7 @@ private:
     QProcess *m_helper = nullptr;
     QSize m_viewport, m_wantedViewport;
     int m_lines = 720, m_fps = 30;
+    quint32 m_browserProcess = 0;
     QTimer *m_viewportTimer = nullptr;
     QByteArray m_buffer;
     QVariantList m_tabs;

@@ -60,8 +60,19 @@ class RoomController : public QObject {
     /** A source that only embeds (Spotify, VK): its player address, played by each person on their own. */
     Q_PROPERTY(QString embedUrl READ embedUrl NOTIFY stateChanged)
     Q_PROPERTY(QString embedProvider READ embedProvider NOTIFY stateChanged)
+    Q_PROPERTY(QString embedKind READ embedKind NOTIFY stateChanged)
     /** What plays, from the provider's oEmbed (as on the website): title, author, https cover. */
     Q_PROPERTY(QVariantMap media READ media NOTIFY stateChanged)
+    /**
+     * The "add to room" link check (server: POST /rooms/<id>/resolve, the
+     * shared registry in src/lib/media-support.ts): { state: "" | "checking"
+     * | "done" | "network", status, statusKey, providerName, typeKey, title,
+     * author, cover, clients: [{ labelKey, supportKey, here }], limits:
+     * [keys], facts: [{ key, value } | { text }], factsKey, url, canAdd,
+     * openSite }. Keys are `native` string ids; facts come from the
+     * server scan of an unreviewed page or a stream.
+     */
+    Q_PROPERTY(QVariantMap linkCheck READ linkCheck NOTIFY linkCheckChanged)
     /** Server time of the last timeline change, ms since epoch (0 = none). */
     Q_PROPERTY(qint64 playbackStamp READ playbackStamp NOTIFY stateChanged)
     Q_PROPERTY(bool steering READ steering NOTIFY sendChanged)
@@ -97,6 +108,15 @@ class RoomController : public QObject {
      * { state: "loading" | "ready" | "none", synced: [{ time, text }], plain }.
      */
     Q_PROPERTY(QVariantMap lyrics READ lyrics NOTIFY lyricsChanged)
+    /** Messages may answer another (the server sends reply_to: migration 3000). */
+    Q_PROPERTY(bool repliesAvailable READ repliesAvailable NOTIFY stateChanged)
+    /** A queued link's details (its info button): { itemId, ...linkCheck's shape } or empty. */
+    Q_PROPERTY(QVariantMap queueInfo READ queueInfo NOTIFY queueInfoChanged)
+    /** "Open on each device": the room's website, loaded by each device itself ("" = none). */
+    Q_PROPERTY(QString siteUrl READ siteUrl NOTIFY stateChanged)
+    /** The server has the room website feature (its migration is applied). */
+    Q_PROPERTY(bool siteAvailable READ siteAvailable NOTIFY stateChanged)
+    Q_PROPERTY(bool siteSaving READ siteSaving NOTIFY sendChanged)
 public:
     RoomController(ApiClient *api, Session *session, Preferences *preferences, QObject *parent = nullptr);
     /** Interface text, for guest bots' names in the chosen language (src/lib/bot-names.ts). */
@@ -127,11 +147,16 @@ public:
     QString syncKind() const;
     QString embedUrl() const { return m_embedUrl; }
     QString embedProvider() const { return m_embedProvider; }
+    // "page" for a player found on a public page (sandboxed, per person),
+    // otherwise "embed".
+    QString embedKind() const { return m_embedKind; }
     QVariantMap media() const { return m_media; }
     /** The details a player answer carries, cleaned (https cover only), or empty. */
     static QVariantMap mediaFrom(const QJsonObject &details);
     /** The embed a player resolution allows in the app (Spotify, VK), or empty. */
-    static QString allowedEmbed(const QJsonObject &player, QString *provider);
+    static QString allowedEmbed(const QJsonObject &player, QString *provider, QString *kind = nullptr);
+    // The room's own clear HLS link as the server read it, or empty.
+    static QString allowedStream(const QJsonObject &stream, const QString &roomUrl);
     qint64 playbackStamp() const { return m_playbackStamp; }
     bool steering() const { return m_steering; }
     QString demoStatus() const { return m_demoStatus; }
@@ -170,6 +195,11 @@ public:
      * synchronizable source. False when not allowed locally.
      */
     Q_INVOKABLE bool setPlayback(const QString &state, double position);
+    QVariantMap linkCheck() const { return m_linkCheck; }
+    /** Checks a link being typed into the add form (debounced); empty clears. */
+    Q_INVOKABLE void checkLink(const QString &url);
+    /** Reads the server's `media` answer into linkCheck's shape (public for tests). */
+    static QVariantMap linkCheckFrom(const QJsonObject &media);
     /** Adds a link to the queue; false when the link is not acceptable. */
     Q_INVOKABLE bool addToQueue(const QString &url);
     /** Host: makes a link the room's source now (it passes through the queue). */
@@ -179,7 +209,16 @@ public:
     Q_INVOKABLE void close();
     Q_INVOKABLE void join();
     /** Starts sending; returns false (and keeps the text) when invalid. */
-    Q_INVOKABLE bool send(const QString &text);
+    Q_INVOKABLE bool send(const QString &text, const QString &replyTo = QString());
+    bool repliesAvailable() const { return m_chat.repliesKnown(); }
+    QVariantMap queueInfo() const { return m_queueInfo; }
+    /** Shows a queued link's details (the same check as the add field); an empty id hides them. */
+    Q_INVOKABLE void inspectQueued(const QString &itemId, const QString &url);
+    QString siteUrl() const { return m_siteUrl; }
+    bool siteAvailable() const { return m_siteAvailable; }
+    bool siteSaving() const { return m_siteSaving; }
+    /** Host: opens a website on every device (each loads it itself); "" closes it. */
+    Q_INVOKABLE bool setSite(const QString &url);
     /** A sticker (hey, hype, love, laugh, cozy, wow, cry, gg). */
     Q_INVOKABLE bool sendSticker(const QString &stickerId);
     /** An image file (JPEG, PNG or WebP up to 2 MiB; larger ones are scaled down). */
@@ -239,6 +278,8 @@ signals:
     void invitationAccepted(const QString &roomId);
     void tracksChanged();
     void lyricsChanged();
+    void linkCheckChanged();
+    void queueInfoChanged();
 
 private:
     void resolveEmbed();
@@ -274,7 +315,17 @@ private:
     QHash<QString, QString> m_usernames; // profile id -> username
     void queueAction(const QString &path, bool remove);
     QString m_embedUrl, m_embedProvider, m_embedFor; // m_embedFor: the source it was resolved for
+    QString m_embedKind = QStringLiteral("embed");
     QVariantMap m_media;
+    QVariantMap m_linkCheck;
+    QVariantMap m_queueInfo;
+    quint64 m_queueInfoGeneration = 0;
+    QString m_siteUrl;
+    bool m_siteAvailable = false, m_siteSaving = false;
+    QTimer m_linkDelay;
+    QString m_linkPending;
+    quint64 m_linkGeneration = 0;
+    void sendLinkCheck();
     QString m_playNow; // a link queued by playNow, played once it is in the queue
     bool m_playFirst = false; // after loading a playlist: the host starts its first track
     // A track the host just chose, shown and loaded at once while the server

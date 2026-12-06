@@ -226,4 +226,33 @@ void Preferences::setRoomPlaylist(const QString &roomId, const QVariantMap &play
     m_settings.setValue(QStringLiteral("roomPlaylists/%1").arg(roomId), playlist);
 }
 
+
+bool Preferences::hideBotMessages() const
+{
+    return m_settings.value(QStringLiteral("room/hideBots"), false).toBool();
+}
+
+void Preferences::setHideBotMessages(bool hide)
+{
+    if (hide == hideBotMessages())
+        return;
+    m_settings.setValue(QStringLiteral("room/hideBots"), hide);
+    emit roomViewChanged();
+}
+
+int Preferences::chatWidth() const
+{
+    const int stored = m_settings.value(QStringLiteral("room/chatWidth"), 0).toInt();
+    return stored >= minChatWidth && stored <= maxChatWidth ? stored : 0;
+}
+
+void Preferences::setChatWidth(int width)
+{
+    const int value = width <= 0 ? 0 : qBound(minChatWidth, width, maxChatWidth);
+    if (value == chatWidth())
+        return;
+    m_settings.setValue(QStringLiteral("room/chatWidth"), value);
+    emit roomViewChanged();
+}
+
 } // namespace katsodi

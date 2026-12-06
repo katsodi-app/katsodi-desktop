@@ -46,6 +46,9 @@ RoomController::RoomController(ApiClient *api, Session *session, Preferences *pr
             m_lyricsDelay.start();
     });
     connect(&m_occupancy, &QTimer::timeout, this, &RoomController::ping);
+    m_linkDelay.setSingleShot(true);
+    m_linkDelay.setInterval(400);
+    connect(&m_linkDelay, &QTimer::timeout, this, &RoomController::sendLinkCheck);
     // A different account must not keep the previous account's room state.
     connect(session, &Session::changed, this, [this] {
         if (!m_roomId.isEmpty() && m_session->userId() != m_viewer)
@@ -97,6 +100,8 @@ void RoomController::captureSample(const QString &format)
     for (int i = 0; i < lines.size(); ++i)
         messages.append(QJsonObject{{"id", QStringLiteral("90000000-0000-4000-8000-%1").arg(100 + i, 12, 10, QLatin1Char('0'))},
                                     {"sender_id", i % 4 == 3 ? me : others[i % 3]}, {"body", lines[i]}, {"kind", "text"},
+                                    // "да, всё ок" answers the sound question (replies are shown).
+                                    {"reply_to", i == 3 ? QJsonValue(QStringLiteral("90000000-0000-4000-8000-000000000102")) : QJsonValue()},
                                     {"created_at", QDateTime::currentDateTimeUtc().addSecs(-600 + i * 60).toString(Qt::ISODateWithMs)}});
     // A room bot answering, its answer behind a spoiler (fandom rooms).
     const QString bot = QStringLiteral("90000000-0000-4000-8000-0000000000e5");
@@ -105,6 +110,7 @@ void RoomController::captureSample(const QString &format)
                                 {"kind", "text"}, {"created_at", QDateTime::currentDateTimeUtc().addSecs(-30).toString(Qt::ISODateWithMs)}});
     messages.append(QJsonObject{{"id", "90000000-0000-4000-8000-000000000191"}, {"sender_id", bot},
                                 {"body", "⚠️ Спойлер! ||Отец Люка — Энакин Скайуокер, ставший Дартом Вейдером.||"}, {"kind", "text"},
+                                {"reply_to", "90000000-0000-4000-8000-000000000190"},
                                 {"created_at", QDateTime::currentDateTimeUtc().addSecs(-29).toString(Qt::ISODateWithMs)}});
     const QJsonArray bots{QJsonObject{{"id", bot}, {"username", "holocron"}, {"display_name", "Голокрон"}, {"role", "fandom"}},
                           QJsonObject{{"id", "90000000-0000-4000-8000-0000000000f6"}, {"username", "tyoplyj_pled"}, {"display_name", "Тёплый плед"}, {"role", "guest"}}};
@@ -124,6 +130,7 @@ void RoomController::captureSample(const QString &format)
                              {"visibility", "public"}, {"url", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}, {"art", "orbit"},
                              {"closed_at", QJsonValue::Null}, {"created_at", "2026-11-20T10:00:00.000+00:00"}, {"fandom_id", QJsonValue::Null}}},
         {"joined", true}, {"members", members}, {"profiles", profiles}, {"messages", messages}, {"queue", queue}, {"bots", bots},
+        {"site", QJsonValue()},
         {"playback", QJsonObject{{"state", "paused"}, {"position", 42.0}, {"updated_at", now},
                                  {"source_url", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}}},
         {"serverTime", now}});
@@ -152,6 +159,21 @@ void RoomController::captureSample(const QString &format)
 void RoomController::close()
 {
     ++m_generation; // drops every answer still on its way
+    ++m_linkGeneration;
+    m_linkDelay.stop();
+    m_linkPending.clear();
+    if (!m_linkCheck.isEmpty()) {
+        m_linkCheck.clear();
+        emit linkCheckChanged();
+    }
+    ++m_queueInfoGeneration;
+    if (!m_queueInfo.isEmpty()) {
+        m_queueInfo.clear();
+        emit queueInfoChanged();
+    }
+    m_siteUrl.clear();
+    m_siteAvailable = false;
+    m_siteSaving = false;
     m_poll.stop();
     m_occupancy.stop();
     m_inFlight = false;
@@ -267,11 +289,14 @@ void RoomController::applySnapshot(const QJsonObject &body)
 
     QHash<QString, QString> names;
     QSet<QString> botIds;
+    QHash<QString, QString> avatars; // id -> picture version (people with a picture)
     m_usernames.clear();
     for (const QJsonValue &item : body.value(QLatin1StringView("profiles")).toArray())
         if (auto profile = parseProfile(item.toObject())) {
             names.insert(profile->id, profile->bot ? botName(profile->username, profile->displayName) : profile->displayName);
             m_usernames.insert(profile->id, profile->username);
+            if (profile->hasAvatar)
+                avatars.insert(profile->id, profile->mediaVersion);
             if (profile->bot)
                 botIds.insert(profile->id);
         }
@@ -297,6 +322,11 @@ void RoomController::applySnapshot(const QJsonObject &body)
     }
     m_chat.setNames(names);
     m_chat.setBots(botIds);
+    m_chat.setAvatars(avatars);
+    // "Open on each device" (the website's room site): only the link is shared.
+    m_siteAvailable = body.contains(QLatin1StringView("site"));
+    const QString site = body.value(QLatin1StringView("site")).toObject().value(QLatin1StringView("url")).toString();
+    m_siteUrl = isAcceptableSource(site) && site.startsWith(QLatin1StringView("https://")) ? site.left(2048) : QString();
 
     m_members.clear();
     m_role.clear();
@@ -310,7 +340,10 @@ void RoomController::applySnapshot(const QJsonObject &body)
                                      {QStringLiteral("name"), names.value(member->userId, QStringLiteral("Katsodi"))},
                                      {QStringLiteral("role"), member->role},
                                      {QStringLiteral("initials"), initials(names.value(member->userId))},
-                                     {QStringLiteral("username"), m_usernames.value(member->userId)}});
+                                     {QStringLiteral("username"), m_usernames.value(member->userId)},
+                                     {QStringLiteral("hasAvatar"), avatars.contains(member->userId)},
+                                     {QStringLiteral("avatarVersion"), avatars.value(member->userId)},
+                                     {QStringLiteral("bot"), botIds.contains(member->userId)}});
         if (m_members.size() >= 200)
             break;
     }
@@ -946,6 +979,200 @@ bool RoomController::playNow(const QString &url)
     return true;
 }
 
+namespace {
+QString supportKey(const QJsonObject &support)
+{
+    if (support.value(QLatin1StringView("companion")).toBool())
+        return QStringLiteral("mediaSupportCompanion");
+    const bool sync = support.value(QLatin1StringView("sync")).toBool();
+    if (sync && support.value(QLatin1StringView("seek")).toBool())
+        return QStringLiteral("mediaSupportSync");
+    if (sync)
+        return QStringLiteral("mediaSupportPause");
+    if (support.value(QLatin1StringView("embed")).toBool())
+        return QStringLiteral("mediaSupportOwn");
+    return QStringLiteral("mediaSupportNone");
+}
+QString capitalized(const QString &word)
+{
+    return word.isEmpty() ? word : word.left(1).toUpper() + word.mid(1);
+}
+} // namespace
+
+/**
+ * Short facts from the server's scan of a page or stream (MediaScan in
+ * src/lib/media-support.ts; scanFacts in src/components/media-preview.tsx):
+ * each is a string key with an optional value, or plain text.
+ */
+static QVariantList scanFacts(const QJsonObject &scan)
+{
+    QVariantList facts;
+    auto text = [&](const QString &value) {
+        const QString clean = value.simplified().left(80);
+        if (!clean.isEmpty())
+            facts.append(QVariantMap{{QStringLiteral("text"), clean}});
+    };
+    auto key = [&](const char *name, const QString &value = QString()) {
+        facts.append(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(name)}, {QStringLiteral("value"), value}});
+    };
+    const QJsonObject stream = scan.value(QLatin1StringView("stream")).toObject();
+    if (!stream.isEmpty()) {
+        text(stream.value(QLatin1StringView("format")).toString() == QLatin1StringView("hls") ? QStringLiteral("HLS") : QStringLiteral("DASH"));
+        const QString timing = stream.value(QLatin1StringView("timing")).toString();
+        if (timing == QLatin1StringView("live")) key("mediaScanLive");
+        else if (timing == QLatin1StringView("event")) key("mediaScanEvent");
+        else if (timing == QLatin1StringView("vod")) key("mediaScanVod");
+        const int seconds = stream.value(QLatin1StringView("durationSeconds")).toInt();
+        if (seconds > 0)
+            text(seconds >= 3600 ? QStringLiteral("%1:%2:%3").arg(seconds / 3600).arg(seconds % 3600 / 60, 2, 10, QChar(u'0')).arg(seconds % 60, 2, 10, QChar(u'0'))
+                                 : QStringLiteral("%1:%2").arg(seconds / 60).arg(seconds % 60, 2, 10, QChar(u'0')));
+        const int renditions = stream.value(QLatin1StringView("renditions")).toInt();
+        if (renditions > 1) key("mediaScanRenditions", QString::number(renditions));
+        const int height = stream.value(QLatin1StringView("maxHeight")).toInt();
+        if (height > 0) text(QStringLiteral("%1p").arg(height));
+        if (stream.value(QLatin1StringView("audioOnly")).toBool()) key("mediaScanAudioOnly");
+        const QJsonArray features = stream.value(QLatin1StringView("features")).toArray();
+        if (features.contains(QStringLiteral("hdr"))) text(QStringLiteral("HDR"));
+        if (features.contains(QStringLiteral("subtitles"))) key("mediaScanCaptions");
+        if (features.contains(QStringLiteral("alternateAudio"))) key("mediaScanTracks");
+        if (features.contains(QStringLiteral("adMarkers"))) key("mediaScanAdMarkers");
+        const QString protection = stream.value(QLatin1StringView("protection")).toString();
+        if (protection == QLatin1StringView("none")) key("mediaScanClear");
+        else if (protection == QLatin1StringView("aes-128")) text(QStringLiteral("AES-128"));
+        else if (protection == QLatin1StringView("sample-aes")) text(QStringLiteral("SAMPLE-AES"));
+        else {
+            QStringList systems;
+            for (const QJsonValue &system : stream.value(QLatin1StringView("drmSystems")).toArray())
+                systems.append(system.toString().simplified().left(20));
+            text(systems.isEmpty() ? QStringLiteral("DRM") : QStringLiteral("DRM (%1)").arg(systems.mid(0, 4).join(QStringLiteral(", "))));
+        }
+        return facts;
+    }
+    for (const QJsonValue &player : scan.value(QLatin1StringView("players")).toArray())
+        if (facts.size() < 8) text(player.toString());
+    const int video = scan.value(QLatin1StringView("video")).toInt(), audio = scan.value(QLatin1StringView("audio")).toInt();
+    if (video > 0) key("mediaScanVideo", QString::number(qMin(video, 99)));
+    if (audio > 0) key("mediaScanAudio", QString::number(qMin(audio, 99)));
+    for (const QJsonValue &format : scan.value(QLatin1StringView("formats")).toArray())
+        text(format.toString().left(8).toUpper());
+    if (scan.value(QLatin1StringView("captions")).toBool()) key("mediaScanCaptions");
+    QStringList embeds;
+    for (const QJsonValue &host : scan.value(QLatin1StringView("embeds")).toArray())
+        if (embeds.size() < 6) embeds.append(host.toString().simplified().left(80));
+    if (!embeds.isEmpty()) key("mediaScanEmbeds", embeds.join(QStringLiteral(", ")));
+    if (scan.value(QLatin1StringView("ads")).toBool()) key("mediaScanAds");
+    return facts;
+}
+
+QVariantMap RoomController::linkCheckFrom(const QJsonObject &media)
+{
+    static const QStringList statuses{QStringLiteral("ready"), QStringLiteral("lookup"), QStringLiteral("companion"),
+                                      QStringLiteral("blocked"), QStringLiteral("unsupported"), QStringLiteral("unverified"),
+                                      QStringLiteral("invalid"), QStringLiteral("unavailable"), QStringLiteral("stream"),
+                                      QStringLiteral("protected")};
+    static const QStringList types{QStringLiteral("video"), QStringLiteral("live"), QStringLiteral("clip"),
+                                   QStringLiteral("playlist"), QStringLiteral("track"), QStringLiteral("album"),
+                                   QStringLiteral("episode"), QStringLiteral("file"), QStringLiteral("title")};
+    static const QHash<QString, QString> limitKeys{
+        {QStringLiteral("livePauseOnly"), QStringLiteral("mediaLimitLive")},
+        {QStringLiteral("perPersonOnWebsite"), QStringLiteral("mediaLimitWebsite")},
+        {QStringLiteral("perPersonEverywhere"), QStringLiteral("mediaLimitEverywhere")},
+        {QStringLiteral("noSyncFile"), QStringLiteral("mediaLimitFile")},
+        {QStringLiteral("vkExportCode"), QStringLiteral("mediaLimitVk")},
+        {QStringLiteral("streamNoPlayer"), QStringLiteral("mediaLimitStream")},
+        {QStringLiteral("encrypted"), QStringLiteral("mediaLimitEncrypted")},
+        {QStringLiteral("drm"), QStringLiteral("mediaLimitDrm")},
+        {QStringLiteral("botProtection"), QStringLiteral("mediaLimitBot")},
+        {QStringLiteral("accessDenied"), QStringLiteral("mediaLimitDenied")},
+        {QStringLiteral("embedBlocked"), QStringLiteral("mediaLimitFrame")},
+        {QStringLiteral("originalPage"), QStringLiteral("mediaLimitOriginal")},
+        {QStringLiteral("discoveredPlayer"), QStringLiteral("mediaLimitDiscovered")},
+        {QStringLiteral("noPlayerFound"), QStringLiteral("mediaLimitNoPlayer")}};
+    const QString status = media.value(QLatin1StringView("status")).toString();
+    if (!statuses.contains(status))
+        return {{QStringLiteral("state"), QStringLiteral("network")}};
+    QVariantMap out{{QStringLiteral("state"), QStringLiteral("done")},
+                    {QStringLiteral("status"), status},
+                    {QStringLiteral("statusKey"), QStringLiteral("mediaStatus") + capitalized(status)},
+                    {QStringLiteral("providerName"), media.value(QLatin1StringView("providerName")).toString().simplified().left(80)}};
+    const QString type = media.value(QLatin1StringView("mediaType")).toString();
+    out.insert(QStringLiteral("typeKey"), types.contains(type) ? QStringLiteral("mediaType") + capitalized(type) : QString());
+    // Details are the provider's oEmbed text: bounded, the cover https only.
+    const QJsonObject details = media.value(QLatin1StringView("details")).toObject();
+    out.insert(QStringLiteral("title"), details.value(QLatin1StringView("title")).toString().simplified().left(200));
+    out.insert(QStringLiteral("author"), details.value(QLatin1StringView("author")).toString().simplified().left(120));
+    const QUrl cover(details.value(QLatin1StringView("thumbnail")).toString(), QUrl::StrictMode);
+    out.insert(QStringLiteral("cover"), cover.isValid() && cover.scheme() == QLatin1StringView("https") && cover.userInfo().isEmpty()
+                                            ? cover.toString() : QString());
+    const QUrl url(media.value(QLatin1StringView("url")).toString(), QUrl::StrictMode);
+    const bool safeUrl = url.isValid() && url.scheme() == QLatin1StringView("https");
+    out.insert(QStringLiteral("url"), safeUrl ? url.toString() : QString());
+    QVariantList clients;
+    const QJsonObject support = media.value(QLatin1StringView("support")).toObject();
+    for (const auto &[client, label] : {std::pair{"web", "mediaClientWeb"}, std::pair{"desktop", "mediaClientDesktop"},
+                                         std::pair{"android", "mediaClientAndroid"}})
+        clients.append(QVariantMap{{QStringLiteral("labelKey"), QString::fromLatin1(label)},
+                                   {QStringLiteral("supportKey"), supportKey(support.value(QLatin1StringView(client)).toObject())},
+                                   {QStringLiteral("here"), QLatin1StringView(client) == QLatin1StringView("desktop")}});
+    out.insert(QStringLiteral("clients"), status == QLatin1StringView("invalid") ? QVariantList{} : clients);
+    QStringList limits;
+    for (const QJsonValue &limit : media.value(QLatin1StringView("limitations")).toArray()) {
+        const QString key = limitKeys.value(limit.toString());
+        if (!key.isEmpty() && !limits.contains(key))
+            limits.append(key);
+    }
+    out.insert(QStringLiteral("limits"), limits);
+    // A player found on the page is never called "official".
+    const QJsonArray raw = media.value(QLatin1StringView("limitations")).toArray();
+    if (status == QLatin1StringView("ready") && raw.contains(QStringLiteral("originalPage")))
+        out.insert(QStringLiteral("statusKey"), QStringLiteral("mediaStatusSourcePage"));
+    else if (status == QLatin1StringView("ready") && raw.contains(QStringLiteral("discoveredPlayer")))
+        out.insert(QStringLiteral("statusKey"), QStringLiteral("mediaStatusDiscovered"));
+    const QJsonObject scan = media.value(QLatin1StringView("scan")).toObject();
+    out.insert(QStringLiteral("facts"), scan.isEmpty() ? QVariantList{} : scanFacts(scan));
+    out.insert(QStringLiteral("factsKey"), scan.value(QLatin1StringView("stream")).isObject() ? QStringLiteral("mediaScanStream")
+                                                                                             : QStringLiteral("mediaScanPage"));
+    out.insert(QStringLiteral("canAdd"), status == QLatin1StringView("ready") || status == QLatin1StringView("lookup")
+                                             || status == QLatin1StringView("companion") || status == QLatin1StringView("unverified")
+                                             || status == QLatin1StringView("stream"));
+    out.insert(QStringLiteral("openSite"), safeUrl && (status == QLatin1StringView("blocked") || status == QLatin1StringView("unsupported")
+                                                       || status == QLatin1StringView("unavailable")));
+    return out;
+}
+
+void RoomController::checkLink(const QString &url)
+{
+    ++m_linkGeneration; // an older answer no longer applies
+    m_linkDelay.stop();
+    m_linkPending = url.trimmed();
+    if (m_linkPending.isEmpty() || m_roomId.isEmpty() || !m_joined) {
+        m_linkCheck.clear();
+    } else if (!isAcceptableSource(m_linkPending)) {
+        // Invalid links never leave the app.
+        m_linkCheck = linkCheckFrom(QJsonObject{{QStringLiteral("status"), QStringLiteral("invalid")}});
+    } else {
+        m_linkCheck = {{QStringLiteral("state"), QStringLiteral("checking")}};
+        m_linkDelay.start();
+    }
+    emit linkCheckChanged();
+}
+
+void RoomController::sendLinkCheck()
+{
+    if (m_linkPending.isEmpty() || m_roomId.isEmpty())
+        return;
+    const quint64 generation = m_linkGeneration;
+    m_api->post(QStringLiteral("/api/native/v1/rooms/%1/resolve").arg(m_roomId),
+                QJsonObject{{QStringLiteral("url"), m_linkPending}}, this,
+                [this, generation](const QJsonObject &body, const ApiError *error) {
+        if (generation != m_linkGeneration)
+            return;
+        m_linkCheck = error ? QVariantMap{{QStringLiteral("state"), QStringLiteral("network")}}
+                            : linkCheckFrom(body.value(QLatin1StringView("media")).toObject());
+        emit linkCheckChanged();
+    });
+}
+
 bool RoomController::addToQueue(const QString &url)
 {
     if (m_roomId.isEmpty() || m_queueing || !m_joined || !isAcceptableSource(url))
@@ -988,14 +1215,30 @@ bool RoomController::addToQueue(const QString &url)
     return true;
 }
 
-QString RoomController::allowedEmbed(const QJsonObject &player, QString *provider)
+QString RoomController::allowedStream(const QJsonObject &stream, const QString &roomUrl)
+{
+    // Only the link the room already holds, read by the server as clear HLS:
+    // nothing taken from a page, nothing protected.
+    const QString src = stream.value(QLatin1StringView("src")).toString();
+    const QUrl url(src, QUrl::StrictMode);
+    if (src.isEmpty() || src.size() > 2048 || src != roomUrl.trimmed() || url.scheme() != QLatin1StringView("https")
+        || !url.userInfo().isEmpty() || url.host().isEmpty()
+        || stream.value(QLatin1StringView("format")).toString() != QLatin1StringView("hls")
+        || syncSource(src) != QLatin1StringView("stream"))
+        return {};
+    return src;
+}
+
+QString RoomController::allowedEmbed(const QJsonObject &player, QString *provider, QString *kind)
 {
     if (player.value(QLatin1StringView("kind")).toString() != QLatin1StringView("iframe"))
         return {};
     const QString src = player.value(QLatin1StringView("src")).toString();
     const QUrl url(src, QUrl::StrictMode);
-    if (src.size() > 2048 || url.scheme() != QLatin1StringView("https") || !url.userInfo().isEmpty())
+    if (src.size() > 2048 || url.scheme() != QLatin1StringView("https") || !url.userInfo().isEmpty() || url.host().isEmpty())
         return {};
+    if (kind)
+        *kind = QStringLiteral("embed");
     const QString host = url.host().toLower();
     static const QRegularExpression spotify(QStringLiteral(R"(^/embed/(track|album|playlist|episode|show|artist)/[A-Za-z0-9]{22}/?$)"));
     if (host == QLatin1StringView("open.spotify.com") && spotify.match(url.path()).hasMatch()) {
@@ -1032,7 +1275,7 @@ QString RoomController::allowedEmbed(const QJsonObject &player, QString *provide
     static const QRegularExpression kick(QStringLiteral(R"(^/(?:video/[0-9a-fA-F-]{36}|[A-Za-z0-9_-]{2,40})/?$)"));
     static const QRegularExpression drive(QStringLiteral(R"(^/file/d/[A-Za-z0-9_-]{20,80}/preview$)"));
     static const QRegularExpression rutube(QStringLiteral(R"(^/play/embed/[0-9a-f]{32}/?$)"));
-    static const QRegularExpression ok(QStringLiteral(R"(^/videoembed/d{3,20}/?$)"));
+    static const QRegularExpression ok(QStringLiteral(R"(^/videoembed/\d{3,20}/?$)"));
     const QString path = url.path();
     const QString name = host == QLatin1StringView("player.kick.com") && kick.match(path).hasMatch() ? QStringLiteral("Kick")
                          : host == QLatin1StringView("drive.google.com") && drive.match(path).hasMatch() ? QStringLiteral("Google Drive")
@@ -1041,6 +1284,15 @@ QString RoomController::allowedEmbed(const QJsonObject &player, QString *provide
                          : QString();
     if (!name.isEmpty()) {
         *provider = name;
+        return src;
+    }
+    // A player the server found on a public page (the site's own page or a
+    // provider player it declares): played per person in a sandboxed frame,
+    // named by its host, never as an official integration.
+    const QString presentation = player.value(QLatin1StringView("presentation")).toString();
+    if (kind && (presentation == QLatin1StringView("discovered") || presentation == QLatin1StringView("source-page"))) {
+        *provider = host;
+        *kind = QStringLiteral("page");
         return src;
     }
     return {};
@@ -1136,9 +1388,11 @@ void RoomController::resolveEmbed()
 {
     // Every source gets its "now playing" details; VK, Twitch and the
     // players without an API ("frame") sync through the player the server
-    // resolves, other synchronized sources play their link directly, the
-    // rest may embed.
+    // resolves, a direct HLS stream plays once the server has read it as
+    // clear, other synchronized sources play their link directly, the rest
+    // may embed (a player found on a public page included).
     const QString kind = syncKind();
+    const bool wantsStream = kind == QLatin1StringView("stream");
     const bool wantsEmbed = kind.isEmpty() || kind == QLatin1StringView("vk") || kind == QLatin1StringView("twitch")
                             || kind == QLatin1StringView("frame");
     const QString source = m_joined && !m_room.closed ? m_room.url : QString();
@@ -1147,19 +1401,28 @@ void RoomController::resolveEmbed()
     m_embedFor = source;
     m_embedUrl.clear();
     m_embedProvider.clear();
+    m_embedKind = QStringLiteral("embed");
     m_media.clear();
     if (source.isEmpty())
         return;
     const QString roomId = m_roomId;
     m_api->get(QStringLiteral("/api/native/v1/rooms/%1/player").arg(roomId), this,
-               [this, roomId, source, wantsEmbed](const QJsonObject &body, const ApiError *error) {
+               [this, roomId, source, wantsEmbed, wantsStream, found = kind.isEmpty()](const QJsonObject &body, const ApiError *error) {
         if (error || roomId != m_roomId || source != m_embedFor)
             return;
         m_media = mediaFrom(body.value(QLatin1StringView("details")).toObject());
-        QString provider;
-        const QString url = wantsEmbed ? allowedEmbed(body.value(QLatin1StringView("player")).toObject(), &provider) : QString();
+        QString provider, embedKind = QStringLiteral("embed");
+        QString url;
+        if (wantsStream) {
+            url = allowedStream(body.value(QLatin1StringView("stream")).toObject(), source);
+            provider = QUrl(url).host();
+        } else if (wantsEmbed) {
+            url = allowedEmbed(body.value(QLatin1StringView("player")).toObject(), &provider,
+                               found ? &embedKind : nullptr);
+        }
         m_embedUrl = url;
         m_embedProvider = provider;
+        m_embedKind = embedKind;
         emit stateChanged();
     });
 }
@@ -1290,7 +1553,53 @@ bool RoomController::sendClipboardImage()
     return sendImageBytes(data, type);
 }
 
-bool RoomController::send(const QString &text)
+void RoomController::inspectQueued(const QString &itemId, const QString &url)
+{
+    const quint64 generation = ++m_queueInfoGeneration;
+    if (itemId.isEmpty() || m_roomId.isEmpty() || !m_joined || !isAcceptableSource(url)) {
+        m_queueInfo.clear();
+        emit queueInfoChanged();
+        return;
+    }
+    m_queueInfo = {{QStringLiteral("itemId"), itemId}, {QStringLiteral("state"), QStringLiteral("checking")}};
+    emit queueInfoChanged();
+    m_api->post(QStringLiteral("/api/native/v1/rooms/%1/resolve").arg(m_roomId),
+                QJsonObject{{QStringLiteral("url"), url.trimmed()}}, this,
+                [this, generation, itemId](const QJsonObject &body, const ApiError *error) {
+        if (generation != m_queueInfoGeneration)
+            return;
+        m_queueInfo = error ? QVariantMap{{QStringLiteral("state"), QStringLiteral("network")}}
+                            : linkCheckFrom(body.value(QLatin1StringView("media")).toObject());
+        m_queueInfo.insert(QStringLiteral("itemId"), itemId);
+        emit queueInfoChanged();
+    });
+}
+
+bool RoomController::setSite(const QString &url)
+{
+    const QString link = url.trimmed();
+    if (m_roomId.isEmpty() || !m_joined || m_siteSaving || !canControl()
+        || (!link.isEmpty() && (!isAcceptableSource(link) || !link.startsWith(QLatin1StringView("https://")))))
+        return false;
+    m_siteSaving = true;
+    m_actionErrorKey.clear();
+    emit sendChanged();
+    const quint64 generation = m_generation;
+    m_api->post(QStringLiteral("/api/native/v1/rooms/%1/site").arg(m_roomId),
+                QJsonObject{{QStringLiteral("url"), link}}, this,
+                [this, generation](const QJsonObject &, const ApiError *error) {
+        if (generation != m_generation)
+            return;
+        m_siteSaving = false;
+        m_actionErrorKey = error ? error->messageKey : QString();
+        emit sendChanged();
+        if (!error)
+            load(false);
+    });
+    return true;
+}
+
+bool RoomController::send(const QString &text, const QString &replyTo)
 {
     // A few texts may be on their way at once; a picture or sticker waits its turn.
     if (m_roomId.isEmpty() || m_textsInFlight >= 4 || !m_joined || !isValidMessage(text))
@@ -1304,6 +1613,8 @@ bool RoomController::send(const QString &text)
     pending.body = body;
     pending.kind = QStringLiteral("text");
     pending.createdAt = QDateTime::currentDateTimeUtc();
+    const QString reply = isUuid(replyTo) && repliesAvailable() ? replyTo.toLower() : QString();
+    pending.replyTo = reply;
     m_chat.addPending(pending);
     ++m_textsInFlight;
     emit sent();
@@ -1311,8 +1622,9 @@ bool RoomController::send(const QString &text)
     const QString pendingId = pending.id;
     // Never resent automatically: an ambiguous failure could have succeeded.
     m_api->post(QStringLiteral("/api/native/v1/rooms/%1/messages").arg(m_roomId),
-                QJsonObject{{QStringLiteral("body"), body}}, this,
-                [this, generation, pendingId, body](const QJsonObject &, const ApiError *error) {
+                reply.isEmpty() ? QJsonObject{{QStringLiteral("body"), body}}
+                                : QJsonObject{{QStringLiteral("body"), body}, {QStringLiteral("replyTo"), reply}},
+                this, [this, generation, pendingId, body](const QJsonObject &, const ApiError *error) {
         if (generation != m_generation)
             return;
         m_textsInFlight = std::max(0, m_textsInFlight - 1);

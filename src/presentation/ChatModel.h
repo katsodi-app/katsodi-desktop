@@ -21,7 +21,8 @@ class ChatModel : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 public:
-    enum Role { IdRole = Qt::UserRole + 1, SenderRole, AuthorRole, BodyRole, KindRole, StickerRole, TimeRole, GroupedRole, OwnRole, ImageWidthRole, ImageHeightRole, BotRole };
+    enum Role { IdRole = Qt::UserRole + 1, SenderRole, AuthorRole, BodyRole, KindRole, StickerRole, TimeRole, GroupedRole, OwnRole, ImageWidthRole, ImageHeightRole, BotRole,
+                ReplyToRole, ReplyAuthorRole, ReplyKindRole, ReplyTextRole, HasAvatarRole, AvatarVersionRole };
 
     explicit ChatModel(QObject *parent = nullptr);
 
@@ -40,6 +41,10 @@ public:
     void setNames(QHash<QString, QString> names);
     /** Senders who are Katsodi bots: their messages carry the bot mark. */
     void setBots(QSet<QString> bots);
+    /** People with a profile picture: id -> its version (the cache key). */
+    void setAvatars(QHash<QString, QString> avatars);
+    /** The server's messages carry reply_to: replies can be sent (migration 3000). */
+    bool repliesKnown() const;
     void replaceAll(std::vector<MessageRecord> messages);
     void applyDelta(const QStringList &ids, std::vector<MessageRecord> fresh);
     void clear();
@@ -62,6 +67,7 @@ private:
     std::vector<MessageRecord> m_pending;
     QHash<QString, QString> m_names;
     QSet<QString> m_bots;
+    QHash<QString, QString> m_avatars;
     QString m_viewer;
 };
 

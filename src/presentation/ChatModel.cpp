@@ -35,6 +35,26 @@ QVariant ChatModel::data(const QModelIndex &index, int role) const
     case ImageWidthRole: return message.imageWidth;
     case ImageHeightRole: return message.imageHeight;
     case BotRole: return m_bots.contains(message.senderId);
+    case HasAvatarRole: return m_avatars.contains(message.senderId);
+    case AvatarVersionRole: return m_avatars.value(message.senderId);
+    case ReplyToRole: return message.replyTo;
+    case ReplyAuthorRole:
+    case ReplyKindRole:
+    case ReplyTextRole: {
+        if (message.replyTo.isEmpty())
+            return QString();
+        // The answered message, if it is still in the window ("" otherwise:
+        // shown as deleted or out of sight).
+        const auto found = std::find_if(m_rows.begin(), m_rows.end(),
+                                        [&message](const MessageRecord &m) { return m.id == message.replyTo; });
+        if (found == m_rows.end())
+            return QString();
+        if (role == ReplyAuthorRole)
+            return m_names.value(found->senderId, QStringLiteral("Katsodi"));
+        if (role == ReplyKindRole)
+            return found->kind;
+        return found->kind == QLatin1StringView("text") ? found->body.left(140) : QString();
+    }
     default: return {};
     }
 }
@@ -44,7 +64,9 @@ QHash<int, QByteArray> ChatModel::roleNames() const
     return {{IdRole, "messageId"}, {SenderRole, "senderId"}, {AuthorRole, "author"},
             {BodyRole, "body"}, {KindRole, "kind"}, {StickerRole, "stickerId"},
             {TimeRole, "time"}, {GroupedRole, "grouped"}, {OwnRole, "own"},
-            {ImageWidthRole, "imageWidth"}, {ImageHeightRole, "imageHeight"}, {BotRole, "bot"}};
+            {ImageWidthRole, "imageWidth"}, {ImageHeightRole, "imageHeight"}, {BotRole, "bot"},
+            {ReplyToRole, "replyTo"}, {ReplyAuthorRole, "replyAuthor"}, {ReplyKindRole, "replyKind"},
+            {ReplyTextRole, "replyText"}, {HasAvatarRole, "hasAvatar"}, {AvatarVersionRole, "avatarVersion"}};
 }
 
 void ChatModel::setNames(QHash<QString, QString> names)
@@ -63,6 +85,20 @@ void ChatModel::setBots(QSet<QString> bots)
     m_bots = std::move(bots);
     if (!m_rows.empty())
         emit dataChanged(index(0), index(count() - 1), {BotRole});
+}
+
+void ChatModel::setAvatars(QHash<QString, QString> avatars)
+{
+    if (avatars == m_avatars)
+        return;
+    m_avatars = std::move(avatars);
+    if (!m_rows.empty())
+        emit dataChanged(index(0), index(count() - 1), {HasAvatarRole, AvatarVersionRole});
+}
+
+bool ChatModel::repliesKnown() const
+{
+    return std::any_of(m_rows.begin(), m_rows.end(), [](const MessageRecord &m) { return m.replyKnown; });
 }
 
 void ChatModel::clear()
@@ -180,9 +216,11 @@ void ChatModel::syncTo(const std::vector<MessageRecord> &target)
         m_rows.insert(m_rows.begin() + static_cast<qsizetype>(i), target[i]);
         endInsertRows();
     }
-    // Grouping of the row after an insertion can change.
+    // Grouping of the row after an insertion can change, and so can a
+    // reply's quote (its message arrived or left the window).
     if (!m_rows.empty())
-        emit dataChanged(index(0), index(count() - 1), {GroupedRole, OwnRole});
+        emit dataChanged(index(0), index(count() - 1),
+                         {GroupedRole, OwnRole, ReplyAuthorRole, ReplyKindRole, ReplyTextRole});
     emit countChanged();
 }
 

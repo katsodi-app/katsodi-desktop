@@ -237,6 +237,8 @@ qt_add_qml_module(katsodi
     qml/screens/MusicRoomHero.qml
     qml/screens/LinkServices.qml
     qml/screens/ServicesPanel.qml
+    qml/screens/RoomSearchPanel.qml
+    qml/screens/LinkCheckView.qml
     qml/screens/ServiceStrip.qml
     qml/screens/DiscordCard.qml
     qml/screens/SharePicker.qml

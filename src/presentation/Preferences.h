@@ -28,6 +28,10 @@ class Preferences : public QObject {
     Q_PROPERTY(int browserFramesPerSecond READ browserFramesPerSecond WRITE setBrowserFramesPerSecond NOTIFY sharingChanged)
     /** Interface size: 0.9 to 1.5 (1 = Windows' own), applied at the next start. */
     Q_PROPERTY(double uiScale READ uiScale WRITE setUiScale NOTIFY scaleChanged)
+    /** Rooms: bots' messages left out of the chat on this device. */
+    Q_PROPERTY(bool hideBotMessages READ hideBotMessages WRITE setHideBotMessages NOTIFY roomViewChanged)
+    /** Rooms: the chat column's width in pixels (0 = automatic). */
+    Q_PROPERTY(int chatWidth READ chatWidth WRITE setChatWidth NOTIFY roomViewChanged)
 public:
     explicit Preferences(const QString &application, QObject *parent = nullptr);
 
@@ -52,6 +56,12 @@ public:
     void setSkipBrowserNotice(bool on);
     void setBrowserQuality(int lines);
     void setBrowserFramesPerSecond(int fps);
+
+    bool hideBotMessages() const;
+    void setHideBotMessages(bool hide);
+    int chatWidth() const;
+    void setChatWidth(int width);
+    static constexpr int minChatWidth = 280, maxChatWidth = 640;
 
     double uiScale() const;
     void setUiScale(double scale);
@@ -79,6 +89,7 @@ signals:
     void backdropChanged();
     void sharingChanged();
     void scaleChanged();
+    void roomViewChanged();
 
 private:
     QSettings m_settings;

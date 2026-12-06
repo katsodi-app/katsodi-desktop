@@ -68,6 +68,7 @@
 #undef __attribute__
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <memory>
 #include <set>
@@ -697,8 +698,10 @@ struct Player {
         cdp(QStringLiteral("Emulation.setFocusEmulationEnabled"), {{"enabled", true}});
         cdp(QStringLiteral("Page.bringToFront"));
         cdp(QStringLiteral("Page.stopScreencast"));
+        // Quality 60: the frame is re-encoded for the room anyway, and a
+        // smaller JPEG is cheaper to make, carry and decode (more fps).
         cdp(QStringLiteral("Page.startScreencast"),
-            {{"format", "jpeg"}, {"quality", 75}, {"maxWidth", maxWidth}, {"maxHeight", maxHeight}, {"everyNthFrame", 1}});
+            {{"format", "jpeg"}, {"quality", 60}, {"maxWidth", maxWidth}, {"maxHeight", maxHeight}, {"everyNthFrame", 1}});
     }
 
     void navigate(const QString &input)
@@ -830,7 +833,7 @@ struct Player {
         static const QStringList kinds{QStringLiteral("youtube"), QStringLiteral("vimeo"), QStringLiteral("soundcloud"),
                                         QStringLiteral("spotify"), QStringLiteral("embed"),
                                         QStringLiteral("vk"), QStringLiteral("twitch"), QStringLiteral("frame"),
-                                        QStringLiteral("tiktok")};
+                                        QStringLiteral("page"), QStringLiteral("stream"), QStringLiteral("tiktok")};
         if (!kinds.contains(kind) || source.size() > 2048)
             return;
         run(QStringLiteral("katsodi.load(%1, %2, %3, %4)")
@@ -1203,7 +1206,24 @@ struct Player {
                 [this](ICoreWebView2 *sender, ICoreWebView2DevToolsProtocolEventReceivedEventArgs *args) -> HRESULT {
                 LPWSTR json = nullptr;
                 args->get_ParameterObjectAsJson(&json);
-                const QJsonObject frame = QJsonDocument::fromJson(take(json).toUtf8()).object();
+                // A frame is ~0.3 MB of base64: cut it out as is instead of
+                // parsing and re-serialising it (both cost CPU every frame);
+                // only the small rest is parsed as JSON.
+                QString text = take(json);
+                QByteArray data;
+                static const QString dataKey = QStringLiteral("\"data\":\"");
+                if (const qsizetype start = text.indexOf(dataKey); start >= 0) {
+                    const qsizetype from = start + dataKey.size();
+                    const qsizetype end = text.indexOf(QLatin1Char('"'), from);
+                    if (end > from) {
+                        data = QStringView(text).mid(from, end - from).toLatin1();
+                        text.remove(start, end + 1 - start);
+                        text.replace(QStringLiteral(",,"), QStringLiteral(","))
+                            .replace(QStringLiteral("{,"), QStringLiteral("{"))
+                            .replace(QStringLiteral(",}"), QStringLiteral("}"));
+                    }
+                }
+                const QJsonObject frame = QJsonDocument::fromJson(text.toUtf8()).object();
                 const int session = frame.value(QLatin1StringView("sessionId")).toInt();
                 if (sender != view.Get()) {
                     // A tab that was just left: let it go, show nothing.
@@ -1214,9 +1234,22 @@ struct Player {
                 const QJsonObject meta = frame.value(QLatin1StringView("metadata")).toObject();
                 cssWidth = meta.value(QLatin1StringView("deviceWidth")).toDouble();
                 cssHeight = meta.value(QLatin1StringView("deviceHeight")).toDouble();
-                const QString data = frame.value(QLatin1StringView("data")).toString();
-                if (!data.isEmpty() && data.size() < 8 * 1024 * 1024)
-                    emitLine({{"ev", "frame"}, {"jpeg", data}});
+                // Base64 needs no JSON escaping; anything else is not a frame.
+                static const std::array<bool, 256> base64Char = [] {
+                    std::array<bool, 256> table{};
+                    for (const char c : QByteArrayView("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="))
+                        table[uchar(c)] = true;
+                    return table;
+                }();
+                const bool clean = !data.isEmpty() && data.size() < 8 * 1024 * 1024
+                    && std::all_of(data.cbegin(), data.cend(), [](char c) { return base64Char[uchar(c)]; });
+                if (clean) {
+                    static const QByteArray head = R"({"ev":"frame","jpeg":")";
+                    std::fwrite(head.constData(), 1, size_t(head.size()), stdout);
+                    std::fwrite(data.constData(), 1, size_t(data.size()), stdout);
+                    std::fwrite("\"}\n", 1, 3, stdout);
+                    std::fflush(stdout);
+                }
                 const qint64 wait = sinceFrame.isValid() ? qMax<qint64>(0, frameInterval - sinceFrame.elapsed()) : 0;
                 sinceFrame.start();
                 QTimer::singleShot(int(wait), [this, session] {
@@ -1349,6 +1382,13 @@ int main(int argc, char *argv[])
             if (player.browser) {
                 player.activeTab = player.nextTabId++;
                 player.tabs.push_back({player.activeTab, player.controller, player.view});
+            }
+            // The page's sound plays in WebView2's own processes: the client
+            // captures that tree (the browser process and its audio service).
+            if (player.browser) {
+                UINT32 browserProcess = 0;
+                if (SUCCEEDED(player.view->get_BrowserProcessId(&browserProcess)) && browserProcess)
+                    emitLine({{QStringLiteral("ev"), QStringLiteral("process")}, {QStringLiteral("pid"), qint64(browserProcess)}});
             }
             ComPtr<ICoreWebView2Controller2> controller2;
             if (SUCCEEDED(player.controller.As(&controller2)))

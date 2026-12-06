@@ -208,6 +208,10 @@ QString syncSource(const QString &input)
         return {};
     const QUrl url(input.trimmed(), QUrl::StrictMode);
     const QString host = url.host().toLower();
+    // A direct HLS stream: the player page's <video> plays it on the shared
+    // timeline once the server has read it as clear (no encryption, no DRM).
+    if (url.scheme() == QLatin1StringView("https") && url.path().endsWith(QLatin1StringView(".m3u8"), Qt::CaseInsensitive))
+        return QStringLiteral("stream");
     // TikTok: its embed player's postMessage API (a video page, an embed or
     // a short share link, which the server reads to the video).
     static const QRegularExpression tiktokVideo(QStringLiteral(R"(^/(?:@[A-Za-z0-9._]{0,40}/video|embed/v2|embed|player/v1)/\d{15,21}/?$)"));

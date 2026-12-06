@@ -265,14 +265,18 @@ private slots:
     {
         if (m_url.isEmpty())
             QSKIP("run tools/screen-live-check.mjs");
+        // KATSODI_MOTION_VIEWER=0: no viewer in this process (its decoding
+        // would share the host's CPU, which a real viewer on another device does not).
+        const bool withViewer = qEnvironmentVariable("KATSODI_MOTION_VIEWER", "1") != "0";
         LiveKitScreenEngine presenter, viewer;
         QVideoSink sink;
         viewer.setVideoSink(&sink);
         QSignalSpy up(&presenter, &ScreenEngine::connected);
         QSignalSpy viewerUp(&viewer, &ScreenEngine::connected);
         presenter.connectRoom(1, m_url, m_presenter);
-        viewer.connectRoom(1, m_url, m_viewer);
-        QVERIFY(waitFor([&] { return up.count() && viewerUp.count(); }, 20000));
+        if (withViewer)
+            viewer.connectRoom(1, m_url, m_viewer);
+        QVERIFY(waitFor([&] { return up.count() && (!withViewer || viewerUp.count()); }, 20000));
 
         Pattern window;
         window.resize(960, 540);
@@ -316,7 +320,7 @@ private slots:
             ++received;
             receivedSize = frame.size();
         });
-        if (qEnvironmentVariable("KATSODI_MOTION_PUBLISH", "1") == "0")
+        if (qEnvironmentVariable("KATSODI_MOTION_PUBLISH", "1") == "0" || !withViewer)
             QVERIFY(waitFor([&] { return browserFrames > 0; }, 25000));
         else
             QVERIFY2(waitFor([&] { return received > 0; }, 25000), "the viewer saw no frame");
@@ -338,7 +342,8 @@ private slots:
         viewer.disconnectRoom();
         QTest::qWait(800);
         QVERIFY2(browserSize.width() >= 1600, "the page rendered below 1080p");
-        QVERIFY2(viewerFps >= 15, "the viewer got fewer than 15 frames a second");
+        if (withViewer)
+            QVERIFY2(viewerFps >= 15, "the viewer got fewer than 15 frames a second");
     }
 
     // The demo's sound: this process plays a quiet tone, process loopback
@@ -400,6 +405,53 @@ private slots:
         presenter.disconnectRoom();
         viewer.disconnectRoom();
         QTest::qWait(800);
+    }
+
+    // The shared browser's sound, captured the way ScreenController does it:
+    // a page in the helper plays music, and process loopback capture of the
+    // browser's process tree must hear it. Needs no LiveKit.
+    void sharedBrowserSound()
+    {
+        Pattern window;
+        window.resize(640, 360);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        BrowserController browser(QUrl(QStringLiteral("http://127.0.0.1:8787")),
+                                  QCoreApplication::applicationDirPath() + "/katsodi-player.exe");
+        int frames = 0;
+        connect(&browser, &BrowserController::frame, this, [&](const QImage &) { ++frames; });
+        QVERIFY(browser.start(&window, QStringLiteral("https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"),
+                              QSize(1280, 720), 30));
+        browser.setSurface(&window, 0, 0, 640, 360, true);
+        QVERIFY2(waitFor([&] { return frames > 0; }, 25000), "the shared browser showed no page");
+        QTest::qWait(3000); // the file starts playing
+
+        const auto listen = [&](quint32 process, const char *what) {
+            std::atomic<int> chunks{0};
+            std::atomic<double> peak{0};
+            ProcessAudio capture;
+            const bool started = capture.start(process, true, [&](std::vector<std::int16_t> &&chunk) {
+                double local = 0;
+                for (std::int16_t v : chunk)
+                    local = std::max(local, std::abs(double(v)));
+                if (local > peak)
+                    peak = local;
+                ++chunks;
+            });
+            waitFor([&] { return chunks > 150 && peak > 200; }, 6000);
+            capture.stop();
+            qInfo("shared browser sound via %s (pid %u): started %d, %d chunks, peak %.0f", what, process, int(started),
+                  chunks.load(), peak.load());
+            return started && peak > 200;
+        };
+        const bool helperTree = listen(browser.processId(), "the helper's process tree");
+        const bool browserTree = browser.browserProcessId() && listen(browser.browserProcessId(), "the WebView2 browser's tree");
+        // What ScreenController captures must be the tree that carries the sound.
+        const bool chosen = listen(browser.audioProcessId(), "the process the app captures");
+        browser.stop();
+        QTest::qWait(800);
+        qInfo("helper tree %d, browser tree %d", int(helperTree), int(browserTree));
+        QVERIFY2(chosen, "no sound captured from the process the app captures");
     }
 
     void presenterToViewer()
