@@ -39,14 +39,22 @@ The installer needs no administrator rights: it installs for your user into `%LO
 <div align="center">
 <table>
   <tr>
+    <td align="center" colspan="2"><img src="./.github/assets/windows/room.webp" alt="A Katsodi room on Windows with the player and the chat" /><br/><sub><b>A room: player, chat and the people in it</b></sub></td>
+  </tr>
+  <tr>
     <td align="center" width="50%"><img src="./.github/assets/windows/rooms.webp" alt="Katsodi Rooms" /><br/><sub><b>Rooms</b></sub></td>
     <td align="center" width="50%"><img src="./.github/assets/windows/fandoms.webp" alt="Katsodi Fandoms" /><br/><sub><b>Fandoms</b></sub></td>
   </tr>
   <tr>
     <td align="center" width="50%"><img src="./.github/assets/windows/music.webp" alt="Katsodi Music" /><br/><sub><b>Music</b></sub></td>
+    <td align="center" width="50%"><img src="./.github/assets/windows/search.webp" alt="Katsodi search for блич" /><br/><sub><b>Search</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="./.github/assets/windows/settings.webp" alt="Katsodi Settings" /><br/><sub><b>Settings</b></sub></td>
     <td align="center" width="50%"><img src="./.github/assets/windows/signin.webp" alt="Katsodi Sign in" /><br/><sub><b>Sign in</b></sub></td>
   </tr>
 </table>
+<sub>The film in the room is <a href="https://peach.blender.org/">Big Buck Bunny</a> © Blender Foundation, CC BY 3.0. The chat in it is sample text.</sub>
 </div>
 
 ---
