@@ -175,6 +175,8 @@ void RoomController::close()
     m_siteAvailable = false;
     m_siteSaving = false;
     m_poll.stop();
+    if (m_occupancy.isActive())
+        presence(false); // off this room's people list at once
     m_occupancy.stop();
     m_inFlight = false;
     m_roomId.clear();
@@ -468,6 +470,7 @@ void RoomController::applySnapshot(const QJsonObject &body)
     }
 
     if (m_joined && !m_room.closed && !m_occupancy.isActive()) {
+        presence(true); // here now, and out of any other room's list
         ping();
         m_occupancy.start();
     } else if (!m_joined || m_room.closed) {
@@ -489,6 +492,15 @@ void RoomController::ping()
     if (m_roomId.isEmpty() || !m_joined)
         return;
     m_api->post(QStringLiteral("/api/native/v1/rooms/%1/occupancy").arg(m_roomId), {}, this,
+                [](const QJsonObject &, const ApiError *) {});
+}
+
+void RoomController::presence(bool present)
+{
+    if (m_roomId.isEmpty())
+        return;
+    m_api->post(QStringLiteral("/api/native/v1/rooms/%1/presence").arg(m_roomId),
+                QJsonObject{{QStringLiteral("present"), present}}, this,
                 [](const QJsonObject &, const ApiError *) {});
 }
 

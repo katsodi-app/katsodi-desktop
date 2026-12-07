@@ -65,7 +65,8 @@ bool BrowserController::start(QWindow *window, const QString &url, QSize box, in
         m_sentGeometry = {};
         m_sentVisible = false;
         if (!expected) {
-            m_errorKey = QStringLiteral("browserFailed");
+            if (m_errorKey != QLatin1StringView("linuxBrowserTooSlow"))
+                m_errorKey = QStringLiteral("browserFailed");
             emit failed();
         }
         emit changed();
@@ -296,7 +297,10 @@ void BrowserController::readEvents()
         } else if (kind == QLatin1StringView("process")) {
             m_browserProcess = quint32(event.value(QLatin1StringView("pid")).toInteger());
         } else if (kind == QLatin1StringView("error")) {
-            m_errorKey = QStringLiteral("browserFailed");
+            // Linux's host measures its first frames (A-7): too slow to host.
+            m_errorKey = event.value(QLatin1StringView("code")).toString() == QLatin1StringView("tooSlow")
+                             ? QStringLiteral("linuxBrowserTooSlow")
+                             : QStringLiteral("browserFailed");
             emit changed();
         }
     }

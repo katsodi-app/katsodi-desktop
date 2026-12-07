@@ -1,6 +1,6 @@
-"""Installs the pinned Microsoft Edge WebView2 SDK for native-desktop.
+"""Installs the pinned Microsoft Edge WebView2 SDK for the desktop client.
 
-    python native-desktop/tools/install-webview2.py <toolchain-directory>
+    python desktop/tools/install-webview2.py <toolchain-directory>
 
 Downloads Microsoft.Web.WebView2 from nuget.org, checks the SHA-256 pinned
 below (the package's SHA-512 matched the hash nuget.org publishes for it

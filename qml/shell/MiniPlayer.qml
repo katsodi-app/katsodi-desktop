@@ -46,6 +46,8 @@ Item {
         if (!window)
             return
         const p = surface.mapToItem(null, 0, 0)
+        if (Platform.playerIsSceneItem && mini.shown)
+            Player.attachItem(surface)
         // While it is dragged the picture (a separate window) steps aside, so the
         // frame moves smoothly; it comes back where the player settles.
         Player.setSurface(window, p.x, p.y, surface.width, surface.height, mini.shown && !mini.dragging)

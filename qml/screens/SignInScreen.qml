@@ -81,6 +81,33 @@ Item {
                     password.clear() // not kept in the UI after use
                 }
             }
+            // Sign-up and password recovery live on the website: the browser
+            // opens there and the person comes back to sign in here.
+            Text {
+                textFormat: Text.PlainText
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                text: I18n.s.signInWebsiteHint
+                color: K.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                KButton {
+                    kind: "quiet"
+                    text: I18n.s.signUpOnWebsite
+                    onClicked: Links.openExternal("https://katsodi.watch/signup")
+                }
+                Item { Layout.fillWidth: true }
+                KButton {
+                    kind: "quiet"
+                    text: I18n.s.forgotPasswordOnWebsite
+                    onClicked: Links.openExternal("https://katsodi.watch/forgot-password")
+                }
+            }
             Text {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true

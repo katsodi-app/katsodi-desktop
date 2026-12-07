@@ -38,6 +38,38 @@
         "CMAKE_BUILD_TYPE": "Release",
         "KATSODI_CHANNEL": "production"
       }
+    },
+    {
+      "name": "linux-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "$env{KATSODI_QT_DIR};$env{KATSODI_LIVEKIT_DIR}"
+      }
+    },
+    {
+      "name": "linux-dev",
+      "displayName": "Linux development (RelWithDebInfo, loopback API)",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "KATSODI_CHANNEL": "development"
+      }
+    },
+    {
+      "name": "linux-release",
+      "displayName": "Linux release (fixed production API)",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "KATSODI_CHANNEL": "production"
+      }
     }
   ],
   "buildPresets": [
@@ -48,6 +80,14 @@
     {
       "name": "windows-release",
       "configurePreset": "windows-release"
+    },
+    {
+      "name": "linux-dev",
+      "configurePreset": "linux-dev"
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux-release"
     }
   ],
   "testPresets": [
@@ -61,6 +101,20 @@
     {
       "name": "windows-release",
       "configurePreset": "windows-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-dev",
+      "configurePreset": "linux-dev",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux-release",
       "output": {
         "outputOnFailure": true
       }

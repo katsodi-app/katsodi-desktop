@@ -1,16 +1,17 @@
 // Exports the website's chat stickers (src/components/chat-sticker.tsx) as
 // PNG files for the desktop app, so both show the same artwork:
-//   node native-desktop/tools/export-stickers.mjs
-// Writes native-desktop/resources/stickers/<id>.png at 192 x 192 (96 px at 2x).
-import { build } from "esbuild";
+//   node desktop/tools/export-stickers.mjs
+// Writes desktop/resources/stickers/<id>.png at 192 x 192 (96 px at 2x).
 import { mkdirSync, writeFileSync, rmSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { pathToFileURL, fileURLToPath } from "node:url";
-import { chromium } from "@playwright/test";
+import { pathToFileURL } from "node:url";
+import { repoRoot, webImport, webRoot } from "./web-modules.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const out = path.join(root, "native-desktop/resources/stickers");
+const root = repoRoot;
+const out = path.join(root, "desktop/resources/stickers");
+const { build } = await webImport("esbuild");
+const { chromium } = await webImport("@playwright/test");
 const work = mkdtempSync(path.join(tmpdir(), "katsodi-stickers-"));
 try {
   // The component as it is on the website, rendered to static SVG markup.
@@ -23,7 +24,7 @@ try {
         import { stickerIds } from "./src/lib/chat-media.ts";
         export const svgs = Object.fromEntries(stickerIds.map((id) =>
           [id, renderToStaticMarkup(createElement(ChatSticker, { id, label: id }))]));`,
-      resolveDir: root,
+      resolveDir: webRoot,
       loader: "tsx",
     },
     bundle: true,
@@ -32,11 +33,11 @@ try {
     jsx: "automatic",
     // React stays an ordinary import, resolved from the project.
     external: ["react", "react-dom", "react/jsx-runtime"],
-    outfile: path.join(root, "native-desktop/tools/.stickers-render.mjs"),
-    alias: { "@": path.join(root, "src") },
+    outfile: path.join(root, "desktop/tools/.stickers-render.mjs"),
+    alias: { "@": path.join(webRoot, "src") },
     logLevel: "error",
   });
-  const rendered = path.join(root, "native-desktop/tools/.stickers-render.mjs");
+  const rendered = path.join(root, "desktop/tools/.stickers-render.mjs");
   const { svgs } = await import(pathToFileURL(rendered).href);
   rmSync(rendered);
   mkdirSync(out, { recursive: true });

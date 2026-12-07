@@ -16,12 +16,15 @@ Popup {
     padding: 0
     x: Math.round((parent.width - width) / 2)
     y: Math.round(Math.max(24, (parent.height - height) / 2))
-    width: Math.min(980, parent.width - 48)
-    height: Math.min(760, parent.height - 48)
+    width: Math.min(portal ? 620 : 980, parent.width - 48)
+    height: portal ? implicitHeight : Math.min(760, parent.height - 48)
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     property string tab: "apps"
     property int chosen: -1
+    // Wayland: no list of other windows exists; the system's own picker
+    // (xdg-desktop-portal) asks what to show once Share is pressed.
+    readonly property bool portal: !Platform.windowPreviews
     readonly property var visibleSources: {
         const wanted = tab === "apps" ? "window" : "screen"
         return Demo.sources.filter(s => s.kind === wanted)
@@ -49,8 +52,36 @@ Popup {
     contentItem: ColumnLayout {
         spacing: 0
 
+        // Wayland: one line about the system's picker instead of the grid.
+        ColumnLayout {
+            visible: picker.portal
+            Layout.fillWidth: true
+            Layout.margins: 24
+            spacing: 8
+            Text {
+                textFormat: Text.PlainText
+                Layout.fillWidth: true
+                text: I18n.s.linuxShareChoose
+                color: K.text
+                font.family: Theme.fontFamily
+                font.pixelSize: 17
+                font.weight: Font.Bold
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                textFormat: Text.PlainText
+                Layout.fillWidth: true
+                text: I18n.s.shareWaylandHint
+                color: K.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+            }
+        }
+
         // Tabs, full width like Discord's.
         Rectangle {
+            visible: !picker.portal
             Layout.fillWidth: true
             Layout.margins: 16
             Layout.bottomMargin: 8
@@ -104,6 +135,7 @@ Popup {
         // Previews.
         GridView {
             id: grid
+            visible: !picker.portal
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: 16
@@ -234,6 +266,9 @@ Popup {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 6
+                    // Only where the sound can really be carried.
+                    opacity: Platform.shareSoundAvailable ? 1 : 0
+                    enabled: Platform.shareSoundAvailable
                     Text { textFormat: Text.PlainText; text: I18n.s.demoAudio; color: K.muted; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Bold }
                     KSwitch {
                         checked: Demo.shareAudio
@@ -250,8 +285,9 @@ Popup {
                     kind: "primary"
                     iconName: "monitor"
                     text: I18n.s.demoGo
-                    enabled: picker.chosen >= 0
-                    onClicked: picker.go(picker.chosen)
+                    enabled: picker.chosen >= 0 || (picker.portal && Demo.sources.length > 0)
+                    // Wayland: any screen entry; the portal's picker decides.
+                    onClicked: picker.go(picker.portal ? 0 : picker.chosen)
                 }
             }
         }

@@ -5,6 +5,8 @@
 #include <QPointer>
 #include <QUrl>
 
+#include <functional>
+
 class QNetworkAccessManager;
 class QNetworkReply;
 
@@ -49,17 +51,46 @@ public:
     /** Hosts an installer may come from, redirects included. */
     static bool allowedSource(const QUrl &url);
 
+    /** What /meta offers this build: version, address, SHA-256 and (AppImage) signature. */
+    struct Offer {
+        QString version;
+        QUrl url;
+        QByteArray sha256;
+        QUrl signature;
+        bool valid() const { return !version.isEmpty(); }
+    };
+    /**
+     * Reads `update` for one platform: "" for the Windows installer (the
+     * top-level fields old clients read), or a key of update.platforms such
+     * as "linux-appimage-x86_64" (decision A-11). Invalid when anything is
+     * missing, malformed or from a host outside allowedSource.
+     */
+    static Offer offerFor(const QJsonObject &update, const QString &platform);
+    /** This build's key: "" on Windows, linux-appimage-<arch> on Linux. */
+    static QString platformKey();
+    /**
+     * Linux: checks a detached OpenPGP signature with gpgv against the
+     * release key compiled into the app (decision B-5). False without a key,
+     * without gpgv, or for any signature that does not verify.
+     */
+    static bool signatureVerifies(const QString &file, const QString &signature, const QByteArray &publicKey);
+    /** The release key compiled in (empty when the build has none). */
+    static QByteArray releaseKey();
+
 signals:
     void changed();
 
 private:
     void setState(const QString &state, const QString &errorKey = {});
     void finishDownload();
+    void download(const QUrl &url, const QString &path, qint64 limit, std::function<void(bool)> done);
+    void installAppImage();
 
     ApiClient *m_api;
     QString m_current, m_state = QStringLiteral("idle"), m_version, m_errorKey;
     QUrl m_url;
     QByteArray m_sha256;
+    QUrl m_signature;
     double m_progress = 0;
     bool m_canInstall;
     QNetworkAccessManager *m_network = nullptr;

@@ -291,6 +291,8 @@ private:
     void load(bool full);
     void schedule();
     void ping();
+    /** One room at a time (server 3100): shown now, or no longer shown. */
+    void presence(bool present);
 
     ApiClient *m_api;
     Session *m_session;

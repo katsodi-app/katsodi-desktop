@@ -16,6 +16,14 @@ set_property(CACHE KATSODI_CHANNEL PROPERTY STRINGS development production)
 set(KATSODI_PRODUCTION_ORIGIN "https://katsodi.watch")
 
 find_package(Qt6 6.11 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 Sql Multimedia ShaderTools Test)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Linux (LINUX_APP_SPEC): the provider player runs in-process on Qt
+  # WebEngine; desktop settings, power profile and portals come over D-Bus.
+  set(KATSODI_LINUX TRUE)
+  find_package(Qt6 6.11 REQUIRED COMPONENTS WebEngineCore WebEngineQuick DBus GuiPrivate OpenGL)
+else()
+  set(KATSODI_LINUX FALSE)
+endif()
 
 # Voice: the official LiveKit C++ SDK, prebuilt (tools/install-livekit.py).
 # Without it the client still builds and shows voice as unavailable.
@@ -81,7 +89,28 @@ qt_add_library(katsodi_core STATIC
   src/platform/ShareSources.h src/platform/ShareSources.cpp
   src/platform/ProcessAudio.h src/platform/ProcessAudio.cpp
   src/media/ShareAudioPlayer.h src/media/ShareAudioPlayer.cpp
+  src/presentation/HelperChannel.h src/presentation/HelperChannel.cpp
+  src/platform/SystemInfo.h src/platform/SystemInfo.cpp
+  src/platform/DiscordSockets.h src/platform/DiscordSockets.cpp
+  src/platform/Platform.h src/platform/Platform.cpp
+  src/provider-helper/HelperPolicy.h src/provider-helper/HelperPolicy.cpp
 )
+# Platform implementations (LINUX_APP_SPEC 5.2): one file per OS behind the
+# same headers.
+if(WIN32)
+  target_sources(katsodi_core PRIVATE
+    src/platform/win/CredentialStoreWin.cpp
+    src/platform/win/SystemInfoWin.cpp)
+elseif(KATSODI_LINUX)
+  target_sources(katsodi_core PRIVATE
+    src/platform/linux/CredentialStoreSecret.cpp
+    src/platform/linux/SystemInfoLinux.cpp
+    src/platform/linux/ShareSourcesX11.cpp
+    src/platform/linux/WebPlayerChannel.h src/platform/linux/WebPlayerChannel.cpp)
+  find_library(KATSODI_XCB xcb REQUIRED)
+  target_link_libraries(katsodi_core PUBLIC Qt6::Quick Qt6::WebEngineCore Qt6::WebEngineQuick Qt6::DBus ${KATSODI_XCB} ${CMAKE_DL_LIBS})
+  target_compile_definitions(katsodi_core PUBLIC KATSODI_LINUX=1)
+endif()
 if(LiveKit_FOUND)
   target_sources(katsodi_core PRIVATE
     src/media/livekit/LiveKitSdk.h src/media/livekit/LiveKitSdk.cpp
@@ -136,8 +165,19 @@ qt_add_resources(katsodi_core "katsodi_data"
     resources/player/repeat.svg
     resources/player/shuffle.svg
     resources/player/volume.svg
+    resources/platform/services-linux.json
 )
 katsodi_warnings(katsodi_core)
+# The AppImage release key (decision B-5): the owner's public OpenPGP key,
+# given at configure time. Without it an AppImage never replaces itself.
+set(KATSODI_RELEASE_KEY "" CACHE FILEPATH "ASCII-armoured public key that signs AppImage releases")
+if(KATSODI_LINUX AND KATSODI_RELEASE_KEY)
+  configure_file("${KATSODI_RELEASE_KEY}" "${CMAKE_CURRENT_BINARY_DIR}/release-key/platform/release-key.asc" COPYONLY)
+  qt_add_resources(katsodi_core "katsodi_release_key"
+    PREFIX "/katsodi"
+    BASE "${CMAKE_CURRENT_BINARY_DIR}/release-key"
+    FILES "${CMAKE_CURRENT_BINARY_DIR}/release-key/platform/release-key.asc")
+endif()
 
 # --- Tests ----------------------------------------------------------------
 enable_testing()
@@ -177,10 +217,21 @@ qt_add_qml_module(katsodi_style
     qml/style/MenuSeparator.qml)
 
 # --- Application ----------------------------------------------------------
-qt_add_executable(katsodi WIN32 src/app/main.cpp src/app/katsodi.rc
+qt_add_executable(katsodi WIN32 src/app/main.cpp
   src/app/PosterImageProvider.h src/app/PosterImageProvider.cpp
   src/app/ChatImageProvider.h src/app/ChatImageProvider.cpp)
-set_target_properties(katsodi PROPERTIES OUTPUT_NAME "Katsodi")
+if(WIN32)
+  target_sources(katsodi PRIVATE src/app/katsodi.rc)
+  set_target_properties(katsodi PROPERTIES OUTPUT_NAME "Katsodi")
+else()
+  # Linux: lower-case binary, libraries in ../lib (FHS layout, AppImage, Flatpak).
+  set_target_properties(katsodi PROPERTIES OUTPUT_NAME "katsodi" INSTALL_RPATH "$ORIGIN/../lib")
+endif()
+# The provider player's web view is a QML file only Linux needs.
+set(KATSODI_PLATFORM_QML "")
+if(KATSODI_LINUX)
+  set(KATSODI_PLATFORM_QML qml/linux/WebPlayerView.qml)
+endif()
 set_source_files_properties(qml/theme/K.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(katsodi
   URI Katsodi.Ui
@@ -254,8 +305,13 @@ qt_add_qml_module(katsodi
     qml/screens/CreateRoomDialog.qml
     qml/screens/SettingsScreen.qml
     qml/screens/SignInScreen.qml
+    ${KATSODI_PLATFORM_QML}
 )
 target_link_libraries(katsodi PRIVATE katsodi_styleplugin katsodi_core Qt6::Quick Qt6::QuickControls2)
+if(KATSODI_LINUX)
+  # QRhi driver info (software-rendering check).
+  target_link_libraries(katsodi PRIVATE Qt6::GuiPrivate)
+endif()
 # The backdrop shader, compiled to .qsb for every graphics API at build time.
 qt_add_shaders(katsodi "katsodi_shaders"
   PREFIX "/katsodi"
@@ -269,15 +325,21 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS resources/generat
 file(READ resources/generated/fandoms.json KATSODI_FANDOMS)
 string(JSON KATSODI_FANDOM_COUNT LENGTH "${KATSODI_FANDOMS}")
 math(EXPR KATSODI_FANDOM_LAST "${KATSODI_FANDOM_COUNT} - 1")
+# Fandom posters: the website's files in the monorepo, a copy in the
+# standalone repository.
+set(KATSODI_ARTWORK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../web/public/images/fandoms")
+if(NOT IS_DIRECTORY "${KATSODI_ARTWORK_DIR}")
+  set(KATSODI_ARTWORK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/resources/artwork")
+endif()
 set(KATSODI_ARTWORK "")
 foreach(index RANGE ${KATSODI_FANDOM_LAST})
   string(JSON art_type ERROR_VARIABLE art_error TYPE "${KATSODI_FANDOMS}" ${index} art)
   if(art_type STREQUAL "OBJECT")
     string(JSON art_file GET "${KATSODI_FANDOMS}" ${index} art file)
-    list(APPEND KATSODI_ARTWORK "${CMAKE_CURRENT_SOURCE_DIR}/../public/images/fandoms/${art_file}")
+    list(APPEND KATSODI_ARTWORK "${KATSODI_ARTWORK_DIR}/${art_file}")
   endif()
 endforeach()
-if(LiveKit_FOUND)
+if(LiveKit_FOUND AND WIN32)
   # livekit.dll and livekit_ffi.dll next to the executable, plus the licence.
   get_target_property(KATSODI_LIVEKIT_DLL LiveKit::livekit IMPORTED_LOCATION_RELEASE)
   get_filename_component(KATSODI_LIVEKIT_BIN "${KATSODI_LIVEKIT_DLL}" DIRECTORY)
@@ -291,6 +353,15 @@ if(LiveKit_FOUND)
     VERBATIM)
   install(FILES ${KATSODI_LIVEKIT_DLLS} DESTINATION bin)
   install(FILES "${KATSODI_LIVEKIT_ROOT}/LICENSE" DESTINATION licenses RENAME LiveKit-SDK-LICENSE.txt)
+elseif(LiveKit_FOUND)
+  # Linux: liblivekit.so and liblivekit_ffi.so go to lib/ (RPATH $ORIGIN/../lib);
+  # the build tree finds them through the build RPATH.
+  get_target_property(KATSODI_LIVEKIT_SO LiveKit::livekit IMPORTED_LOCATION_RELEASE)
+  get_filename_component(KATSODI_LIVEKIT_LIB "${KATSODI_LIVEKIT_SO}" DIRECTORY)
+  get_filename_component(KATSODI_LIVEKIT_ROOT "${KATSODI_LIVEKIT_LIB}" DIRECTORY)
+  file(GLOB KATSODI_LIVEKIT_SOS "${KATSODI_LIVEKIT_LIB}/liblivekit*.so*")
+  install(FILES ${KATSODI_LIVEKIT_SOS} DESTINATION lib)
+  install(FILES "${KATSODI_LIVEKIT_ROOT}/LICENSE" DESTINATION share/licenses/katsodi RENAME LiveKit-SDK-LICENSE.txt)
 endif()
 
 add_custom_command(TARGET katsodi POST_BUILD
@@ -299,16 +370,31 @@ add_custom_command(TARGET katsodi POST_BUILD
   COMMAND_EXPAND_LISTS
   VERBATIM)
 
-# The executable sits with the Qt libraries in bin/ (the deploy script puts
-# them there and writes bin/qt.conf); artwork lives next to the executable.
-install(TARGETS katsodi RUNTIME DESTINATION bin)
-install(FILES ${KATSODI_ARTWORK} DESTINATION bin/artwork/fandoms)
-install(FILES resources/fonts/OFL.txt DESTINATION licenses RENAME Manrope-OFL.txt)
-install(FILES resources/fonts/Oswald-OFL.txt resources/artwork/CREDITS.txt DESTINATION licenses)
-install(FILES resources/licenses/THIRD-PARTY-NOTICES.txt DESTINATION licenses)
+if(WIN32)
+  # The executable sits with the Qt libraries in bin/ (the deploy script puts
+  # them there and writes bin/qt.conf); artwork lives next to the executable.
+  set(KATSODI_LICENSES licenses)
+  install(TARGETS katsodi RUNTIME DESTINATION bin)
+  install(FILES ${KATSODI_ARTWORK} DESTINATION bin/artwork/fandoms)
+else()
+  # Linux: the FHS layout every package uses (prefix/bin, lib, share);
+  # Qt itself is deployed by the AppImage tooling or comes from the Flatpak
+  # runtime (packaging/).
+  set(KATSODI_LICENSES share/licenses/katsodi)
+  install(TARGETS katsodi RUNTIME DESTINATION bin)
+  install(FILES ${KATSODI_ARTWORK} DESTINATION share/katsodi/artwork/fandoms)
+  install(FILES packaging/linux/watch.katsodi.Katsodi.desktop DESTINATION share/applications)
+  install(FILES packaging/linux/watch.katsodi.Katsodi.metainfo.xml DESTINATION share/metainfo)
+  install(FILES resources/icons/logo.svg DESTINATION share/icons/hicolor/scalable/apps
+    RENAME watch.katsodi.Katsodi.svg)
+  install(FILES packaging/linux/apparmor/katsodi DESTINATION share/katsodi/apparmor)
+endif()
+install(FILES resources/fonts/OFL.txt DESTINATION ${KATSODI_LICENSES} RENAME Manrope-OFL.txt)
+install(FILES resources/fonts/Oswald-OFL.txt resources/artwork/CREDITS.txt DESTINATION ${KATSODI_LICENSES})
+install(FILES resources/licenses/THIRD-PARTY-NOTICES.txt DESTINATION ${KATSODI_LICENSES})
 # Qt Multimedia ships FFmpeg (LGPL-2.1-or-later); Qt carries the licence text.
 install(FILES "${QT6_INSTALL_PREFIX}/share/qt6/wayland/protocols/appmenu/LGPL-2.1-or-later.txt"
-  DESTINATION licenses RENAME FFmpeg-LGPL-2.1.txt)
+  DESTINATION ${KATSODI_LICENSES} RENAME FFmpeg-LGPL-2.1.txt)
 qt_generate_deploy_qml_app_script(
   TARGET katsodi
   OUTPUT_SCRIPT KATSODI_DEPLOY_SCRIPT
@@ -316,7 +402,32 @@ qt_generate_deploy_qml_app_script(
   # No QML debugger/profiler plugins in a release.
   DEPLOY_TOOL_OPTIONS --no-translations --no-system-d3d-compiler --no-opengl-sw --skip-plugin-types qmltooling
 )
-install(SCRIPT ${KATSODI_DEPLOY_SCRIPT})
+if(WIN32)
+  install(SCRIPT ${KATSODI_DEPLOY_SCRIPT})
+endif()
+
+# --- Shared browser host (Linux) -------------------------------------------
+# katsodi-browser renders Qt WebEngine off screen and speaks the Windows
+# helper's browser protocol (LINUX_APP_SPEC 9.9).
+if(KATSODI_LINUX)
+  qt_add_executable(katsodi_browser src/browser-helper-linux/main.cpp
+    src/provider-helper/HelperPolicy.h src/provider-helper/HelperPolicy.cpp)
+  set_target_properties(katsodi_browser PROPERTIES OUTPUT_NAME "katsodi-browser" INSTALL_RPATH "$ORIGIN/../lib")
+  target_include_directories(katsodi_browser PRIVATE src)
+  target_link_libraries(katsodi_browser PRIVATE Qt6::Gui Qt6::OpenGL Qt6::Qml Qt6::Quick
+    Qt6::WebEngineCore Qt6::WebEngineQuick)
+  katsodi_warnings(katsodi_browser)
+  add_dependencies(katsodi katsodi_browser)
+  install(TARGETS katsodi_browser RUNTIME DESTINATION bin)
+  # uBlock Origin Lite beside it, as on Windows (decision D-5).
+  file(TO_CMAKE_PATH "$ENV{KATSODI_UBOLITE_DIR}" KATSODI_UBOLITE_DIR)
+  if(EXISTS "${KATSODI_UBOLITE_DIR}/manifest.json")
+    add_custom_command(TARGET katsodi_browser POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_directory "${KATSODI_UBOLITE_DIR}" $<TARGET_FILE_DIR:katsodi_browser>/extensions/ubolite)
+    install(DIRECTORY "${KATSODI_UBOLITE_DIR}/" DESTINATION bin/extensions/ubolite)
+    install(FILES "${KATSODI_UBOLITE_DIR}/LICENSE.txt" DESTINATION share/licenses/katsodi RENAME uBlock-Origin-Lite-LICENSE.txt)
+  endif()
+endif()
 
 # --- Provider-player helper (optional) ------------------------------------
 # A separate process hosting official provider embeds in Microsoft Edge
@@ -331,7 +442,9 @@ else()
 endif()
 message(STATUS "Provider player helper (WebView2): ${KATSODI_PLAYER}")
 if(KATSODI_PLAYER)
-  qt_add_executable(katsodi_player WIN32 src/provider-helper/main.cpp)
+  qt_add_executable(katsodi_player WIN32 src/provider-helper/main.cpp
+    src/provider-helper/HelperPolicy.h src/provider-helper/HelperPolicy.cpp)
+  target_include_directories(katsodi_player PRIVATE src)
   set_target_properties(katsodi_player PROPERTIES OUTPUT_NAME "katsodi-player")
   target_include_directories(katsodi_player PRIVATE "${KATSODI_WEBVIEW2_DIR}/build/native/include")
   # The static loader: no WebView2Loader.dll to ship.

@@ -1,6 +1,6 @@
 // Installs uBlock Origin Lite (the Edge build of its official release) for
 // the shared browser into the toolchain folder, next to Qt and the SDKs:
-//   node native-desktop/tools/install-ubolite.mjs [toolchain folder]
+//   node desktop/tools/install-ubolite.mjs [toolchain folder]
 // The version and its SHA-256 are pinned; a different file is refused.
 // uBO Lite is GPL-3.0 and shipped with its licence
 // (https://github.com/uBlockOrigin/uBOL-home). The one change: the Russian

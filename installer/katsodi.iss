@@ -1,6 +1,6 @@
 ; Katsodi desktop installer (Inno Setup 6).
 ;
-;   powershell -File native-desktop/tools/native.ps1 installer windows-release
+;   powershell -File desktop/tools/native.ps1 installer windows-release
 ;
 ; Packs the staged release (native.ps1 install) into one per-user setup:
 ; no admin rights, installs to %LOCALAPPDATA%\Programs\Katsodi, adds a

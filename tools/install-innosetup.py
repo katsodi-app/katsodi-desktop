@@ -1,6 +1,6 @@
 """Installs the pinned Inno Setup compiler for building the Katsodi installer.
 
-    python native-desktop/tools/install-innosetup.py <toolchain-directory>
+    python desktop/tools/install-innosetup.py <toolchain-directory>
 
 Downloads the official Inno Setup release from GitHub (jrsoftware/issrc),
 checks the SHA-256 GitHub publishes for the asset (pinned below) and runs

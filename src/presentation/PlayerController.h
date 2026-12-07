@@ -4,7 +4,7 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
-#include <QProcess>
+#include "presentation/HelperChannel.h"
 #include <QTimer>
 #include <QUrl>
 #include <QWindow>
@@ -51,7 +51,17 @@ public:
                      QObject *parent = nullptr);
     ~PlayerController() override;
 
-    bool available() const { return !m_helperPath.isEmpty(); }
+    bool available() const { return !m_helperPath.isEmpty() || bool(m_factory); }
+    /**
+     * Linux: the player runs inside the app (Qt WebEngine) instead of the
+     * helper process. Set before the interface reads `available`.
+     */
+    void setChannelFactory(HelperFactory factory) { m_factory = std::move(factory); }
+    /**
+     * The stage's picture item (PlayerStage, MiniPlayer): where an in-app
+     * player draws, so a popup over the stage draws over the video too.
+     */
+    Q_INVOKABLE void attachItem(QObject *item);
     QString state() const { return m_state; }
     QString errorKey() const { return m_errorKey; }
     QString errorCode() const { return m_errorCode; }
@@ -106,7 +116,7 @@ private:
     void ensureHelper();
     void stopHelper();
     void send(const QJsonObject &command);
-    void readEvents();
+    void readEvents(const QByteArray &bytes);
     void handle(const QJsonObject &event);
     void applyServer();
     void publish(const QString &state, double position);
@@ -122,7 +132,9 @@ private:
     Preferences *m_preferences;
     QUrl m_origin;
     QString m_helperPath;
-    QProcess *m_helper = nullptr;
+    HelperFactory m_factory;
+    HelperChannel *m_helper = nullptr;
+    QPointer<QObject> m_item;
     QByteArray m_buffer;
     QTimer m_idle;
     QTimer m_slowLoad; // a load that takes long shows what the provider shows

@@ -52,6 +52,9 @@ ColumnLayout {
             bottom = Math.min(bottom, v.y + box.viewport.height)
         }
         const w = right - left, h = bottom - top
+        // Linux: the picture is an item of this scene, held by this stage.
+        if (Platform.playerIsSceneItem && box.visible)
+            Player.attachItem(surface)
         // Partly scrolled away: only a full picture is shown (a cut one would
         // lose its rounded corners and controls); a sliver hides it.
         const whole = h >= surface.height - 1 && w >= surface.width - 1

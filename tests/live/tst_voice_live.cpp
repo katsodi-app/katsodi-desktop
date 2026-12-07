@@ -1,5 +1,5 @@
 // Live voice check against a real LiveKit server (not part of ctest).
-// Run through native-desktop/tools/voice-live-check.mjs, which mints two
+// Run through desktop/tools/voice-live-check.mjs, which mints two
 // short-lived tokens for a throwaway room and passes them in the
 // environment: KATSODI_LK_URL, KATSODI_LK_TOKEN_A, KATSODI_LK_TOKEN_B.
 //

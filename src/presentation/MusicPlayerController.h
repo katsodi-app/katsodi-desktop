@@ -4,7 +4,7 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
-#include <QProcess>
+#include "presentation/HelperChannel.h"
 #include <QTimer>
 #include <QUrl>
 #include <QVariantList>
@@ -46,7 +46,9 @@ public:
     MusicPlayerController(Preferences *preferences, QUrl origin, QString helperPath, QObject *parent = nullptr);
     ~MusicPlayerController() override;
 
-    bool available() const { return !m_helperPath.isEmpty(); }
+    bool available() const { return !m_helperPath.isEmpty() || bool(m_factory); }
+    /** Linux: the player runs inside the app (see PlayerController::setChannelFactory). */
+    void setChannelFactory(HelperFactory factory) { m_factory = std::move(factory); }
     QString state() const { return m_state; }
     QString errorKey() const { return m_errorKey; }
     QVariantMap current() const;
@@ -98,7 +100,7 @@ private:
     void load();
     void ensureHelper();
     void send(const QJsonObject &command);
-    void readEvents();
+    void readEvents(const QByteArray &bytes);
     void handle(const QJsonObject &event);
     void setState(const QString &state, const QString &errorKey = {});
     void finished();
@@ -107,7 +109,8 @@ private:
     QUrl m_origin;
     QString m_helperPath;
     QPointer<QWindow> m_window;
-    QProcess *m_helper = nullptr;
+    HelperFactory m_factory;
+    HelperChannel *m_helper = nullptr;
     QByteArray m_buffer;
     QVariantList m_queue;
     int m_index = -1;

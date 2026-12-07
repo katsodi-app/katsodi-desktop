@@ -1,0 +1,11 @@
+{
+  "note": "D-4 results: which subscription services play in Qt WebEngine + Widevine on Linux. 'cdm' = needs the Widevine module (Google Chrome installed), 'no' = refused on Linux. Every entry is unverified until the D-4 checks on Tier 1 desktops are recorded in docs/Features/Native Linux Client.md.",
+  "verified": false,
+  "services": {
+    "netflix": "cdm",
+    "disneyplus": "cdm",
+    "primevideo": "cdm",
+    "hbomax": "cdm",
+    "crunchyroll": "cdm"
+  }
+}

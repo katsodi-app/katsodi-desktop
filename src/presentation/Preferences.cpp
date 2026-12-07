@@ -7,38 +7,9 @@
 #include <QLocale>
 #include <QThread>
 
-#ifdef Q_OS_WIN
-#  ifndef NOMINMAX
-#    define NOMINMAX
-#  endif
-#  include <windows.h>
-#endif
+#include "platform/SystemInfo.h"
 
 namespace katsodi {
-namespace {
-
-quint64 physicalMemory()
-{
-#ifdef Q_OS_WIN
-    MEMORYSTATUSEX status{};
-    status.dwLength = sizeof(status);
-    if (GlobalMemoryStatusEx(&status))
-        return status.ullTotalPhys;
-#endif
-    return 0; // unknown: never counts as "weak"
-}
-
-bool systemAnimationsOff()
-{
-#ifdef Q_OS_WIN
-    BOOL enabled = TRUE;
-    if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0))
-        return enabled == FALSE;
-#endif
-    return false;
-}
-
-} // namespace
 
 Preferences::Preferences(const QString &application, QObject *parent)
     : QObject(parent), m_settings(QSettings::defaultFormat(), QSettings::UserScope, QStringLiteral("Katsodi"), application)
@@ -57,6 +28,7 @@ Preferences::Preferences(const QString &application, QObject *parent)
     m_backdrop = m_settings.value(QStringLiteral("backdrop")).toString() == QLatin1StringView("theme")
                      ? QStringLiteral("theme")
                      : QStringLiteral("adaptive");
+    connect(&SystemInfo::instance(), &SystemInfo::changed, this, &Preferences::resourceModeChanged);
 }
 
 bool Preferences::isTheme(const QString &value)
@@ -79,10 +51,12 @@ bool Preferences::lowResources() const
         return true;
     if (m_resourceMode == QLatin1StringView("standard"))
         return false;
-    return autoLow(physicalMemory(), QThread::idealThreadCount());
+    const SystemInfo &system = SystemInfo::instance();
+    return autoLow(system.physicalMemory(), QThread::idealThreadCount()) || system.powerSaver()
+           || system.softwareRendering();
 }
 
-bool Preferences::reduceMotion() const { return lowResources() || systemAnimationsOff(); }
+bool Preferences::reduceMotion() const { return lowResources() || SystemInfo::instance().animationsOff(); }
 
 bool Preferences::discordActivity() const { return m_settings.value(QStringLiteral("discordActivity"), true).toBool(); }
 bool Preferences::skipBrowserNotice() const { return m_settings.value(QStringLiteral("skipBrowserNotice"), false).toBool(); }

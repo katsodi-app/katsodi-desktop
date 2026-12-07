@@ -119,11 +119,12 @@ quint32 windowProcess(quintptr window)
     GetWindowThreadProcessId(reinterpret_cast<HWND>(window), &process);
     return process;
 }
-#else
+#elif !defined(KATSODI_LINUX)
 QList<ShareSource> listWindowSources(quint32) { return {}; }
 quint32 windowProcess(quintptr) { return 0; }
 #endif
 
+#ifndef KATSODI_LINUX // Linux: src/platform/linux/ShareSourcesX11.cpp
 std::optional<ShareSource> foregroundWindowSource(quint32 excludeProcess)
 {
 #ifdef Q_OS_WIN
@@ -143,6 +144,24 @@ std::optional<ShareSource> foregroundWindowSource(quint32 excludeProcess)
     Q_UNUSED(excludeProcess)
     return std::nullopt;
 #endif
+}
+#endif
+
+} // namespace katsodi
+
+namespace katsodi {
+
+bool x11Shareable(const X11WindowFacts &window, quint32 excludeProcess)
+{
+    // Like the Windows rule: real application windows with a title, not our
+    // own, not tool or dock windows, not too small to be anything.
+    if (window.title.trimmed().isEmpty() || !window.normalType || window.skipTaskbar)
+        return false;
+    if (excludeProcess != 0 && window.process == excludeProcess)
+        return false;
+    if (!window.viewable && !window.hidden)
+        return false;
+    return window.width >= 120 && window.height >= 80;
 }
 
 } // namespace katsodi

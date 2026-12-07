@@ -326,7 +326,10 @@ Scroller {
                 // What is true right now, in words.
                 text: Updates.state === "current" ? I18n.s.updatesUpToDate
                       : Updates.state === "available" ? (Updates.canInstall ? I18n.format("updatesAvailable", "version", Updates.version)
-                                                                           : I18n.s.updatesDevBuild)
+                                                         : appChannel === "development" ? I18n.s.updatesDevBuild
+                                                         // Linux packages that update elsewhere (software centre, a new download).
+                                                         : Platform.packageFormat === "flatpak" ? I18n.s.linuxUpdateStore
+                                                         : I18n.s.linuxUpdateManual)
                       : Updates.state === "downloading" ? I18n.format("updatesDownloading", "percent", Math.round(Updates.progress * 100))
                       : Updates.state === "installing" ? I18n.s.updatesInstalling
                       : Updates.state === "error" ? (I18n.s[Updates.errorKey] || I18n.s.errorServer)
@@ -362,14 +365,16 @@ Scroller {
             }
         }
 
-        // Open source: the code of the website and of this app.
+        // Open source: the code of the website and of every published app.
         Card {
             key: "opensource"
             title: I18n.s.openSourceTitle
             hint: I18n.s.openSourceHint
             Repeater {
                 model: [{ label: I18n.s.openSourceWeb, url: "https://github.com/katsodi-app/katsodi-web" },
-                        { label: I18n.s.openSourceDesktop, url: "https://github.com/katsodi-app/katsodi-desktop" }]
+                        { label: I18n.s.openSourceDesktop, url: "https://github.com/katsodi-app/katsodi-desktop" },
+                        { label: I18n.s.openSourceLinux, url: "https://github.com/katsodi-app/katsodi-linux" },
+                        { label: I18n.s.openSourceAndroid, url: "https://github.com/katsodi-app/katsodi-mobile-android" }]
                 delegate: AbstractButton {
                     id: repo
                     required property var modelData
@@ -417,6 +422,35 @@ Scroller {
             color: K.muted
             font.family: Theme.fontFamily
             font.pixelSize: 11
+        }
+        // Linux: the session and package (for bug reports), and the
+        // applications-menu entry for an AppImage or a build.
+        RowLayout {
+            visible: Platform.sessionType !== "windows" && (!page.embedded || page.section === "updates")
+            Layout.leftMargin: page.side
+            Layout.bottomMargin: page.embedded ? 0 : 32
+            spacing: 10
+            Text {
+                textFormat: Text.PlainText
+                text: I18n.s.linuxAboutSession.replace("{session}", Platform.sessionType === "wayland" ? "Wayland" : "X11")
+                                               .replace("{package}", Platform.packageFormat)
+                color: K.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: 11
+            }
+            KButton {
+                kind: "ghost"
+                small: true
+                text: I18n.s.linuxCopyDetails
+                onClicked: Platform.copyDetails(appVersion)
+            }
+            KButton {
+                visible: Platform.canRegisterLinks
+                kind: "ghost"
+                small: true
+                text: Platform.linksRegistered ? I18n.s.linuxUnregister : I18n.s.linuxRegister
+                onClicked: Platform.linksRegistered ? Platform.unregisterLinks() : Platform.registerLinks()
+            }
         }
     }
 

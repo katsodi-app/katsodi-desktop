@@ -26,6 +26,14 @@
 #include "domain/DeepLink.h"
 #include "presentation/SearchModel.h"
 #include "infrastructure/storage/LocalLibrary.h"
+#include "platform/Platform.h"
+#include "platform/SystemInfo.h"
+#ifdef KATSODI_LINUX
+#  include "platform/linux/WebPlayerChannel.h"
+#  include <QtWebEngineQuick/qtwebenginequickglobal.h>
+#  include <rhi/qrhi.h>
+#  include <unistd.h>
+#endif
 #ifdef KATSODI_WITH_LIVEKIT
 #include "media/livekit/LiveKitVoiceEngine.h"
 #include "media/livekit/LiveKitScreenEngine.h"
@@ -105,10 +113,14 @@ public:
      */
     Q_INVOKABLE bool forgetServiceSignIns() const
     {
+#ifdef KATSODI_LINUX
+        QDir folder(WebPlayerChannel::accountsFolder());
+#else
         const QString base = qEnvironmentVariable("LOCALAPPDATA");
         if (base.isEmpty())
             return false;
         QDir folder(QDir(base).filePath(QStringLiteral("Katsodi/accounts")));
+#endif
         return !folder.exists() || folder.removeRecursively();
     }
     /**
@@ -206,6 +218,47 @@ void restoreGeometry(QQuickWindow *window, const Preferences &preferences)
         window->show();
 }
 
+/**
+ * Fandom artwork: next to the executable (Windows, build trees), or in
+ * ../share/katsodi/artwork for an installed Linux build (FHS, AppImage, Flatpak).
+ */
+QString artworkFolder()
+{
+    const QString beside = QCoreApplication::applicationDirPath() + QStringLiteral("/artwork");
+    if (QFileInfo::exists(beside))
+        return beside;
+    return QDir::cleanPath(QCoreApplication::applicationDirPath() + QStringLiteral("/../share/katsodi/artwork"));
+}
+
+#ifdef KATSODI_LINUX
+/**
+ * Chromium's switches for the in-process player (LINUX_APP_SPEC 9.7): media
+ * may start without a click (the room starts it), fewer renderers in Low
+ * mode. A release build ignores the person's own QTWEBENGINE_CHROMIUM_FLAGS
+ * and never opens a remote-debugging port.
+ */
+void prepareWebEngine(const QString &application)
+{
+    const QSettings stored(QSettings::defaultFormat(), QSettings::UserScope, QStringLiteral("Katsodi"), application);
+    QByteArray flags = "--autoplay-policy=no-user-gesture-required --disable-features=MediaSessionService";
+    if (stored.value(QStringLiteral("resourceMode")).toString() == QLatin1StringView("low"))
+        flags += " --renderer-process-limit=2";
+    const QString widevine = Platform::widevinePath();
+    if (!widevine.isEmpty() && !widevine.startsWith(QLatin1StringView("/opt/google/chrome/")))
+        flags += " --widevine-path=" + QFile::encodeName(widevine);
+    if constexpr (build::development) {
+        const QByteArray own = qgetenv("QTWEBENGINE_CHROMIUM_FLAGS");
+        if (!own.isEmpty())
+            flags += ' ' + own;
+    } else {
+        // Release: no debugging port and the Chromium sandbox always on.
+        qunsetenv("QTWEBENGINE_REMOTE_DEBUGGING");
+        qunsetenv("QTWEBENGINE_DISABLE_SANDBOX");
+    }
+    qputenv("QTWEBENGINE_CHROMIUM_FLAGS", flags);
+}
+#endif
+
 } // namespace
 
 // The app's Qt Quick style (CMake target katsodi_style), linked in statically.
@@ -223,28 +276,56 @@ int main(int argc, char *argv[])
         interfaceScale = ok && scale >= 0.9 && scale <= 1.5 ? scale : 1.1;
         qputenv("QT_SCALE_FACTOR", QByteArray::number(interfaceScale, 'f', 2));
     }
-    QGuiApplication app(argc, argv);
     const QString application = build::development ? QStringLiteral("Katsodi Dev") : QStringLiteral("Katsodi");
+#ifdef KATSODI_LINUX
+    prepareWebEngine(application);
+    // Before the application object: shares the GL context with Chromium.
+    QtWebEngineQuick::initialize();
+#endif
+    QGuiApplication app(argc, argv);
     QGuiApplication::setOrganizationName(QStringLiteral("Katsodi"));
     QGuiApplication::setApplicationName(application);
     QGuiApplication::setApplicationVersion(QString::fromLatin1(build::version));
+#ifdef KATSODI_LINUX
+    // Matches watch.katsodi.Katsodi.desktop: icon, Wayland app id, portals.
+    QGuiApplication::setDesktopFileName(QStringLiteral("watch.katsodi.Katsodi"));
+#endif
 
     // One instance per user: a second launch asks the first to come forward.
+#ifdef KATSODI_LINUX
+    // The lock and the socket live in the user's private runtime folder.
+    QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (runtime.isEmpty())
+        runtime = QDir::tempPath();
+    const QString instance = QStringLiteral("%1/katsodi-%2-%3").arg(runtime, QString::fromLatin1(build::channel))
+                                 .arg(::getuid());
+    const QString lockPath = instance + QStringLiteral(".lock");
+#else
     const QString instance = QStringLiteral("katsodi-%1-%2").arg(QString::fromLatin1(build::channel),
                                                                  qEnvironmentVariable("USERNAME"));
+    const QString lockPath = QDir::temp().filePath(instance + QStringLiteral(".lock"));
+#endif
     // A katsodi:// link this launch was opened with (from the browser or
     // the shell); only well-formed ones are kept.
     QString link;
     for (const QString &argument : QCoreApplication::arguments().mid(1))
         if (!parseDeepLink(argument).route.isEmpty())
             link = argument.trimmed();
-    QLockFile lock(QDir::temp().filePath(instance + QStringLiteral(".lock")));
+    QLockFile lock(lockPath);
     if (!lock.tryLock(100)) {
         QLocalSocket socket;
         socket.connectToServer(instance);
         if (socket.waitForConnected(1000)) {
             // The running app comes forward and opens the link, if any.
+#ifdef KATSODI_LINUX
+            // Wayland: the launcher's activation token lets the running window
+            // take focus (xdg-activation).
+            socket.write(QJsonDocument(QJsonObject{{QStringLiteral("link"), link},
+                                                   {QStringLiteral("activation"), qEnvironmentVariable("XDG_ACTIVATION_TOKEN")}})
+                             .toJson(QJsonDocument::Compact));
+#else
             socket.write(link.isEmpty() ? QByteArray("focus") : "open " + link.toUtf8());
+#endif
             socket.waitForBytesWritten(1000);
         }
         return 0;
@@ -264,7 +345,7 @@ int main(int argc, char *argv[])
     ApiClient api(apiOrigin());
     Session session(&api, CredentialStore(application + QStringLiteral("/session")));
     api.setTokenSource(&session);
-    const QUrl artwork = QUrl::fromLocalFile(QCoreApplication::applicationDirPath() + QStringLiteral("/artwork/fandoms/"));
+    const QUrl artwork = QUrl::fromLocalFile(artworkFolder() + QStringLiteral("/fandoms/"));
     FandomModel fandoms(artwork);
     RoomListModel rooms(&api);
     RoomController room(&api, &session, &preferences);
@@ -285,8 +366,15 @@ int main(int argc, char *argv[])
 #else
     const QString playerHelper;
 #endif
+#ifdef KATSODI_LINUX
+    // Linux: the shared browser is its own process, katsodi-browser, with the
+    // same protocol; the players run inside the app (below).
+    const QString browserHelper = QCoreApplication::applicationDirPath() + QStringLiteral("/katsodi-browser");
+#else
     // The shared browser runs the same helper in browser mode.
-    BrowserController browser(apiOrigin(), QFileInfo::exists(playerHelper) ? playerHelper : QString());
+    const QString browserHelper = playerHelper;
+#endif
+    BrowserController browser(apiOrigin(), QFileInfo::exists(browserHelper) ? browserHelper : QString());
     ScreenController screen(&api, &room, &preferences, &screenEngine, &browser);
     SearchModel search(&rooms, &fandoms, &api);
     // The room's Search tab: videos only, apart from the quick search's query.
@@ -302,13 +390,29 @@ int main(int argc, char *argv[])
     // The personal music player: the same helper in music mode, sound only.
     MusicPlayerController musicPlayer(&preferences, apiOrigin(),
                                       QFileInfo::exists(playerHelper) ? playerHelper : QString());
+#ifdef KATSODI_LINUX
+    // Wayland allows no foreign windows: the provider page is a WebEngineView
+    // in our own scene (LINUX_APP_SPEC 9.7, A-5).
+    WebPlayerChannel::sweepStaleProfiles();
+    player.setChannelFactory([](QObject *parent) -> HelperChannel * { return new WebPlayerChannel(parent); });
+    musicPlayer.setChannelFactory([](QObject *parent) -> HelperChannel * { return new WebPlayerChannel(parent); });
+#endif
+    Platform platform;
 
     // Discord loads pictures and opens room pages from the public website.
     DiscordPresence discord(&preferences, &room, &musicPlayer, &strings, &fandoms,
                             QUrl(QString::fromLatin1(build::productionOrigin)));
 
     // Release builds may install updates; development builds only report them.
+#ifdef Q_OS_WIN
     Updater updater(&api, QString::fromLatin1(build::version), !build::development);
+#else
+    // Linux: only a release AppImage with the release key compiled in
+    // replaces itself; Flatpak and other packages show the notice only.
+    Updater updater(&api, QString::fromLatin1(build::version),
+                    !build::development && platform.packageFormat() == QLatin1StringView("appimage")
+                        && !Updater::releaseKey().isEmpty());
+#endif
 
     QGuiApplication::setFont(QFont(theme.fontFamily(), 10));
 
@@ -332,14 +436,18 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Tune", &musicPlayer);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Discord", &discord);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Updates", &updater);
+    qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Platform", &platform);
     qmlRegisterUncreatableType<ChatModel>("Katsodi.App", 1, 0, "ChatModel", QStringLiteral("owned by Room"));
 
     QQmlApplicationEngine engine;
+#ifdef KATSODI_LINUX
+    WebPlayerChannel::setEngine(&engine);
+#endif
     // Chat images: fetched with the account token, kept in memory only.
     engine.addImageProvider(QStringLiteral("chat"), new ChatImageProvider(&api));
     engine.addImageProvider(QStringLiteral("profile"), new ChatImageProvider(&api, ChatImageProvider::Kind::Profile));
     engine.addImageProvider(QStringLiteral("poster"),
-                            new PosterImageProvider(QCoreApplication::applicationDirPath() + QStringLiteral("/artwork")));
+                            new PosterImageProvider(artworkFolder()));
     engine.rootContext()->setContextProperty(QStringLiteral("appVersion"), QString::fromLatin1(build::version));
     engine.rootContext()->setContextProperty(QStringLiteral("appChannel"), QString::fromLatin1(build::channel));
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
@@ -350,6 +458,18 @@ int main(int argc, char *argv[])
     if (!window)
         return 1;
     restoreGeometry(window, preferences);
+#ifdef KATSODI_LINUX
+    // No GPU (llvmpipe, software back end): Auto mode counts it as weak.
+    QObject::connect(window, &QQuickWindow::sceneGraphInitialized, window, [window] {
+        bool software = window->rendererInterface()->graphicsApi() == QSGRendererInterface::Software;
+        if (QRhi *rhi = window->rhi()) {
+            const QByteArray device = rhi->driverInfo().deviceName.toLower();
+            software = software || device.contains("llvmpipe") || device.contains("softpipe")
+                       || rhi->driverInfo().deviceType == QRhiDriverInfo::CpuDevice;
+        }
+        SystemInfo::instance().setSoftwareRendering(software);
+    }, Qt::DirectConnection);
+#endif
 
     const auto openLink = [window](const QString &text) {
         const DeepLink target = parseDeepLink(text);
@@ -360,9 +480,21 @@ int main(int argc, char *argv[])
         while (QLocalSocket *socket = focusServer.nextPendingConnection()) {
             // The message ("focus" or "open <link>") arrives right after connecting.
             QObject::connect(socket, &QLocalSocket::readyRead, window, [socket, window, openLink] {
-                const QByteArray message = socket->read(400);
-                if (message.startsWith("open "))
+                const QByteArray message = socket->read(4096);
+                if (message.startsWith("open ")) {
                     openLink(QString::fromUtf8(message.mid(5)));
+                } else if (message.startsWith('{')) {
+                    // Linux: {"link": "...", "activation": "<xdg-activation token>"}.
+                    const QJsonObject object = QJsonDocument::fromJson(message).object();
+                    const QString token = object.value(QLatin1StringView("activation")).toString();
+                    if (!token.isEmpty() && token.size() < 512) {
+                        qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
+                        window->requestActivate();
+                    }
+                    const QString link = object.value(QLatin1StringView("link")).toString();
+                    if (!link.isEmpty())
+                        openLink(link);
+                }
                 socket->deleteLater();
             });
             QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);

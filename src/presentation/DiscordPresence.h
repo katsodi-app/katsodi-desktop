@@ -93,6 +93,7 @@ private:
     QLocalSocket m_socket;
     QByteArray m_buffer;
     int m_pipe = 0;
+    QStringList m_names;
     bool m_ready = false;
     QTimer m_debounce, m_retry;
     QElapsedTimer m_sinceSent;

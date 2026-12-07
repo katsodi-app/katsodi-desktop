@@ -305,33 +305,27 @@ void MusicPlayerController::ensureHelper()
 {
     if (m_helper)
         return;
-    m_helper = new QProcess(this);
-    m_helper->setProgram(m_helperPath);
-    m_helper->setArguments({QStringLiteral("--origin"), m_origin.toString(QUrl::RemovePath | QUrl::StripTrailingSlash),
-                            QStringLiteral("--parent"), QString::number(quintptr(m_window->winId())),
-                            QStringLiteral("--mode"), QStringLiteral("music")});
-    m_helper->setProcessChannelMode(QProcess::SeparateChannels);
-    m_helper->setStandardErrorFile(QProcess::nullDevice());
+    m_helper = m_factory ? m_factory(this) : new ProcessChannel(m_helperPath, this);
+    const QStringList arguments{QStringLiteral("--origin"), m_origin.toString(QUrl::RemovePath | QUrl::StripTrailingSlash),
+                                QStringLiteral("--parent"), QString::number(quintptr(m_window->winId())),
+                                QStringLiteral("--mode"), QStringLiteral("music")};
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     if (m_preferences->lowResources())
         environment.insert(QStringLiteral("KATSODI_PLAYER_LOW"), QStringLiteral("1"));
-    m_helper->setProcessEnvironment(environment);
-    connect(m_helper, &QProcess::readyReadStandardOutput, this, &MusicPlayerController::readEvents);
-    connect(m_helper, &QProcess::finished, this, [this](int, QProcess::ExitStatus) {
+    connect(m_helper, &HelperChannel::output, this, &MusicPlayerController::readEvents);
+    connect(m_helper, &HelperChannel::finished, this, [this] {
         m_helper->deleteLater();
         m_helper = nullptr;
         m_ready = m_playing = false;
         emit progress();
         setState(QStringLiteral("error"), QStringLiteral("playerCrashed"));
     });
-    connect(m_helper, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart) {
-            m_helper->deleteLater();
-            m_helper = nullptr;
-            setState(QStringLiteral("error"), QStringLiteral("playerUnavailable"));
-        }
+    connect(m_helper, &HelperChannel::failedToStart, this, [this] {
+        m_helper->deleteLater();
+        m_helper = nullptr;
+        setState(QStringLiteral("error"), QStringLiteral("playerUnavailable"));
     });
-    m_helper->start();
+    m_helper->start(arguments, environment);
     // Only the sound is used: the player stays a tiny window outside the
     // visible part of the app window.
     send({{QStringLiteral("op"), QStringLiteral("geometry")},
@@ -344,12 +338,9 @@ void MusicPlayerController::shutdown()
     m_idle.stop();
     if (!m_helper)
         return;
-    QProcess *helper = std::exchange(m_helper, nullptr);
+    HelperChannel *helper = std::exchange(m_helper, nullptr);
     disconnect(helper, nullptr, this, nullptr);
-    helper->closeWriteChannel();
-    if (!helper->waitForFinished(2000))
-        helper->kill();
-    helper->waitForFinished(1000);
+    helper->stopNow();
     delete helper;
     m_ready = m_playing = false;
     emit progress();
@@ -357,14 +348,14 @@ void MusicPlayerController::shutdown()
 
 void MusicPlayerController::send(const QJsonObject &command)
 {
-    if (!m_helper || m_helper->state() == QProcess::NotRunning)
+    if (!m_helper || !m_helper->running())
         return;
     m_helper->write(QJsonDocument(command).toJson(QJsonDocument::Compact) + '\n');
 }
 
-void MusicPlayerController::readEvents()
+void MusicPlayerController::readEvents(const QByteArray &bytes)
 {
-    m_buffer += m_helper->readAllStandardOutput();
+    m_buffer += bytes;
     qsizetype end;
     while ((end = m_buffer.indexOf('\n')) >= 0) {
         const QByteArray line = m_buffer.left(end);

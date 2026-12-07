@@ -1,0 +1,4 @@
+# Build output and local tool files
+build/
+staging/
+tools/.stickers-render.mjs

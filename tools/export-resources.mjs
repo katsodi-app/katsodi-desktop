@@ -1,23 +1,27 @@
 // Exports the product data the native client bundles, from the website's
-// own sources, into native-desktop/resources/generated:
+// own sources (web/), into desktop/resources/generated:
 //
-//   strings.json   the `native` section of src/lib/i18n.ts (ru, en)
-//   palettes.json  the five palettes of src/app/signal.css, resolved
-//   fandoms.json   the fandom catalogue (src/lib/fandoms.ts) with posters
+//   strings.json   the `native` section of web/src/lib/i18n.ts (ru, en)
+//   palettes.json  the five palettes of web/src/app/signal.css, resolved
+//   fandoms.json   the fandom catalogue (web/src/lib/fandoms.ts) with posters
+//   packaging/linux/watch.katsodi.Katsodi.desktop and .metainfo.xml: the
+//                  Linux menu entry and AppStream data, their RU/EN texts
+//                  from the same `native` strings (linuxDesktop*)
 //
-//   node native-desktop/tools/export-resources.mjs          write files
-//   node native-desktop/tools/export-resources.mjs --check  fail if stale
+//   node desktop/tools/export-resources.mjs          write files
+//   node desktop/tools/export-resources.mjs --check  fail if stale
 //
 // The outputs are committed, so building the client needs no Node.js; the
-// root unit tests run --check so the files cannot drift from the website.
+// website's unit tests run --check so the files cannot drift from the website.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { build } from "esbuild";
+import { pathToFileURL } from "node:url";
+import { repoRoot, webImport } from "./web-modules.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const out = path.join(root, "native-desktop/resources/generated");
+const root = repoRoot;
+const out = path.join(root, "desktop/resources/generated");
+const { build } = await webImport("esbuild");
 
 async function load(entry) {
   const temporary = path.join(root, `.native-export-${path.basename(entry)}.mjs`);
@@ -40,7 +44,7 @@ async function load(entry) {
 const placeholders = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
 
 export async function exportStrings() {
-  const { messages } = await load("src/lib/i18n.ts");
+  const { messages } = await load("web/src/lib/i18n.ts");
   const ru = messages.ru.native;
   const en = messages.en.native;
   const keys = Object.keys(ru).sort();
@@ -72,7 +76,7 @@ const THEMES = ["obsidian", "ember", "aurora", "violet", "paper"];
  * Other palettes start from Obsidian, as the cascade does on the website.
  */
 export async function exportPalettes() {
-  const css = (await readFile(path.join(root, "src/app/signal.css"), "utf8")).replaceAll("\r\n", "\n");
+  const css = (await readFile(path.join(root, "web/src/app/signal.css"), "utf8")).replaceAll("\r\n", "\n");
   const blocks = {};
   for (const theme of THEMES) {
     const selector = `[data-theme="${theme}"] {`;
@@ -110,15 +114,15 @@ function toQtColor(value) {
 }
 
 export async function exportFandoms() {
-  const { fandoms } = await load("src/lib/fandoms.ts");
+  const { fandoms } = await load("web/src/lib/fandoms.ts");
   // As on the website (src/data/editorial.ts): the curated portrait poster
   // first, then the catalogue artwork.
-  const posters = JSON.parse(await readFile(path.join(root, "src/data/fandom-posters.json"), "utf8"));
-  const curated = JSON.parse(await readFile(path.join(root, "src/data/curated-posters.json"), "utf8"));
+  const posters = JSON.parse(await readFile(path.join(root, "web/src/data/fandom-posters.json"), "utf8"));
+  const curated = JSON.parse(await readFile(path.join(root, "web/src/data/curated-posters.json"), "utf8"));
   const byId = new Map(posters.map((poster) => [poster.fandomId, poster]));
   for (const poster of curated) byId.set(poster.fandomId, poster);
   // The same Wikipedia excerpts the website's fandom pages quote (CC BY-SA).
-  const information = JSON.parse(await readFile(path.join(root, "src/data/fandom-information.json"), "utf8"));
+  const information = JSON.parse(await readFile(path.join(root, "web/src/data/fandom-information.json"), "utf8"));
   const wikipedia = /^https:\/\/(ru|en)\.wikipedia\.org\/wiki\/[^\s]+$/;
   return fandoms.map((fandom) => {
     const poster = byId.get(fandom.id);
@@ -127,7 +131,7 @@ export async function exportFandoms() {
       const file = poster.src.slice("/images/fandoms/".length);
       if (!/^[a-z]+-\d+(?:-poster(?:-480)?)?\.webp$/.test(file))
         throw new Error(`fandom ${fandom.id}: unexpected poster name ${file}`);
-      if (!existsSync(path.join(root, "public/images/fandoms", file)))
+      if (!existsSync(path.join(root, "web/public/images/fandoms", file)))
         throw new Error(`fandom ${fandom.id}: poster ${file} is missing`);
       art = { file, width: poster.width, height: poster.height };
     }
@@ -151,9 +155,79 @@ export async function exportFandoms() {
 
 const json = (value) => JSON.stringify(value, null, 1) + "\n";
 
+const appId = "watch.katsodi.Katsodi";
+const xml = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const linuxFolder = "../../packaging/linux/";
+
+/** The menu entry: what xdg menus, GNOME and KDE show, and the katsodi:// handler. */
+export function desktopEntry({ ru, en }) {
+  return [
+    "[Desktop Entry]",
+    "Type=Application",
+    "Name=Katsodi",
+    `GenericName=${en.linuxDesktopGeneric}`,
+    `GenericName[ru]=${ru.linuxDesktopGeneric}`,
+    `Comment=${en.linuxDesktopComment}`,
+    `Comment[ru]=${ru.linuxDesktopComment}`,
+    "Exec=katsodi %u",
+    `Icon=${appId}`,
+    "Terminal=false",
+    "Categories=AudioVideo;Video;",
+    "Keywords=watch;together;rooms;music;voice;",
+    "Keywords[ru]=смотреть;вместе;комнаты;музыка;голос;",
+    "MimeType=x-scheme-handler/katsodi;",
+    "StartupNotify=true",
+    `StartupWMClass=${appId}`,
+    "SingleMainWindow=true",
+    "",
+  ].join("\n");
+}
+
+/** AppStream data for software centres and Flathub. */
+export function metainfo({ ru, en }) {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!-- Generated by desktop/tools/export-resources.mjs from web/src/lib/i18n.ts. -->
+<component type="desktop-application">
+  <id>${appId}</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Katsodi</name>
+  <summary>${xml(en.linuxDesktopComment)}</summary>
+  <summary xml:lang="ru">${xml(ru.linuxDesktopComment)}</summary>
+  <description>
+    <p>${xml(en.linuxDesktopComment)}.</p>
+    <p xml:lang="ru">${xml(ru.linuxDesktopComment)}.</p>
+  </description>
+  <developer id="watch.katsodi">
+    <name>Katsodi</name>
+  </developer>
+  <launchable type="desktop-id">${appId}.desktop</launchable>
+  <url type="homepage">https://katsodi.watch</url>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-audio">intense</content_attribute>
+    <content_attribute id="social-info">mild</content_attribute>
+  </content_rating>
+  <provides>
+    <binary>katsodi</binary>
+  </provides>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+</component>
+`;
+}
+
 export async function exportAll() {
+  const strings = await exportStrings();
   return {
-    "strings.json": json(await exportStrings()),
+    "strings.json": json(strings),
+    [`${linuxFolder}${appId}.desktop`]: desktopEntry(strings),
+    [`${linuxFolder}${appId}.metainfo.xml`]: metainfo(strings),
     "palettes.json": json(await exportPalettes()),
     "fandoms.json": json(await exportFandoms()),
   };
@@ -175,9 +249,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     console.log("Native resources are up to date.");
   } else {
-    await mkdir(out, { recursive: true });
-    for (const [name, content] of Object.entries(files))
+    for (const [name, content] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(out, name)), { recursive: true });
       await writeFile(path.join(out, name), content);
-    console.log(`Wrote ${Object.keys(files).join(", ")} to native-desktop/resources/generated.`);
+    }
+    console.log(`Wrote ${Object.keys(files).map((name) => path.basename(name)).join(", ")}.`);
   }
 }

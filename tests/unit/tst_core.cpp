@@ -25,6 +25,10 @@
 #include "presentation/PeopleController.h"
 #include "presentation/MusicController.h"
 #include "presentation/MusicPlayerController.h"
+#include "platform/DiscordSockets.h"
+#include "platform/ShareSources.h"
+#include "platform/SystemInfo.h"
+#include "provider-helper/HelperPolicy.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -34,6 +38,8 @@
 #include <QTcpSocket>
 #include <QDir>
 #include <QTemporaryDir>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QTest>
 
 using namespace katsodi;
@@ -1295,6 +1301,201 @@ private slots:
         }
         QCOMPARE(calls, 5);
     }
+
+    // --- Linux platform layer (LINUX_APP_SPEC 14) --------------------------
+
+    void discordSocketPathsInOrder()
+    {
+        QProcessEnvironment environment;
+        environment.insert(QStringLiteral("XDG_RUNTIME_DIR"), QStringLiteral("/run/user/1000"));
+        environment.insert(QStringLiteral("TMPDIR"), QStringLiteral("/var/tmp/"));
+        const QStringList names = discordSocketNames(environment, true);
+        QCOMPARE(names.size(), 50); // 5 folders × n = 0…9
+        QCOMPARE(names.at(0), QStringLiteral("/run/user/1000/discord-ipc-0"));
+        QCOMPARE(names.at(1), QStringLiteral("/run/user/1000/app/com.discordapp.Discord/discord-ipc-0"));
+        QCOMPARE(names.at(2), QStringLiteral("/run/user/1000/snap.discord/discord-ipc-0"));
+        QCOMPARE(names.at(3), QStringLiteral("/var/tmp/discord-ipc-0"));
+        QCOMPARE(names.at(4), QStringLiteral("/tmp/discord-ipc-0"));
+        QCOMPARE(names.at(5), QStringLiteral("/run/user/1000/discord-ipc-1"));
+        QCOMPARE(names.last(), QStringLiteral("/tmp/discord-ipc-9"));
+        // No runtime folder, a relative TMPDIR: only /tmp is tried.
+        QProcessEnvironment bare;
+        bare.insert(QStringLiteral("TMPDIR"), QStringLiteral("relative"));
+        QCOMPARE(discordSocketNames(bare, true).first(), QStringLiteral("/tmp/discord-ipc-0"));
+        QCOMPARE(discordSocketNames(bare, true).size(), 10);
+        // Windows: the pipe names, unchanged.
+        const QStringList pipes = discordSocketNames(environment, false);
+        QCOMPARE(pipes.size(), 10);
+        QCOMPARE(pipes.first(), QStringLiteral("discord-ipc-0"));
+    }
+
+    void systemInfoReadsMemoryAndMotion()
+    {
+        constexpr quint64 gib = 1024ull * 1024 * 1024;
+        QCOMPARE(SystemInfo::cappedMemory(8 * gib, "max\n"), 8 * gib);
+        QCOMPARE(SystemInfo::cappedMemory(8 * gib, QByteArray::number(2 * gib) + "\n"), 2 * gib);
+        QCOMPARE(SystemInfo::cappedMemory(2 * gib, QByteArray::number(8 * gib)), 2 * gib);
+        QCOMPARE(SystemInfo::cappedMemory(0, QByteArray::number(gib)), gib);
+        QCOMPARE(SystemInfo::cappedMemory(4 * gib, "garbage"), 4 * gib);
+        // A container capped at 2 GiB counts as weak in Auto mode.
+        QVERIFY(Preferences::autoLow(SystemInfo::cappedMemory(16 * gib, QByteArray::number(2 * gib)), 8));
+
+        QTemporaryDir folder;
+        QVERIFY(folder.isValid());
+        const QString path = folder.filePath(QStringLiteral("kdeglobals"));
+        QVERIFY(!SystemInfo::kdeAnimationsOff(path)); // no file
+        const auto write = [&path](const QByteArray &text) {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            file.write(text);
+        };
+        write("[KDE]\nAnimationDurationFactor=0\n");
+        QVERIFY(SystemInfo::kdeAnimationsOff(path));
+        write("[KDE]\nAnimationDurationFactor=0.5\n");
+        QVERIFY(!SystemInfo::kdeAnimationsOff(path));
+        write("[General]\nColorScheme=Breeze\n");
+        QVERIFY(!SystemInfo::kdeAnimationsOff(path));
+    }
+
+    void x11WindowFilter()
+    {
+        X11WindowFacts window;
+        window.title = QStringLiteral("Firefox");
+        window.process = 4242;
+        window.viewable = true;
+        window.width = 1280;
+        window.height = 800;
+        QVERIFY(x11Shareable(window, 1000));
+        QVERIFY(!x11Shareable(window, 4242)); // our own
+        X11WindowFacts untitled = window;
+        untitled.title = QStringLiteral("   ");
+        QVERIFY(!x11Shareable(untitled, 1000));
+        X11WindowFacts dock = window;
+        dock.normalType = false;
+        QVERIFY(!x11Shareable(dock, 1000));
+        X11WindowFacts tool = window;
+        tool.skipTaskbar = true;
+        QVERIFY(!x11Shareable(tool, 1000));
+        X11WindowFacts unmapped = window;
+        unmapped.viewable = false;
+        QVERIFY(!x11Shareable(unmapped, 1000));
+        unmapped.hidden = true; // minimized: listed, marked
+        QVERIFY(x11Shareable(unmapped, 1000));
+        X11WindowFacts tiny = window;
+        tiny.width = 40;
+        QVERIFY(!x11Shareable(tiny, 1000));
+    }
+
+    void playerNavigationPolicy()
+    {
+        using namespace katsodi::helper;
+        QVERIFY(acceptableOrigin(QUrl(QStringLiteral("https://katsodi.watch"))));
+        QVERIFY(acceptableOrigin(QUrl(QStringLiteral("http://127.0.0.1:8787"))));
+        QVERIFY(!acceptableOrigin(QUrl(QStringLiteral("http://katsodi.watch"))));
+        QVERIFY(!acceptableOrigin(QUrl(QStringLiteral("https://katsodi.watch/path"))));
+        QVERIFY(!acceptableOrigin(QUrl(QStringLiteral("https://user@katsodi.watch"))));
+        QVERIFY(!acceptableOrigin(QUrl(QStringLiteral("file:///etc/passwd"))));
+        QVERIFY(browsable(QUrl(QStringLiteral("https://www.netflix.com/browse"))));
+        QVERIFY(!browsable(QUrl(QStringLiteral("file:///home"))));
+        QVERIFY(!browsable(QUrl(QStringLiteral("javascript:alert(1)"))));
+        QVERIFY(!browsable(QUrl(QStringLiteral("https://user:pass@example.com/"))));
+    }
+
+    void browserHostRefusesPrivateNetwork()
+    {
+        using namespace katsodi::helper;
+        for (const char *host : {"localhost", "127.0.0.1", "10.1.2.3", "192.168.0.10", "172.16.5.4", "100.64.0.1",
+                                 "169.254.1.1", "printer.local", "router.lan", "::1", "[fd00::1]", "0x7f000001", "2130706433"})
+            QVERIFY2(privateHost(QString::fromLatin1(host)), host);
+        for (const char *host : {"example.com", "8.8.8.8", "www.youtube.com"})
+            QVERIFY2(!privateHost(QString::fromLatin1(host)), host);
+        QVERIFY(!browsable(QUrl(QStringLiteral("http://192.168.1.1/admin"))));
+    }
+
+    void appImageUpdateChecksumAndSignature()
+    {
+        const QString sha(64, u'a');
+        const QJsonObject entry{{QStringLiteral("version"), QStringLiteral("1.4.0")},
+                                {QStringLiteral("url"), QStringLiteral("https://katsodi.watch/download/Katsodi-1.4.0-x86_64.AppImage")},
+                                {QStringLiteral("sha256"), sha},
+                                {QStringLiteral("signature"), QStringLiteral("https://katsodi.watch/download/Katsodi-1.4.0-x86_64.AppImage.sig")}};
+        const QJsonObject update{{QStringLiteral("version"), QStringLiteral("1.3.0")},
+                                 {QStringLiteral("url"), QStringLiteral("https://katsodi.watch/download/Katsodi-Setup-1.3.0.exe")},
+                                 {QStringLiteral("sha256"), QString(64, u'b')},
+                                 {QStringLiteral("platforms"), QJsonObject{{QStringLiteral("linux-appimage-x86_64"), entry}}}};
+        // Windows reads the top-level fields, untouched for old clients.
+        QCOMPARE(Updater::offerFor(update, QString()).version, QStringLiteral("1.3.0"));
+        const Updater::Offer linux = Updater::offerFor(update, QStringLiteral("linux-appimage-x86_64"));
+        QVERIFY(linux.valid());
+        QCOMPARE(linux.version, QStringLiteral("1.4.0"));
+        QCOMPARE(linux.sha256, sha.toLatin1());
+        QVERIFY(linux.signature.isValid());
+        QVERIFY(!Updater::offerFor(update, QStringLiteral("linux-appimage-aarch64")).valid()); // not offered
+        // An AppImage without a signature, a foreign host or a bad checksum is never offered.
+        QJsonObject unsigned_ = entry;
+        unsigned_.remove(QStringLiteral("signature"));
+        QJsonObject foreign = entry;
+        foreign.insert(QStringLiteral("url"), QStringLiteral("https://evil.example/Katsodi.AppImage"));
+        QJsonObject shortSum = entry;
+        shortSum.insert(QStringLiteral("sha256"), QStringLiteral("abc"));
+        for (const QJsonObject &bad : {unsigned_, foreign, shortSum})
+            QVERIFY(!Updater::offerFor(QJsonObject{{QStringLiteral("platforms"),
+                                                    QJsonObject{{QStringLiteral("linux-appimage-x86_64"), bad}}}},
+                                       QStringLiteral("linux-appimage-x86_64")).valid());
+#ifdef KATSODI_LINUX
+        QVERIFY(Updater::platformKey().startsWith(QStringLiteral("linux-appimage-")));
+        // A real detached signature from a throwaway key.
+        const QString gpg = QStandardPaths::findExecutable(QStringLiteral("gpg"));
+        if (gpg.isEmpty() || QStandardPaths::findExecutable(QStringLiteral("gpgv")).isEmpty())
+            QSKIP("gpg and gpgv are needed for the signature part");
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QFile::setPermissions(home.path(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        const auto run = [&](const QStringList &arguments, QByteArray *out = nullptr) {
+            QProcess process;
+            process.start(gpg, QStringList{QStringLiteral("--homedir"), home.path(), QStringLiteral("--batch"),
+                                           QStringLiteral("--pinentry-mode"), QStringLiteral("loopback"),
+                                           QStringLiteral("--passphrase"), QString()} + arguments);
+            const bool ok = process.waitForFinished(60000) && process.exitCode() == 0;
+            if (out)
+                *out = process.readAllStandardOutput();
+            return ok;
+        };
+        QVERIFY(run({QStringLiteral("--quick-gen-key"), QStringLiteral("Katsodi Test <test@katsodi.invalid>"),
+                     QStringLiteral("ed25519"), QStringLiteral("sign"), QStringLiteral("never")}));
+        QByteArray key;
+        QVERIFY(run({QStringLiteral("--armor"), QStringLiteral("--export")}, &key));
+        QVERIFY(key.contains("BEGIN PGP PUBLIC KEY BLOCK"));
+        const QString image = home.filePath(QStringLiteral("Katsodi.AppImage"));
+        {
+            QFile file(image);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("an AppImage, for the test");
+        }
+        QVERIFY(run({QStringLiteral("--detach-sign"), QStringLiteral("--output"), image + QStringLiteral(".sig"), image}));
+        QVERIFY(Updater::signatureVerifies(image, image + QStringLiteral(".sig"), key));
+        QVERIFY(!Updater::signatureVerifies(image, image + QStringLiteral(".sig"), QByteArray())); // no key compiled in
+        {
+            QFile file(image);
+            QVERIFY(file.open(QIODevice::Append));
+            file.write("!"); // tampered after signing
+        }
+        QVERIFY(!Updater::signatureVerifies(image, image + QStringLiteral(".sig"), key));
+#endif
+    }
+
+#ifdef KATSODI_LINUX
+    void secretStoreRoundTrip()
+    {
+        const CredentialStore store(QStringLiteral("Katsodi Test/linux-roundtrip"));
+        if (!store.available())
+            QSKIP("No Secret Service on this session (libsecret or a keyring daemon is missing).");
+        QVERIFY(store.write(QStringLiteral("token-é-123")));
+        QCOMPARE(store.read().value_or(QString()), QStringLiteral("token-é-123"));
+        store.remove();
+        QVERIFY(!store.read().has_value());
+    }
+#endif
 };
 
 QTEST_MAIN(CoreTest)

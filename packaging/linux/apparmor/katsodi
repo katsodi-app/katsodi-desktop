@@ -1,0 +1,21 @@
+# AppArmor profile for the Katsodi AppImage (LINUX_APP_SPEC C-12).
+#
+# Ubuntu 24.04 and later stop unprivileged programs from creating user
+# namespaces unless a profile allows it. Chromium's sandbox, inside Qt
+# WebEngine, needs them; without this profile the player cannot start.
+# Katsodi never turns the sandbox off. This profile only grants "userns"
+# to the AppImage's own executables; it confines nothing else.
+#
+# Install once (adjust the path if the AppImage lives elsewhere):
+#   sudo cp katsodi /etc/apparmor.d/katsodi
+#   sudo apparmor_parser -r /etc/apparmor.d/katsodi
+# The Flatpak needs nothing of this: Flatpak provides the sandbox.
+
+abi <abi/4.0>,
+include <tunables/global>
+
+profile katsodi /{home/*/**,opt/**,tmp/.mount_*/**}/{katsodi,QtWebEngineProcess,Katsodi*.AppImage} flags=(unconfined) {
+  userns,
+
+  include if exists <local/katsodi>
+}

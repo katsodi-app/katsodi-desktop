@@ -16,7 +16,7 @@ uBlock Origin Lite 2026.1116.1650 (Raymond Hill and contributors), the
   shared browser; GPL-3.0 (uBlock-Origin-Lite-LICENSE.txt). Modified on
   2026-11-19 by Katsodi: the "rus-0" and "rus-1" rulesets are marked enabled
   in manifest.json and rulesets/ruleset-details.json (see
-  native-desktop/tools/install-ubolite.mjs); nothing else is changed.
+  desktop/tools/install-ubolite.mjs); nothing else is changed.
   Source: https://github.com/uBlockOrigin/uBOL-home/releases/tag/2026.1116.1650
 kawarp (Better Lyrics), MIT: its warp and output shaders are adapted in
   shaders/kawarp.frag (the music room's cover backdrop).

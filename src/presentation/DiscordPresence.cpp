@@ -1,4 +1,5 @@
 #include "presentation/DiscordPresence.h"
+#include "platform/DiscordSockets.h"
 
 #include "presentation/FandomModel.h"
 #include "presentation/MusicPlayerController.h"
@@ -76,8 +77,8 @@ DiscordPresence::DiscordPresence(Preferences *preferences, RoomController *room,
             return;
         }
         // Try the next pipe; after the last one, wait for the retry timer.
-        if (++m_pipe < 10)
-            QTimer::singleShot(0, this, [this] { m_socket.abort(); m_socket.connectToServer(QStringLiteral("discord-ipc-%1").arg(m_pipe)); });
+        if (++m_pipe < m_names.size())
+            QTimer::singleShot(0, this, [this] { m_socket.abort(); m_socket.connectToServer(m_names.at(m_pipe)); });
     });
 
     connect(m_room, &RoomController::stateChanged, this, &DiscordPresence::schedule);
@@ -292,7 +293,8 @@ void DiscordPresence::connectClient()
     if (!configured() || !m_preferences->discordActivity() || m_socket.state() != QLocalSocket::UnconnectedState)
         return;
     m_pipe = 0;
-    m_socket.connectToServer(QStringLiteral("discord-ipc-0"));
+    m_names = discordSocketNames();
+    m_socket.connectToServer(m_names.constFirst());
 }
 
 void DiscordPresence::readFrames()

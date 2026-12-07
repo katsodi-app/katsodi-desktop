@@ -1,0 +1,63 @@
+# Flatpak manifest (LINUX_APP_SPEC 10.1, decisions B-1, B-2, B-4).
+# Qt comes from the KDE runtime; Qt WebEngine from its base app. Both
+# versions are checked at G0 against the app's Qt minor version.
+# Every permission below carries its reason (Appendix C).
+app-id: watch.katsodi.Katsodi
+runtime: org.kde.Platform
+runtime-version: '6.10'
+sdk: org.kde.Sdk
+base: io.qt.qtwebengine.BaseApp
+base-version: '6.10'
+command: katsodi
+finish-args:
+  - --share=ipc                      # X11 shared memory (XWayland fallback)
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri                     # GPU for Qt Quick and Chromium
+  - --share=network
+  - --socket=pulseaudio              # voice, viewer audio, player sound
+  - --filesystem=xdg-run/pipewire-0  # screen-share sound capture, like Discord clients (B-2 risk)
+  - --talk-name=org.freedesktop.secrets          # the refresh token (Secret Service)
+  - --filesystem=xdg-run/discord-ipc-0           # Discord Rich Presence (the native Discord)
+  - --filesystem=xdg-run/discord-ipc-1
+  - --filesystem=xdg-run/discord-ipc-2
+  - --filesystem=xdg-run/discord-ipc-3
+  - --filesystem=xdg-run/discord-ipc-4
+  - --filesystem=xdg-run/discord-ipc-5
+  - --filesystem=xdg-run/discord-ipc-6
+  - --filesystem=xdg-run/discord-ipc-7
+  - --filesystem=xdg-run/discord-ipc-8
+  - --filesystem=xdg-run/discord-ipc-9
+  - --filesystem=xdg-run/app/com.discordapp.Discord:create  # the Flatpak Discord
+  - --talk-name=org.freedesktop.portal.Fcitx     # input methods
+  - --talk-name=org.freedesktop.portal.IBus
+  - --env=QTWEBENGINEPROCESS_PATH=/app/bin/QtWebEngineProcess
+  # Not requested: --filesystem=home, --device=all, --socket=system-bus,
+  # --talk-name=org.freedesktop.Flatpak, a tray (A-14).
+cleanup-commands:
+  - /app/cleanup-BaseApp.sh
+modules:
+  - name: livekit-sdk
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/livekit && cp -a . /app/livekit/
+    sources:
+      - type: archive
+        only-arches: [x86_64]
+        url: https://github.com/livekit/client-sdk-cpp/releases/download/v1.13.1/livekit-sdk-ubuntu-22.04-x64-1.13.1.tar.gz
+        sha256: df818eda28c916873efd2cc280c7fcd7cd81bb1be246617946f19ba6a07bb29d
+      - type: archive
+        only-arches: [aarch64]
+        url: https://github.com/livekit/client-sdk-cpp/releases/download/v1.13.1/livekit-sdk-ubuntu-22.04-arm64-1.13.1.tar.gz
+        sha256: b82f81baca79c1510962adef65f5611b10ef9545e1d44a664a5fa29aea451fa0
+  - name: katsodi
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DKATSODI_CHANNEL=production
+    build-options:
+      env:
+        KATSODI_LIVEKIT_DIR: /app/livekit
+    sources:
+      - type: dir
+        path: ../..

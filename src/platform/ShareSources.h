@@ -37,4 +37,18 @@ quint32 windowProcess(quintptr window);
  */
 std::optional<ShareSource> foregroundWindowSource(quint32 excludeProcess);
 
+/** What the X11 picker knows of a top-level window (LINUX_APP_SPEC 9.10). */
+struct X11WindowFacts {
+    QString title;
+    quint32 process = 0;
+    bool viewable = false;    // mapped (or minimized: still listed, marked)
+    bool hidden = false;      // _NET_WM_STATE_HIDDEN (minimized)
+    bool normalType = true;   // _NET_WM_WINDOW_TYPE absent or _NORMAL / _DIALOG
+    bool skipTaskbar = false; // _NET_WM_STATE_SKIP_TASKBAR
+    int width = 0;
+    int height = 0;
+};
+/** The X11 rule, kept apart so the unit tests check it on any system. */
+bool x11Shareable(const X11WindowFacts &window, quint32 excludeProcess);
+
 } // namespace katsodi

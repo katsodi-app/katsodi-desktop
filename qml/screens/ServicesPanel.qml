@@ -127,6 +127,12 @@ Item {
                     id: tile
                     required property var modelData
                     readonly property bool live: panel.current === modelData.id
+                    // Linux: Widevine (from Google Chrome) or the service's own
+                    // refusal can rule a service out on this computer.
+                    readonly property string here: Platform.serviceState(modelData.id)
+                    readonly property string reason: here === "needsChrome" ? I18n.format("linuxServiceNeedsChrome", "service", modelData.name)
+                                                   : here === "unavailable" ? I18n.format("linuxServiceUnavailable", "service", modelData.name)
+                                                   : ""
                     // Equal columns that fit the panel, whatever the logo's width.
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
@@ -134,11 +140,12 @@ Item {
                     implicitHeight: 118
                     clip: true
                     hoverEnabled: true
-                    enabled: Room.canControl && !Room.queueing
+                    enabled: Room.canControl && !Room.queueing && here === "ok"
                     Accessible.name: modelData.name
-                    ToolTip.visible: hovered && !Room.canControl
+                    Accessible.description: reason
+                    ToolTip.visible: hovered && (!Room.canControl || reason !== "")
                     ToolTip.delay: 400
-                    ToolTip.text: I18n.s.servicesHostOnly
+                    ToolTip.text: reason !== "" ? reason : I18n.s.servicesHostOnly
                     background: Rectangle {
                         radius: 18
                         color: tile.live ? Qt.alpha(Theme.c.primary, 0.12) : tile.hovered ? K.glassHover : K.glass
@@ -148,7 +155,7 @@ Item {
                     }
                     contentItem: ColumnLayout {
                         spacing: 8
-                        opacity: Room.canControl ? 1 : 0.75
+                        opacity: Room.canControl && tile.here === "ok" ? 1 : 0.75
                         ServiceLogo {
                             Layout.alignment: Qt.AlignHCenter
                             Layout.topMargin: 6
@@ -160,11 +167,19 @@ Item {
                             Layout.alignment: Qt.AlignHCenter
                             // The logo already names it: say what a click does.
                             visible: text !== ""
-                            text: tile.live ? I18n.s.servicesNow : Room.canControl ? I18n.s.servicesOpen : ""
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 8
+                            Layout.rightMargin: 8
+                            horizontalAlignment: Text.AlignHCenter
+                            text: tile.live ? I18n.s.servicesNow : tile.reason !== "" ? tile.reason
+                                  : Room.canControl ? I18n.s.servicesOpen : ""
                             color: tile.live ? Theme.c.accent : K.muted
                             font.family: Theme.fontFamily
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
+                            font.pixelSize: tile.reason !== "" && !tile.live ? 11 : 12
+                            font.weight: tile.reason !== "" && !tile.live ? Font.Normal : Font.DemiBold
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 3
+                            elide: Text.ElideRight
                         }
                     }
                     onClicked: {

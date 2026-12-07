@@ -1,7 +1,7 @@
 // Live voice check of the native engine against the LiveKit project in
 // .env.local (LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET).
 //
-//   node native-desktop/tools/voice-live-check.mjs
+//   node desktop/tools/voice-live-check.mjs
 //
 // Mints two 3-minute tokens for a new throwaway room ("katsodi-native-
 // check-<random>", never a real Katsodi room name), runs the tst_voice_live
@@ -11,12 +11,12 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { AccessToken } from "livekit-server-sdk";
+import { repoRoot, webImport } from "./web-modules.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const root = repoRoot;
+const { AccessToken } = await webImport("livekit-server-sdk");
 const env = Object.fromEntries(
-  readFileSync(path.join(root, ".env.local"), "utf8")
+  readFileSync(path.join(root, "web/.env.local"), "utf8")
     .split(/\r?\n/)
     .filter((line) => /^[A-Z_]+=/.test(line))
     .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1).trim()]),
@@ -32,7 +32,7 @@ async function token(identity) {
   access.addGrant({ roomJoin: true, room, canPublish: true, canSubscribe: true, canPublishData: false });
   return access.toJwt();
 }
-const exe = path.join(root, "native-desktop/build/windows-dev/tst_voice_live.exe");
+const exe = path.join(root, "desktop/build/windows-dev/tst_voice_live.exe");
 const qt = path.resolve(root, "../KatsodiToolchain/Qt/6.11.3/msvc2022_64/bin");
 console.log(`room ${room} on ${new URL(url).host}`);
 const report = path.join(process.env.TEMP || root, `katsodi-voice-live-${process.pid}.txt`);

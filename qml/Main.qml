@@ -487,7 +487,10 @@ ApplicationWindow {
     property int covers: 0
     function cover(on) { covers = Math.max(0, covers + (on ? 1 : -1)) }
     readonly property bool covered: covers > 0 || search.visible || create.visible || settingsDialog.visible
-    Binding { target: Player; property: "obscured"; value: window.covered || nowPlaying.visible }
+    // Linux draws the player in the scene (decision A-5): popups draw over it,
+    // so only the full-window Now playing view hides it there.
+    Binding { target: Player; property: "obscured"; value: Platform.playerIsSceneItem ? nowPlaying.visible
+                                                                                     : (window.covered || nowPlaying.visible) }
     Binding { target: Browser; property: "obscured"; value: window.covered }
     Binding { target: Demo; property: "remoteAudioMuted"; value: true; when: Voice.deafened }
     Connections {

@@ -120,6 +120,17 @@ void PlayerController::setSurface(QWindow *window, qreal x, qreal y, qreal width
     pushGeometry();
 }
 
+void PlayerController::attachItem(QObject *item)
+{
+    // The latest stage to show the picture holds it (the mini player and a
+    // room's stage hand it over as either appears).
+    if (m_item == item)
+        return;
+    m_item = item;
+    if (m_helper && !m_audio)
+        m_helper->attachItem(item);
+}
+
 void PlayerController::setAudioSurface(QWindow *window)
 {
     if (!window)
@@ -151,7 +162,7 @@ void PlayerController::back()
 
 void PlayerController::pushGeometry()
 {
-    if (!m_helper || m_helper->state() != QProcess::Running)
+    if (!m_helper || !m_helper->active())
         return;
     if (m_audio) {
         // Sound only: a small window outside the visible part of the app window.
@@ -255,22 +266,20 @@ void PlayerController::ensureHelper()
 {
     if (m_helper)
         return;
-    m_helper = new QProcess(this);
-    m_helper->setProgram(m_helperPath);
-    m_helper->setArguments({QStringLiteral("--origin"), m_origin.toString(QUrl::RemovePath | QUrl::StripTrailingSlash),
-                            QStringLiteral("--parent"), QString::number(quintptr(m_window->winId()))});
+    m_helper = m_factory ? m_factory(this) : new ProcessChannel(m_helperPath, this);
+    QStringList arguments{QStringLiteral("--origin"), m_origin.toString(QUrl::RemovePath | QUrl::StripTrailingSlash),
+                          QStringLiteral("--parent"), QString::number(quintptr(m_window->winId()))};
     m_helperMode = wantedMode();
     if (!m_helperMode.isEmpty())
-        m_helper->setArguments(m_helper->arguments() << QStringLiteral("--mode") << m_helperMode);
-    m_helper->setProcessChannelMode(QProcess::SeparateChannels);
-    m_helper->setStandardErrorFile(QProcess::nullDevice());
+        arguments << QStringLiteral("--mode") << m_helperMode;
+    if (!m_audio)
+        m_helper->attachItem(m_item);
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     // Fewer renderer processes in Low mode.
     if (m_preferences->lowResources())
         environment.insert(QStringLiteral("KATSODI_PLAYER_LOW"), QStringLiteral("1"));
-    m_helper->setProcessEnvironment(environment);
-    connect(m_helper, &QProcess::readyReadStandardOutput, this, &PlayerController::readEvents);
-    connect(m_helper, &QProcess::finished, this, [this](int, QProcess::ExitStatus) {
+    connect(m_helper, &HelperChannel::output, this, &PlayerController::readEvents);
+    connect(m_helper, &HelperChannel::finished, this, [this] {
         const bool expected = m_helper && m_helper->property("stopping").toBool();
         m_helper->deleteLater();
         m_helper = nullptr;
@@ -291,16 +300,14 @@ void PlayerController::ensureHelper()
         else
             setState(QStringLiteral("error"), QStringLiteral("playerCrashed"));
     });
-    connect(m_helper, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart) {
-            m_helper->deleteLater();
-            m_helper = nullptr;
-            m_loadedSource.clear();
-            setState(QStringLiteral("error"), QStringLiteral("playerUnavailable"));
-        }
+    connect(m_helper, &HelperChannel::failedToStart, this, [this] {
+        m_helper->deleteLater();
+        m_helper = nullptr;
+        m_loadedSource.clear();
+        setState(QStringLiteral("error"), QStringLiteral("playerUnavailable"));
     });
     setState(QStringLiteral("starting"));
-    m_helper->start();
+    m_helper->start(arguments, environment);
 }
 
 void PlayerController::stopHelper()
@@ -310,10 +317,10 @@ void PlayerController::stopHelper()
         return;
     m_helper->setProperty("stopping", true);
     // Closing stdin is the helper's signal to quit; kill only if it hangs.
-    m_helper->closeWriteChannel();
-    QPointer<QProcess> helper = m_helper;
+    m_helper->closeInput();
+    QPointer<HelperChannel> helper = m_helper;
     QTimer::singleShot(3000, this, [helper]() {
-        if (helper && helper->state() != QProcess::NotRunning)
+        if (helper && helper->running())
             helper->kill();
     });
 }
@@ -324,12 +331,9 @@ void PlayerController::shutdown()
         return;
     // Synchronous stop: the finished handler (which clears m_helper) must
     // not run in the middle of it.
-    QProcess *helper = std::exchange(m_helper, nullptr);
+    HelperChannel *helper = std::exchange(m_helper, nullptr);
     disconnect(helper, nullptr, this, nullptr);
-    helper->closeWriteChannel();
-    if (!helper->waitForFinished(2000))
-        helper->kill();
-    helper->waitForFinished(1000);
+    helper->stopNow();
     delete helper;
 }
 
@@ -344,14 +348,14 @@ void PlayerController::retry()
 
 void PlayerController::send(const QJsonObject &command)
 {
-    if (!m_helper || m_helper->state() == QProcess::NotRunning)
+    if (!m_helper || !m_helper->running())
         return;
     m_helper->write(QJsonDocument(command).toJson(QJsonDocument::Compact) + '\n');
 }
 
-void PlayerController::readEvents()
+void PlayerController::readEvents(const QByteArray &bytes)
 {
-    m_buffer += m_helper->readAllStandardOutput();
+    m_buffer += bytes;
     qsizetype end;
     while ((end = m_buffer.indexOf('\n')) >= 0) {
         const QByteArray line = m_buffer.left(end);

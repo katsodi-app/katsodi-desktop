@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Katsodi
+GenericName=Watch together
+GenericName[ru]=Смотреть вместе
+Comment=Watch and listen together in rooms
+Comment[ru]=Смотрите и слушайте вместе в комнатах
+Exec=katsodi %u
+Icon=watch.katsodi.Katsodi
+Terminal=false
+Categories=AudioVideo;Video;
+Keywords=watch;together;rooms;music;voice;
+Keywords[ru]=смотреть;вместе;комнаты;музыка;голос;
+MimeType=x-scheme-handler/katsodi;
+StartupNotify=true
+StartupWMClass=watch.katsodi.Katsodi
+SingleMainWindow=true
