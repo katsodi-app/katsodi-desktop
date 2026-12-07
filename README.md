@@ -187,8 +187,8 @@ powershell -File tools/native.ps1 installer windows-release
 | --- | --- | --- |
 | Web | [katsodi-app/katsodi-web](https://github.com/katsodi-app/katsodi-web) | [katsodi.watch](https://katsodi.watch) |
 | Windows | this repository | [Katsodi-Setup.exe](https://github.com/katsodi-app/katsodi-desktop/releases/latest) |
-| Linux | [katsodi-app/katsodi-linux](https://github.com/katsodi-app/katsodi-linux) | [AppImage](https://github.com/katsodi-app/katsodi-linux/releases/latest) |
-| Android | [katsodi-app/katsodi-mobile-android](https://github.com/katsodi-app/katsodi-mobile-android) | [Katsodi.apk](https://github.com/katsodi-app/katsodi-mobile-android/releases/latest) |
+| Linux | [katsodi-app/katsodi-linux](https://github.com/katsodi-app/katsodi-linux) | [AppImage](https://github.com/katsodi-app/katsodi-linux/releases/latest) (beta) |
+| Android | [katsodi-app/katsodi-mobile-android](https://github.com/katsodi-app/katsodi-mobile-android) | [Katsodi.apk](https://github.com/katsodi-app/katsodi-mobile-android/releases/latest) (beta) |
 
 There is no iOS version yet.
 

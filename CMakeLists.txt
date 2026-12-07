@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.27)
-project(KatsodiNative VERSION 0.1.0 LANGUAGES CXX)
+project(KatsodiNative VERSION 0.2.0 LANGUAGES CXX)
 
 # Katsodi's own desktop client: C++20, Qt Quick/QML. Nothing here renders
 # website pages; data comes from the versioned native API of the server.
