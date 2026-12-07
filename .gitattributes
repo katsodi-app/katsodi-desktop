@@ -1,3 +1,7 @@
 # Shell scripts run on Linux (desktop/tools/native.sh, packaging):
 # keep LF in every working copy.
 *.sh text eol=lf
+# Linux packaging files are read on Linux too: linuxdeploy reads a CRLF
+# desktop file's Icon entry with the carriage return and finds no icon.
+packaging/linux/** text eol=lf
+packaging/flatpak/** text eol=lf

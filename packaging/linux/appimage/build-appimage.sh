@@ -30,23 +30,53 @@ cmake --build "$build_dir"
 cmake --install "$build_dir" --prefix "$appdir/usr"
 
 export PATH="$qt_dir/bin:$PATH"
-export QMAKE="$qt_dir/bin/qmake"
+# The Qt plugin copies every plugin of a module Katsodi links, and a few
+# need libraries Katsodi never uses: the SQL drivers other than SQLite
+# (ODBC, PostgreSQL, MySQL, Mimer client libraries) and the NMEA position
+# source (Qt Serial Port). The plugin reads the plugin folder from
+# `qmake -query`, so a qmake wrapper points it at a copy of that folder
+# (symbolic links) without them.
+plugins="$build_dir/appimage-qt-plugins"
+rm -rf "$plugins"
+for folder in "$qt_dir/plugins"/*/; do
+  name=$(basename "$folder")
+  mkdir -p "$plugins/$name"
+  for file in "$folder"*; do
+    case "$name/$(basename "$file")" in
+      sqldrivers/libqsqlite.so) ;;
+      sqldrivers/* | position/libqtposition_nmea.so) continue ;;
+    esac
+    ln -s "$file" "$plugins/$name/"
+  done
+done
+printf '#!/usr/bin/env bash\n"%s" "$@" | sed "s|^QT_INSTALL_PLUGINS:.*|QT_INSTALL_PLUGINS:%s|"\n' \
+  "$qt_dir/bin/qmake" "$plugins" > "$build_dir/appimage-qmake"
+chmod +x "$build_dir/appimage-qmake"
+export QMAKE="$build_dir/appimage-qmake"
 export LD_LIBRARY_PATH="$qt_dir/lib:$appdir/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export QML_SOURCES_PATHS="$source_dir/qml"
 export EXTRA_QT_MODULES="webenginecore;webenginequick;dbus;waylandclient"
 export EXTRA_PLATFORM_PLUGINS="libqwayland.so;libqxcb.so"
 # linuxdeploy's own AppImages run without FUSE in containers.
 export APPIMAGE_EXTRACT_AND_RUN=1
+# The Qt plugin deploys the Wayland shell and decoration plugins but not the
+# client buffer integration: without "wayland-egl" Qt Quick has no OpenGL
+# context on a Wayland session. Copy it in; linuxdeploy adds its libraries.
+egl_plugins="$appdir/usr/plugins/wayland-graphics-integration-client"
+mkdir -p "$egl_plugins"
+cp "$qt_dir/plugins/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so" "$egl_plugins/"
 
 "$tools/linuxdeploy-$arch.AppImage" --appdir "$appdir" \
   --executable "$appdir/usr/bin/katsodi" \
+  --deploy-deps-only "$egl_plugins" \
   --desktop-file "$appdir/usr/share/applications/watch.katsodi.Katsodi.desktop" \
   --icon-file "$appdir/usr/share/icons/hicolor/scalable/apps/watch.katsodi.Katsodi.svg" \
   --plugin qt
 
 out="$build_dir/Katsodi-$version-$arch.AppImage"
 ARCH=$arch "$tools/appimagetool-$arch.AppImage" --no-appstream "$appdir" "$out"
-sha256sum "$out" | tee "$out.sha256"
+# The checksum file names the AppImage alone, as it sits beside it in a release.
+(cd "$build_dir" && sha256sum "${out##*/}") | tee "$out.sha256"
 if [[ -n "${KATSODI_SIGN_KEY:-}" ]]; then
   gpg --batch --yes --local-user "$KATSODI_SIGN_KEY" --detach-sign --output "$out.sig" "$out"
   echo "signed: $out.sig"
