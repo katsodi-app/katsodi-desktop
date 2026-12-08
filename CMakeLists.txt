@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.27)
-project(KatsodiNative VERSION 0.2.0 LANGUAGES CXX)
+project(KatsodiNative VERSION 0.2.1 LANGUAGES CXX)
 
 # Katsodi's own desktop client: C++20, Qt Quick/QML. Nothing here renders
 # website pages; data comes from the versioned native API of the server.
@@ -69,6 +69,7 @@ qt_add_library(katsodi_core STATIC
   src/presentation/Preferences.h src/presentation/Preferences.cpp
   src/presentation/ThemeController.h src/presentation/ThemeController.cpp
   src/presentation/Strings.h src/presentation/Strings.cpp
+  src/presentation/EmojiText.h src/presentation/EmojiText.cpp
   src/presentation/FandomModel.h src/presentation/FandomModel.cpp
   src/presentation/RoomListModel.h src/presentation/RoomListModel.cpp
   src/presentation/ChatModel.h src/presentation/ChatModel.cpp
@@ -249,6 +250,7 @@ qt_add_qml_module(katsodi
     qml/controls/KButton.qml
     qml/controls/KTextField.qml
     qml/controls/Segmented.qml
+    qml/controls/LanguagePicker.qml
     qml/controls/Scrub.qml
     qml/controls/Avatar.qml
     qml/controls/PlayButton.qml
@@ -364,9 +366,18 @@ elseif(LiveKit_FOUND)
   install(FILES "${KATSODI_LIVEKIT_ROOT}/LICENSE" DESTINATION share/licenses/katsodi RENAME LiveKit-SDK-LICENSE.txt)
 endif()
 
+# Apple emoji images (web/scripts/prepare-apple-emoji.mjs): the website's
+# files in the monorepo, a copy in the standalone repository. Drawn by
+# src/presentation/EmojiText from artwork/emoji.
+set(KATSODI_EMOJI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../web/public/emoji/apple")
+if(NOT IS_DIRECTORY "${KATSODI_EMOJI_DIR}")
+  set(KATSODI_EMOJI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/resources/emoji")
+endif()
+
 add_custom_command(TARGET katsodi POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:katsodi>/artwork/fandoms
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${KATSODI_ARTWORK} $<TARGET_FILE_DIR:katsodi>/artwork/fandoms
+  COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different "${KATSODI_EMOJI_DIR}" $<TARGET_FILE_DIR:katsodi>/artwork/emoji
   COMMAND_EXPAND_LISTS
   VERBATIM)
 
@@ -376,6 +387,7 @@ if(WIN32)
   set(KATSODI_LICENSES licenses)
   install(TARGETS katsodi RUNTIME DESTINATION bin)
   install(FILES ${KATSODI_ARTWORK} DESTINATION bin/artwork/fandoms)
+  install(DIRECTORY "${KATSODI_EMOJI_DIR}/" DESTINATION bin/artwork/emoji FILES_MATCHING PATTERN "*.webp")
 else()
   # Linux: the FHS layout every package uses (prefix/bin, lib, share);
   # Qt itself is deployed by the AppImage tooling or comes from the Flatpak
@@ -383,6 +395,7 @@ else()
   set(KATSODI_LICENSES share/licenses/katsodi)
   install(TARGETS katsodi RUNTIME DESTINATION bin)
   install(FILES ${KATSODI_ARTWORK} DESTINATION share/katsodi/artwork/fandoms)
+  install(DIRECTORY "${KATSODI_EMOJI_DIR}/" DESTINATION share/katsodi/artwork/emoji FILES_MATCHING PATTERN "*.webp")
   install(FILES packaging/linux/watch.katsodi.Katsodi.desktop DESTINATION share/applications)
   install(FILES packaging/linux/watch.katsodi.Katsodi.metainfo.xml DESTINATION share/metainfo)
   install(FILES resources/icons/logo.svg DESTINATION share/icons/hicolor/scalable/apps
@@ -392,6 +405,7 @@ endif()
 install(FILES resources/fonts/OFL.txt DESTINATION ${KATSODI_LICENSES} RENAME Manrope-OFL.txt)
 install(FILES resources/fonts/Oswald-OFL.txt resources/artwork/CREDITS.txt DESTINATION ${KATSODI_LICENSES})
 install(FILES resources/licenses/THIRD-PARTY-NOTICES.txt DESTINATION ${KATSODI_LICENSES})
+install(FILES "${KATSODI_EMOJI_DIR}/NOTICE.txt" DESTINATION ${KATSODI_LICENSES} RENAME Apple-Emoji-NOTICE.txt)
 # Qt Multimedia ships FFmpeg (LGPL-2.1-or-later); Qt carries the licence text.
 install(FILES "${QT6_INSTALL_PREFIX}/share/qt6/wayland/protocols/appmenu/LGPL-2.1-or-later.txt"
   DESTINATION ${KATSODI_LICENSES} RENAME FFmpeg-LGPL-2.1.txt)

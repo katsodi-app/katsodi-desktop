@@ -55,13 +55,15 @@ Item {
             h = (h * 31 + name.charCodeAt(i)) >>> 0
         return nameColors[h % nameColors.length]
     }
-    /** Text from other people shown as styled text: every markup character escaped. */
-    function escaped(text) {
-        return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>")
+    /** Text from other people shown as styled text: every markup character
+     * escaped, emoji drawn as Apple images of the given size. */
+    function escaped(text, size) {
+        return Emoji.styled(String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>"),
+                            size || 16)
     }
     /** Escaped text with ||spoilers|| hidden behind a link until revealed. */
-    function spoilered(text, revealed) {
-        return escaped(text).replace(/\|\|([\s\S]+?)\|\|/g, (whole, inner) => revealed
+    function spoilered(text, revealed, size) {
+        return escaped(text, size).replace(/\|\|([\s\S]+?)\|\|/g, (whole, inner) => revealed
             ? '<i>' + inner + '</i>'
             : '<a href="spoiler">' + "▒".repeat(Math.min(24, Math.max(6, Math.round(inner.length / 3)))) + " " + I18n.s.chatSpoilerShow + '</a>')
     }
@@ -215,9 +217,10 @@ Item {
                             Layout.preferredWidth: implicitWidth
                             spacing: 0
                             Text {
-                                textFormat: Text.PlainText
+                                textFormat: Text.StyledText
                                 Layout.fillWidth: true
-                                text: Room.name || (Room.loading ? I18n.s.loading : "")
+                                text: Emoji.rich(Room.name || (Room.loading ? I18n.s.loading : ""), 30)
+                                Accessible.name: Room.name
                                 color: K.text
                                 font.family: Theme.displayFamily
                                 font.pixelSize: 30
@@ -540,14 +543,14 @@ Item {
                                 }
                             }
                             Text {
-                                textFormat: Text.PlainText
+                                textFormat: Text.StyledText
                                 id: timeline
                                 property real base: Room.playbackPosition
                                 property real ticks: 0
-                                text: I18n.s.roomPeople.replace("{n}", Room.members.length)
-                                      + (Room.bots.length ? " · 🤖 " + Room.bots.length : "")
-                                      + (Room.playback === "playing" ? " · " + screen.clock(base + ticks)
-                                         : Room.playback === "paused" ? " · " + screen.clock(base) : "")
+                                text: Emoji.rich(I18n.s.roomPeople.replace("{n}", Room.members.length)
+                                                 + (Room.bots.length ? " · 🤖 " + Room.bots.length : "")
+                                                 + (Room.playback === "playing" ? " · " + screen.clock(base + ticks)
+                                                    : Room.playback === "paused" ? " · " + screen.clock(base) : ""), 14)
                                 color: K.muted
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 12
@@ -1155,8 +1158,8 @@ Item {
                                         // A new author starts a little apart; their next lines follow closely.
                                         height: hidden ? 0 : bubble.implicitHeight + (message.grouped ? 4 : 14)
                                         readonly property string who: '<font color="' + (message.own ? Theme.c.accent : screen.nameColor(message.author))
-                                                                      + '"><b>' + screen.escaped(message.author) + '</b></font>'
-                                                                      + (message.bot ? ' <font color="' + K.muted + '">🤖 · ' + I18n.s.chatBotMark + '</font>'
+                                                                      + '"><b>' + screen.escaped(message.author, Math.round(15 * screen.chatScale)) + '</b></font>'
+                                                                      + (message.bot ? ' <font color="' + K.muted + '">' + Emoji.styled("🤖", Math.round(15 * screen.chatScale)) + ' · ' + I18n.s.chatBotMark + '</font>'
                                                                          : message.own ? ' <font color="' + K.muted + '">· ' + I18n.s.chatYouMark + '</font>' : "")
                                         Rectangle {
                                             anchors.fill: parent
@@ -1254,7 +1257,7 @@ Item {
                                                 visible: message.kind === "text"
                                                 width: parent.width
                                                 textFormat: Text.StyledText
-                                                text: screen.spoilered(message.body, message.revealed)
+                                                text: screen.spoilered(message.body, message.revealed, Math.round(17 * screen.chatScale))
                                                 color: K.text
                                                 linkColor: K.muted
                                                 onLinkActivated: (link) => { if (link === "spoiler") message.revealed = true }
@@ -1652,13 +1655,13 @@ Item {
                                         radius: 12
                                         color: modelData.role === "member" ? K.glass : Qt.alpha(Theme.c.accent, 0.16)
                                         Text {
-                                            textFormat: Text.PlainText
+                                            textFormat: Text.StyledText
                                             id: roleText
                                             anchors.centerIn: parent
-                                            text: modelData.role === "owner" ? I18n.s.roleOwner
-                                                  : modelData.role === "moderator" ? I18n.s.roleModerator
-                                                  : modelData.role === "bot" ? "🤖 " + (modelData.fandom ? I18n.s.roleRoomBot : I18n.s.roleGuestBot)
-                                                  : I18n.s.roleMember
+                                            text: Emoji.rich(modelData.role === "owner" ? I18n.s.roleOwner
+                                                             : modelData.role === "moderator" ? I18n.s.roleModerator
+                                                             : modelData.role === "bot" ? "🤖 " + (modelData.fandom ? I18n.s.roleRoomBot : I18n.s.roleGuestBot)
+                                                             : I18n.s.roleMember, 13)
                                             color: modelData.role === "member" ? K.muted : Theme.c.accent
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 11

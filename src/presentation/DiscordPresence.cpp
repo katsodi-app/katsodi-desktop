@@ -187,7 +187,8 @@ QJsonObject DiscordPresence::activity(const Snapshot &s, const Texts &t, qint64 
 
 QString DiscordPresence::friendsText(int count, const QString &locale, const QString &one, const QString &many)
 {
-    // Russian: 1, 21, 31… "другом"; otherwise "друзьями". English: 1 "friend".
+    // Russian: 1, 21, 31… "другом"; otherwise "друзьями". English and
+    // Polish: 1 "friend", "znajomym" (the instrumental plural has one form).
     const bool singular = locale == QLatin1StringView("ru") ? count % 10 == 1 && count % 100 != 11 : count == 1;
     return QString(singular ? one : many).replace(QStringLiteral("{n}"), QString::number(count));
 }

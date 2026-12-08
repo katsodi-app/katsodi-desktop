@@ -11,16 +11,25 @@
 
 namespace katsodi {
 
+namespace {
+/** The interface languages: strings.json carries a table for each. */
+bool isLocale(const QString &locale)
+{
+    return locale == QLatin1StringView("ru") || locale == QLatin1StringView("en") || locale == QLatin1StringView("pl");
+}
+} // namespace
+
 Preferences::Preferences(const QString &application, QObject *parent)
     : QObject(parent), m_settings(QSettings::defaultFormat(), QSettings::UserScope, QStringLiteral("Katsodi"), application)
 {
     const QString theme = m_settings.value(QStringLiteral("theme")).toString();
     m_theme = isTheme(theme) ? theme : QStringLiteral("obsidian");
     const QString locale = m_settings.value(QStringLiteral("locale")).toString();
-    m_locale = locale == QLatin1StringView("ru") || locale == QLatin1StringView("en")
-                   ? locale
-                   : (QLocale::system().language() == QLocale::Russian ? QStringLiteral("ru")
-                                                                       : QStringLiteral("en"));
+    const QLocale::Language system = QLocale::system().language();
+    m_locale = isLocale(locale)             ? locale
+               : system == QLocale::Russian ? QStringLiteral("ru")
+               : system == QLocale::Polish  ? QStringLiteral("pl")
+                                            : QStringLiteral("en");
     const QString mode = m_settings.value(QStringLiteral("resourceMode")).toString();
     m_resourceMode = mode == QLatin1StringView("standard") || mode == QLatin1StringView("low")
                          ? mode
@@ -112,7 +121,7 @@ void Preferences::setTheme(const QString &theme)
 
 void Preferences::setLocale(const QString &locale)
 {
-    if ((locale != QLatin1StringView("ru") && locale != QLatin1StringView("en")) || locale == m_locale)
+    if (!isLocale(locale) || locale == m_locale)
         return;
     m_locale = locale;
     m_settings.setValue(QStringLiteral("locale"), locale);

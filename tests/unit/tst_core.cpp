@@ -7,6 +7,7 @@
 #include "presentation/Preferences.h"
 #include "presentation/RoomListModel.h"
 #include "presentation/Strings.h"
+#include "presentation/EmojiText.h"
 #include "presentation/ThemeController.h"
 #include "presentation/VoiceController.h"
 #include "presentation/SearchModel.h"
@@ -353,6 +354,13 @@ private slots:
         QCOMPARE(strings.format(QStringLiteral("accountSignedIn"), QStringLiteral("name"), QStringLiteral("Ann")),
                  QStringLiteral("Signed in as Ann."));
         QVERIFY(!strings.load(R"({"ru":{"a":"1"},"en":{"b":"2"}})"));
+        preferences.setLocale(QStringLiteral("pl"));
+        QCOMPARE(preferences.locale(), QStringLiteral("pl"));
+        QCOMPARE(strings.text(QStringLiteral("navHome")), QStringLiteral("Start"));
+        QCOMPARE(strings.text(QStringLiteral("language")), QStringLiteral("Język interfejsu"));
+        preferences.setLocale(QStringLiteral("de")); // not an interface language
+        QCOMPARE(preferences.locale(), QStringLiteral("pl"));
+        preferences.setLocale(QStringLiteral("en"));
 
         FandomModel fandoms(QUrl(QStringLiteral("file:///art/")));
         QCOMPARE(fandoms.total(), 150);
@@ -1303,6 +1311,33 @@ private slots:
     }
 
     // --- Linux platform layer (LINUX_APP_SPEC 14) --------------------------
+
+    void emojiAsAppleImages()
+    {
+        EmojiText emoji(QStringLiteral("/emoji"));
+        emoji.setKeys({QStringLiteral("1f916"), QStringLiteral("2764"), QStringLiteral("1f1f5-1f1f1"),
+                       QStringLiteral("1f44d-1f3fd"), QStringLiteral("1f469-200d-1f4bb"), QStringLiteral("a9"),
+                       QStringLiteral("31-20e3")});
+        QCOMPARE(EmojiText::keyOf(QStringLiteral("❤️")), QStringLiteral("2764"));
+        using Parts = QList<EmojiText::Part>;
+        QCOMPARE(emoji.split(QStringLiteral("hi 🤖!")),
+                 (Parts{{QStringLiteral("hi "), {}}, {QStringLiteral("🤖"), QStringLiteral("1f916")}, {QStringLiteral("!"), {}}}));
+        // Flags, skin tones, ZWJ sequences and keycaps are one image each.
+        QCOMPARE(emoji.split(QStringLiteral("🇵🇱👍🏽👩‍💻1️⃣")),
+                 (Parts{{QStringLiteral("🇵🇱"), QStringLiteral("1f1f5-1f1f1")},
+                        {QStringLiteral("👍🏽"), QStringLiteral("1f44d-1f3fd")},
+                        {QStringLiteral("👩‍💻"), QStringLiteral("1f469-200d-1f4bb")},
+                        {QStringLiteral("1️⃣"), QStringLiteral("31-20e3")}}));
+        // A heart with the selector is an emoji; ©, digits and a bare ❤ stay text.
+        QCOMPARE(emoji.split(QStringLiteral("❤️")), (Parts{{QStringLiteral("❤️"), QStringLiteral("2764")}}));
+        QCOMPARE(emoji.split(QStringLiteral("© 1 ❤")), (Parts{{QStringLiteral("© 1 ❤"), {}}}));
+        QCOMPARE(emoji.split(QString()), Parts{});
+        // Styled text: an image in place of the emoji, the escaping kept.
+        const QString rich = emoji.rich(QStringLiteral("<b>🤖"), 16);
+        QVERIFY2(rich.startsWith(QStringLiteral("&lt;b&gt;<img src=\"file:///emoji/1f916.webp\" width=\"16\"")), qPrintable(rich));
+        QCOMPARE(emoji.image(QStringLiteral("🇵🇱")), QUrl(QStringLiteral("file:///emoji/1f1f5-1f1f1.webp")));
+        QVERIFY(emoji.image(QStringLiteral("🦕")).isEmpty());
+    }
 
     void discordSocketPathsInOrder()
     {

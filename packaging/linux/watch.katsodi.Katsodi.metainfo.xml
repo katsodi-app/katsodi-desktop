@@ -7,9 +7,11 @@
   <name>Katsodi</name>
   <summary>Watch and listen together in rooms</summary>
   <summary xml:lang="ru">Смотрите и слушайте вместе в комнатах</summary>
+  <summary xml:lang="pl">Oglądajcie i słuchajcie razem w pokojach</summary>
   <description>
     <p>Watch and listen together in rooms.</p>
     <p xml:lang="ru">Смотрите и слушайте вместе в комнатах.</p>
+    <p xml:lang="pl">Oglądajcie i słuchajcie razem w pokojach.</p>
   </description>
   <developer id="watch.katsodi">
     <name>Katsodi</name>

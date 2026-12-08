@@ -118,11 +118,7 @@ Scroller {
             key: "language"
             title: I18n.s.language
             hint: I18n.s.languageHint
-            Segmented {
-                model: [{ value: "ru", label: "Русский" }, { value: "en", label: "English" }]
-                current: Prefs.locale
-                onSelected: (value) => Prefs.locale = value
-            }
+            LanguagePicker {}
         }
 
         Card {

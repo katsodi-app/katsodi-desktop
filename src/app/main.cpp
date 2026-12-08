@@ -11,6 +11,7 @@
 #include "presentation/RoomController.h"
 #include "presentation/RoomListModel.h"
 #include "presentation/Strings.h"
+#include "presentation/EmojiText.h"
 #include "presentation/ThemeController.h"
 #include "presentation/VoiceController.h"
 #include "presentation/PlayerController.h"
@@ -342,6 +343,7 @@ int main(int argc, char *argv[])
     preferences.setStartedScale(interfaceScale);
     ThemeController theme(&preferences);
     Strings strings(&preferences);
+    EmojiText emoji(artworkFolder() + QStringLiteral("/emoji"));
     ApiClient api(apiOrigin());
     Session session(&api, CredentialStore(application + QStringLiteral("/session")));
     api.setTokenSource(&session);
@@ -418,6 +420,7 @@ int main(int argc, char *argv[])
 
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Theme", &theme);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "I18n", &strings);
+    qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Emoji", &emoji);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Prefs", &preferences);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Account", &session);
     qmlRegisterSingletonInstance("Katsodi.App", 1, 0, "Fandoms", &fandoms);

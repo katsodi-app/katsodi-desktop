@@ -20,12 +20,15 @@ Strings::Strings(Preferences *preferences, QObject *parent) : QObject(parent), m
 bool Strings::load(const QByteArray &json)
 {
     const QJsonObject root = QJsonDocument::fromJson(json).object();
-    const QJsonObject ru = root.value(QLatin1StringView("ru")).toObject();
     const QJsonObject en = root.value(QLatin1StringView("en")).toObject();
-    if (ru.isEmpty() || ru.keys() != en.keys())
-        return false;
-    m_tables.insert(QStringLiteral("ru"), ru.toVariantMap());
-    m_tables.insert(QStringLiteral("en"), en.toVariantMap());
+    const QStringList locales = {QStringLiteral("ru"), QStringLiteral("en"), QStringLiteral("pl")};
+    for (const QString &locale : locales) {
+        const QJsonObject table = root.value(locale).toObject();
+        if (table.isEmpty() || table.keys() != en.keys())
+            return false;
+    }
+    for (const QString &locale : locales)
+        m_tables.insert(locale, root.value(locale).toObject().toVariantMap());
     emit changed();
     return true;
 }

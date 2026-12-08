@@ -32,7 +32,7 @@ void RoomListModel::reload()
 void RoomListModel::reloadForYou(const QString &locale)
 {
     const quint64 generation = ++m_forYouGeneration;
-    const QString lang = locale == QLatin1StringView("en") ? QStringLiteral("en") : QStringLiteral("ru");
+    const QString lang = locale == QLatin1StringView("en") || locale == QLatin1StringView("pl") ? locale : QStringLiteral("ru");
     m_api->get(QStringLiteral("/api/native/v1/recommendations?limit=10&locale=") + lang, this,
                [this, generation](const QJsonObject &body, const ApiError *error) {
         if (generation == m_forYouGeneration && !error)
