@@ -256,6 +256,22 @@ void RoomController::load(bool full)
             schedule();
             return;
         }
+        // A quiet poll: nothing changed but the server time, a playing position
+        // extrapolated to it, and the occupancy time the pings refresh.
+        QJsonObject key = body;
+        key.remove(QLatin1StringView("serverTime"));
+        QJsonObject room = key.value(QLatin1StringView("room")).toObject();
+        room.remove(QLatin1StringView("last_occupied_at"));
+        room.remove(QLatin1StringView("inactive_at"));
+        key.insert(QLatin1StringView("room"), room);
+        QJsonObject playback = key.value(QLatin1StringView("playback")).toObject();
+        m_playing = playback.value(QLatin1StringView("state")).toString() == QLatin1StringView("playing");
+        if (!playback.isEmpty()) {
+            playback.remove(QLatin1StringView("position"));
+            key.insert(QLatin1StringView("playback"), playback);
+        }
+        m_quietPolls = key == m_lastKey ? m_quietPolls + 1 : 0;
+        m_lastKey = key;
         applySnapshot(body);
         schedule();
     });
@@ -483,8 +499,15 @@ void RoomController::schedule()
 {
     if (m_roomId.isEmpty() || m_room.closed)
         return;
-    // Same cadence as the website's polling client; slower in low-resource mode.
-    m_poll.start(m_preferences->lowResources() ? 6000 : 3000);
+    // The website's rule (room-sync.ts): every 3 s while something happens or
+    // a shared video plays (a host's pause must arrive quickly), 6 s and then
+    // 10 s while the room stays quiet; doubled in low-resource mode.
+    int delay = 3000;
+    if (!m_playing && m_quietPolls >= 15)
+        delay = 10000;
+    else if (!m_playing && m_quietPolls >= 5)
+        delay = 6000;
+    m_poll.start(m_preferences->lowResources() ? delay * 2 : delay);
 }
 
 void RoomController::ping()

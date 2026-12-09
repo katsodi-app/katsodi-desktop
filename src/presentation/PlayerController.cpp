@@ -12,13 +12,26 @@
 namespace katsodi {
 namespace {
 
-// The room's sync (the same rules on the website and Android): further than
-// seekSeconds from the shared time, a seek; between nudgeSeconds and that, a
-// speed of up to 10 % more or less until the gap closes (no buffering).
-constexpr double seekSeconds = 0.75;
-constexpr double nudgeSeconds = 0.2;
-constexpr double settledSeconds = 0.08;
-constexpr qint64 fixGapMs = 2000;
+// The room's sync (the same rules on the website and in Android's
+// TimelineSync): a gap of a few seconds is fine, since every seek makes the
+// player buffer, and chasing a small gap made players stutter in place.
+// Further than seekSeconds from the shared time while it plays, a seek, at
+// most every fixGapMs, the wait doubling (up to maxFixGapMs) after each seek
+// that did not bring the player within reach; between nudgeSeconds and that,
+// a speed of up to 10 % more or less where the player has one.
+constexpr double seekSeconds = 3.0;
+// While the room is paused everyone stops on nearly the same frame.
+constexpr double pausedSeekSeconds = 1.0;
+constexpr double nudgeSeconds = 1.0;
+constexpr double settledSeconds = 0.3;
+constexpr qint64 fixGapMs = 8000;
+constexpr qint64 maxFixGapMs = 60000;
+// A member's own play or pause is undone at most this often.
+constexpr qint64 revertGapMs = 1000;
+// A player seen in the asked state this long after the ask has reached it.
+constexpr qint64 settleMs = 800;
+// Still loading after this: the stage offers to load again and support.
+constexpr int verySlowMs = 10000;
 constexpr qsizetype maxEventLine = 16 * 1024;
 
 } // namespace
@@ -38,6 +51,15 @@ PlayerController::PlayerController(RoomController *room, Preferences *preference
     connect(&m_slowLoad, &QTimer::timeout, this, [this]() {
         m_loadingLong = m_state == QLatin1StringView("loading");
         pushGeometry();
+    });
+    m_verySlow.setSingleShot(true);
+    m_verySlow.setInterval(verySlowMs);
+    connect(&m_verySlow, &QTimer::timeout, this, [this]() {
+        const bool slow = m_state == QLatin1StringView("loading") || m_state == QLatin1StringView("starting");
+        if (slow != m_loadingSlow) {
+            m_loadingSlow = slow;
+            emit changed();
+        }
     });
     connect(m_room, &RoomController::stateChanged, this, &PlayerController::roomChanged);
     connect(m_room, &RoomController::roomChanged, this, &PlayerController::roomChanged);
@@ -63,6 +85,7 @@ void PlayerController::setState(const QString &state, const QString &errorKey, c
 {
     if (m_state == state && m_errorKey == errorKey && m_errorCode == errorCode)
         return;
+    const bool wasLoading = m_state == QLatin1StringView("loading") || m_state == QLatin1StringView("starting");
     m_state = state;
     m_errorKey = errorKey;
     m_loadingLong = false;
@@ -70,6 +93,15 @@ void PlayerController::setState(const QString &state, const QString &errorKey, c
         m_slowLoad.start();
     else
         m_slowLoad.stop();
+    // Starting, then loading: one 10 s wait from the first of them.
+    const bool loading = state == QLatin1StringView("loading") || state == QLatin1StringView("starting");
+    if (!loading) {
+        m_verySlow.stop();
+        m_loadingSlow = false;
+    } else if (!wasLoading) {
+        m_loadingSlow = false;
+        m_verySlow.start();
+    }
     m_errorCode = errorCode;
     emit changed();
 }
@@ -240,6 +272,9 @@ void PlayerController::roomChanged()
         m_appliedStamp = -1;
         m_rate = 1; // a new player starts at normal speed
         m_measureLead = false;
+        m_misses = 0;
+        m_commanded = -1;
+        m_reached = false;
         ++m_generation;
         setState(QStringLiteral("loading"));
         emit progress();
@@ -346,6 +381,30 @@ void PlayerController::retry()
     roomChanged();
 }
 
+void PlayerController::reload()
+{
+    // A helper that never came up starts anew (its finished handler loads again).
+    if (m_state == QLatin1StringView("starting") && m_helper) {
+        stopHelper();
+        return;
+    }
+    setState(QStringLiteral("off"));
+    m_loadedSource.clear();
+    roomChanged();
+}
+
+QString PlayerController::supportUrl() const
+{
+    return m_origin.resolved(QUrl(QStringLiteral("/contact"))).toString();
+}
+
+void PlayerController::command(bool play)
+{
+    m_commanded = play ? 1 : 0;
+    m_reached = false;
+    m_sinceCommand.start();
+}
+
 void PlayerController::send(const QJsonObject &command)
 {
     if (!m_helper || !m_helper->running())
@@ -425,6 +484,11 @@ void PlayerController::handle(const QJsonObject &event)
     m_sinceLastPosition.start();
     m_lastPosition = position;
     const bool changedPlaying = playing != m_playing;
+    // The player had reached the play or pause this device asked for and then
+    // changed: the person did it (also right after a catch-up seek).
+    const bool own = changedPlaying && m_reached && m_commanded >= 0 && int(playing) != m_commanded;
+    if (m_commanded >= 0 && int(playing) == m_commanded && m_sinceCommand.isValid() && m_sinceCommand.elapsed() >= settleMs)
+        m_reached = true;
     m_playing = playing;
     m_position = std::isfinite(position) && position >= 0 ? position : 0;
     m_duration = std::isfinite(duration) && duration >= 0 ? duration : 0;
@@ -442,6 +506,7 @@ void PlayerController::handle(const QJsonObject &event)
         // when the server has the new track (publishStarted).
         if (m_room->takeAutoplay()) {
             m_suppress.start();
+            command(true);
             send({{QStringLiteral("op"), QStringLiteral("play")}});
             m_publishStart = true;
             publishStarted();
@@ -456,6 +521,7 @@ void PlayerController::handle(const QJsonObject &event)
     if (events.contains(QLatin1StringView("ended")) && m_room->canControl() && m_repeat) {
         // Repeat: the same track from the start, for everyone.
         m_suppress.start();
+        command(true);
         send({{QStringLiteral("op"), QStringLiteral("seek")}, {QStringLiteral("position"), 0}});
         send({{QStringLiteral("op"), QStringLiteral("play")}});
         publish(QStringLiteral("playing"), 0);
@@ -467,69 +533,90 @@ void PlayerController::handle(const QJsonObject &event)
             m_room->playFromQueue(queue.first().toMap().value(QStringLiteral("id")).toString());
         return;
     }
-    if (suppressed())
+    if (!m_ready || (suppressed() && !own))
         return;
     const QString room = m_room->playback();
     const bool roomPlaying = room == QLatin1StringView("playing");
+    double expected = expectedPosition(room, m_room->playbackPosition(), m_receivedAt.isValid() ? m_receivedAt.elapsed() : 0);
+    if (m_duration > 0)
+        expected = std::min(expected, m_duration);
     if (m_room->canControl()) {
         // A host's own actions in the provider's controls become the room's:
-        // a seek, or a play or pause the room does not have yet. A player
-        // that just starts (or stops) along with the room is following it,
-        // and publishing its position would pull everyone back to it.
-        if (jumped || (changedPlaying && (room.isEmpty() || roomPlaying != m_playing))) {
+        // a seek away from where the room is, or a play or pause the room
+        // does not have yet. A player that just starts (or stops) along with
+        // the room is following it, and a jump that lands where the room is
+        // (this device's own catch-up seek finishing late) is not a seek of
+        // the room: publishing either would pull everyone back to it.
+        const bool away = jumped && (room.isEmpty() || std::abs(m_position - expected) > (roomPlaying ? seekSeconds : pausedSeekSeconds));
+        if (away || (changedPlaying && (room.isEmpty() || roomPlaying != m_playing))) {
+            m_commanded = m_playing ? 1 : 0;
+            m_reached = true;
             publish(m_playing ? QStringLiteral("playing") : QStringLiteral("paused"), m_position);
             return;
         }
     }
-    if (room.isEmpty() || !m_ready)
-        return; // no shared timeline yet (independent until a host starts one), or no player yet
-    follow(roomPlaying,
-           expectedPosition(room, m_room->playbackPosition(), m_receivedAt.isValid() ? m_receivedAt.elapsed() : 0),
-           changedPlaying);
+    if (room.isEmpty())
+        return; // no shared timeline yet: independent until a host starts one
+    follow(roomPlaying, expected, changedPlaying, jumped);
 }
 
-void PlayerController::follow(bool roomPlaying, double expected, bool changedPlaying)
+void PlayerController::follow(bool roomPlaying, double expected, bool changedPlaying, bool jumped)
 {
-    if (m_duration > 0)
-        expected = std::min(expected, m_duration);
-    const bool due = !m_sinceDriftFix.isValid() || m_sinceDriftFix.elapsed() > fixGapMs;
+    const bool member = !m_room->canControl();
     // A member's own play or pause: the room's state comes back at once.
     if (roomPlaying != m_playing) {
-        if (m_room->canControl() || (!changedPlaying && !due))
+        if (!member || (!changedPlaying && m_sinceRevert.isValid() && m_sinceRevert.elapsed() < revertGapMs))
             return;
-        m_sinceDriftFix.start();
+        m_sinceRevert.start();
         m_suppress.start();
+        command(roomPlaying);
         setRate(1);
         if (roomPlaying) {
-            m_measureLead = true;
-            send({{QStringLiteral("op"), QStringLiteral("seek")}, {QStringLiteral("position"), expected + m_lead}});
+            if (std::abs(expected - m_position) > seekSeconds) {
+                m_measureLead = true;
+                m_sinceDriftFix.start();
+                send({{QStringLiteral("op"), QStringLiteral("seek")}, {QStringLiteral("position"), expected + m_lead}});
+            }
             send({{QStringLiteral("op"), QStringLiteral("play")}});
         } else {
             send({{QStringLiteral("op"), QStringLiteral("pause")}});
         }
         return;
     }
-    if (!roomPlaying)
+    if (!roomPlaying) {
+        // A member's seek while the room is paused goes back to the room's frame.
+        if (member && jumped && std::abs(expected - m_position) > pausedSeekSeconds) {
+            m_suppress.start();
+            send({{QStringLiteral("op"), QStringLiteral("seek")}, {QStringLiteral("position"), expected}});
+        }
         return;
+    }
     const double drift = expected - m_position; // > 0: behind the room
     if (m_measureLead) {
-        // The first sample after a seek: what the seek missed by is the lead.
+        // The first sample after a seek: what the seek missed by is the lead, and whether it helped.
         m_measureLead = false;
-        if (std::abs(drift) < 3)
+        if (std::abs(drift) < seekSeconds)
             m_lead = std::clamp(m_lead + drift * 0.8, 0.0, 2.0);
+        m_misses = std::abs(drift) > seekSeconds ? m_misses + 1 : 0;
     }
     if (std::abs(drift) > seekSeconds) {
-        if (!due)
+        // A member who moved the player away comes back at once; otherwise seeks wait.
+        const qint64 gap = std::min(maxFixGapMs, fixGapMs << std::min(m_misses, 3));
+        const bool due = !m_sinceDriftFix.isValid() || m_sinceDriftFix.elapsed() >= gap;
+        if (!due && !(member && jumped))
             return;
         m_sinceDriftFix.start();
         m_suppress.start();
+        command(true);
         m_measureLead = true;
         setRate(1);
         send({{QStringLiteral("op"), QStringLiteral("seek")}, {QStringLiteral("position"), expected + m_lead}});
         return;
     }
+    if (std::abs(drift) <= nudgeSeconds)
+        m_misses = 0;
     if (std::abs(drift) > nudgeSeconds)
-        setRate(1 + std::clamp(drift * 0.25, -0.1, 0.1));
+        setRate(1 + std::clamp(drift * 0.05, -0.1, 0.1));
     else if (std::abs(drift) < settledSeconds)
         setRate(1);
 }
@@ -551,13 +638,17 @@ void PlayerController::applyServer()
     const QString state = m_room->playback();
     if (state.isEmpty())
         return; // no shared timeline yet: independent until a host starts one
-    const double expected = expectedPosition(state, m_room->playbackPosition(),
-                                             m_receivedAt.isValid() ? m_receivedAt.elapsed() : 0);
+    double expected = expectedPosition(state, m_room->playbackPosition(),
+                                       m_receivedAt.isValid() ? m_receivedAt.elapsed() : 0);
+    if (m_duration > 0)
+        expected = std::min(expected, m_duration);
     m_suppress.start();
     setRate(1);
     const bool playing = state == QLatin1StringView("playing");
-    if (std::abs(expected - m_position) > seekSeconds) {
+    command(playing);
+    if (std::abs(expected - m_position) > (playing ? seekSeconds : pausedSeekSeconds)) {
         m_measureLead = playing;
+        m_sinceDriftFix.start();
         send({{QStringLiteral("op"), QStringLiteral("seek")}, {QStringLiteral("position"), expected + (playing ? m_lead : 0)}});
     }
     send({{QStringLiteral("op"), playing ? QStringLiteral("play") : QStringLiteral("pause")}});
@@ -591,7 +682,10 @@ void PlayerController::togglePlay()
     if (m_room->canControl()) {
         // Apply locally at once; the published state comes back as an echo.
         m_suppress.start();
+        command(play);
         publish(play ? QStringLiteral("playing") : QStringLiteral("paused"), m_position);
+    } else if (!m_room->playback().isEmpty()) {
+        return; // the room's timeline plays and pauses for its members
     }
     send({{QStringLiteral("op"), play ? QStringLiteral("play") : QStringLiteral("pause")}});
 }

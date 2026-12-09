@@ -22,9 +22,10 @@ class Preferences;
  *   and a visible stage has asked for it; it stops 20 s after the room no
  *   longer needs it, and with the client.
  * - Commands and events travel over the helper's own stdin/stdout pipes.
- * - Shared timeline as on the website: followers apply the server's
- *   play/pause/position (re-seeking past 1.5 s of drift); a host's own
- *   play/pause/seek is published, never the echo of applied server state.
+ * - Shared timeline as on the website and Android: everyone follows the
+ *   server's play/pause/position, seeking only past 3 s of drift (with a
+ *   growing wait while seeks do not help); a host's own play/pause and a
+ *   seek away from the room are published, never the echo of applied state.
  *   A host's finished link plays the next queued one.
  */
 class PlayerController : public QObject {
@@ -35,6 +36,10 @@ class PlayerController : public QObject {
     Q_PROPERTY(QString errorKey READ errorKey NOTIFY changed)
     /** The helper's own code for the last failure ("sdk", "page", "renderer"…), for support. */
     Q_PROPERTY(QString errorCode READ errorCode NOTIFY changed)
+    /** Still loading after 10 s: the stage offers to load again and to contact support. */
+    Q_PROPERTY(bool loadingSlow READ loadingSlow NOTIFY changed)
+    /** The website's contact page, for support. */
+    Q_PROPERTY(QString supportUrl READ supportUrl CONSTANT)
     Q_PROPERTY(bool playing READ playing NOTIFY progress)
     Q_PROPERTY(double position READ position NOTIFY progress)
     Q_PROPERTY(double duration READ duration NOTIFY progress)
@@ -65,6 +70,8 @@ public:
     QString state() const { return m_state; }
     QString errorKey() const { return m_errorKey; }
     QString errorCode() const { return m_errorCode; }
+    bool loadingSlow() const { return m_loadingSlow; }
+    QString supportUrl() const;
     bool playing() const { return m_playing; }
     double position() const { return m_position; }
     double duration() const { return m_duration; }
@@ -84,11 +91,13 @@ public:
      * of the app window; the room draws its own player.
      */
     Q_INVOKABLE void setAudioSurface(QWindow *window);
-    /** Host: publishes play/pause. Others: local play/pause. */
+    /** Host: publishes play/pause. Others: local play/pause only while the room has no timeline. */
     Q_INVOKABLE void togglePlay();
     /** Host only: publishes a new position. */
     Q_INVOKABLE void seek(double seconds);
     Q_INVOKABLE void retry();
+    /** Loads the current source again from the start (a load that hangs). */
+    Q_INVOKABLE void reload();
     bool repeat() const { return m_repeat; }
     void setRepeat(bool on) { if (on != m_repeat) { m_repeat = on; emit repeatChanged(); } }
     QString pageUrl() const { return m_pageUrl; }
@@ -125,8 +134,10 @@ private:
     void pushGeometry();
     bool suppressed() const { return m_suppress.isValid() && m_suppress.elapsed() < 2500; }
     /** Follows the room's timeline: a seek (with the learned lead) or a gentle speed change. */
-    void follow(bool roomPlaying, double expected, bool changedPlaying);
+    void follow(bool roomPlaying, double expected, bool changedPlaying, bool jumped);
     void setRate(double rate);
+    /** Asks the player to play or pause (remembered, so the person's own change tells apart). */
+    void command(bool play);
 
     RoomController *m_room;
     Preferences *m_preferences;
@@ -153,7 +164,15 @@ private:
     double m_lead = 0;
     bool m_measureLead = false;
     double m_rate = 1;
-    QElapsedTimer m_receivedAt, m_suppress, m_sinceLastPosition, m_sinceDriftFix;
+    // Catch-up seeks in a row that left the player out of reach (each doubles the wait).
+    int m_misses = 0;
+    // The play or pause this device last asked for (-1: none), and whether the player has been seen in it since.
+    int m_commanded = -1;
+    bool m_reached = false;
+    QElapsedTimer m_receivedAt, m_suppress, m_sinceLastPosition, m_sinceDriftFix, m_sinceRevert, m_sinceCommand;
+    // Still loading after 10 s: the stage offers a reload and support.
+    QTimer m_verySlow;
+    bool m_loadingSlow = false;
     QString m_pendingState;
     double m_pendingPosition = -1;
     bool m_audio = false; // the helper runs in music mode, off screen

@@ -80,6 +80,7 @@ ColumnLayout {
         Layout.fillHeight: box.full && !box.music
         // A playlist widget (Spotify, SoundCloud set, YouTube playlist) needs room for its list.
         Layout.preferredHeight: picture.Layout.preferredHeight + (bar.visible ? bar.implicitHeight : 0)
+                                + (slowHint.visible ? slowHint.implicitHeight + 12 : 0)
         radius: 16
         color: Theme.c.surfaceElevated
         border.width: 1
@@ -152,6 +153,39 @@ ColumnLayout {
                 }
             }
 
+            // Still loading after 10 s: load again, or ask support. Under the
+            // picture, since the player's window may already cover it.
+            RowLayout {
+                id: slowHint
+                visible: Player.loadingSlow
+                Layout.fillWidth: true
+                Layout.leftMargin: 14
+                Layout.rightMargin: 10
+                Layout.topMargin: 8
+                Layout.bottomMargin: 4
+                spacing: 8
+                Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: I18n.s.playerSlow
+                    color: Theme.c.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 13
+                }
+                KButton {
+                    small: true; kind: "primary"
+                    iconName: "repeat"
+                    text: I18n.s.playerReload
+                    onClicked: Player.reload()
+                }
+                KButton {
+                    small: true; kind: "ghost"
+                    text: I18n.s.playerSupport
+                    onClicked: Links.openExternal(Player.supportUrl)
+                }
+            }
+
             // The control bar: the shared timeline as a thin line on top, then
             // play, volume and time on the left, the view buttons on the right.
             ColumnLayout {
@@ -210,8 +244,10 @@ ColumnLayout {
                         visible: !box.embedOnly
                         flat: true; diameter: 38
                         iconName: Player.playing ? "pause" : "play"
-                        enabled: Player.state === "ready"
-                        tip: Player.playing ? I18n.s.playerPause : I18n.s.playerPlay
+                        // Members follow the room's timeline; they play on their own only before there is one.
+                        enabled: Player.state === "ready" && (Room.canControl || Room.playback === "")
+                        tip: enabled || Room.canControl ? (Player.playing ? I18n.s.playerPause : I18n.s.playerPlay)
+                                                        : I18n.s.playerHostOnly
                         onClicked: Player.togglePlay()
                     }
                     IconButton {

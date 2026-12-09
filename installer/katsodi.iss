@@ -13,7 +13,7 @@
   #error StageDir must point at the staged release folder
 #endif
 #ifndef AppVersion
-  #define AppVersion "0.2.1"
+  #define AppVersion "0.2.2"
 #endif
 #ifndef OutputDir
   #define OutputDir "."

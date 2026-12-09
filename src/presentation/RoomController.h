@@ -301,6 +301,11 @@ private:
     QString botName(const QString &username, const QString &fallback) const;
     ChatModel m_chat;
     QTimer m_poll, m_occupancy;
+    // Polls in a row that brought nothing new, the last answer without what
+    // moves on its own, and whether a shared video plays (schedule()).
+    int m_quietPolls = 0;
+    QJsonObject m_lastKey;
+    bool m_playing = false;
     QString m_roomId, m_errorKey, m_role, m_actionErrorKey;
     QString m_viewer; // the account the current state was loaded for
     RoomRecord m_room;
