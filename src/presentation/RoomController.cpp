@@ -442,13 +442,11 @@ void RoomController::applySnapshot(const QJsonObject &body)
     if (!m_playback.isEmpty()) {
         const double position = playback.value(QLatin1StringView("position")).toDouble();
         const auto updated = parseTimestamp(playback.value(QLatin1StringView("updated_at")).toString());
-        const auto server = parseTimestamp(body.value(QLatin1StringView("serverTime")).toString());
-        double elapsed = 0;
-        // Extrapolate with the server's own clock, never the local one.
-        if (m_playback == QLatin1StringView("playing") && updated && server)
-            elapsed = std::max<qint64>(0, updated->msecsTo(*server)) / 1000.0;
+        // The server already extrapolated a playing position to its response time
+        // (get_room_playback); adding the time since updated_at again put members
+        // ahead by the time since the host's last action.
         if (std::isfinite(position) && position >= 0 && position <= 172800)
-            m_playbackPosition = position + elapsed;
+            m_playbackPosition = position;
         // Changes are told apart by the server's own timestamp.
         if (updated)
             m_playbackStamp = updated->toMSecsSinceEpoch();
