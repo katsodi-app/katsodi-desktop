@@ -196,13 +196,13 @@ There is no iOS version yet.
 
 ## Contributing
 
-Ideas, bug reports and pull requests are welcome in [Issues](https://github.com/katsodi-app/katsodi-desktop/issues). Settings → About → **Copy details** gives the version and system information a bug report needs. Join the community on [Discord](https://discord.gg/hDpZq49wCU).
+Ideas, bug reports and pull requests are welcome in [Issues](https://github.com/katsodi-app/katsodi-desktop/issues); see [CONTRIBUTING.md](./CONTRIBUTING.md), and report security problems privately as [SECURITY.md](./SECURITY.md) describes. Settings → About → **Copy details** gives the version and system information a bug report needs. Join the community on [Discord](https://discord.gg/hDpZq49wCU).
 
 ---
 
 ## License
 
-**The code is released under the [GNU AGPL-3.0](./LICENSE) with additional terms:** keep the author attribution "Based on Katsodi by Veracept" in the interface and the sources, mark a modified version as different from the original, and do not use the Katsodi name or logo. A modified version you distribute or run for others must be open under the same licence.
+**The code is released under the [GNU AGPL-3.0](./LICENSE) with the additional terms in [NOTICE](./NOTICE):** keep the author attribution "Based on Katsodi by Veracept" in the interface and the sources, mark a modified version as different from the original, and do not use the Katsodi name or logo. A modified version you distribute or run for others must be open under the same licence.
 
 - **Covered:** the C++ and QML sources, shaders, build scripts and tests.
 - **Not covered:** fandom posters and other images, and the fonts in `resources/fonts` (SIL Open Font License). Third-party components are listed in `resources/licenses/THIRD-PARTY-NOTICES.txt`; image sources are on [katsodi.watch/credits](https://katsodi.watch/credits).
