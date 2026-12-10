@@ -194,7 +194,7 @@ export function metainfo({ ru, en, pl }) {
 <component type="desktop-application">
   <id>${appId}</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>MIT</project_license>
+  <project_license>AGPL-3.0-only</project_license>
   <name>Katsodi</name>
   <summary>${xml(en.linuxDesktopComment)}</summary>
   <summary xml:lang="ru">${xml(ru.linuxDesktopComment)}</summary>
