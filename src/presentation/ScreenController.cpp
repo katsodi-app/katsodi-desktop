@@ -17,6 +17,7 @@
 #include <QJsonObject>
 #include <QScreen>
 #include <QUrl>
+#include <QPainter>
 #include <QVideoFrame>
 #include <QWindow>
 #include <thread>
@@ -119,7 +120,13 @@ ScreenController::ScreenController(ApiClient *api, RoomController *room, Prefere
         }
         setState(QStringLiteral("off"));
     });
+    connect(m_engine, &ScreenEngine::remoteScreenNamed, this, [this](const QString &name) {
+        m_remoteTrack = name;
+        emit pictureChanged();
+    });
     connect(m_engine, &ScreenEngine::remoteScreenChanged, this, [this](bool present, QSize size) {
+        if (present != m_remote && !m_sharing)
+            resetPicture();
         m_remote = present;
         if (present && size.height() > 0)
             m_remoteAspect = qreal(size.width()) / size.height();
@@ -220,7 +227,94 @@ void ScreenController::setFramesPerSecond(int value)
     }
 }
 
-void ScreenController::setPreviewSink(QVideoSink *sink) { m_previewSink = sink; }
+void ScreenController::setPreviewSink(QVideoSink *sink)
+{
+    m_previewSink = sink;
+    if (sink)
+        connect(sink, &QVideoSink::videoFrameChanged, this, &ScreenController::sampleOwn, Qt::UniqueConnection);
+}
+
+qreal ScreenController::pictureAspect() const
+{
+    const QSize size = m_frameSize.isEmpty() ? QSize(16, 9) : m_frameSize;
+    const QRectF crop = m_crop.current();
+    return qreal(size.width()) * crop.width() / (qreal(size.height()) * crop.height());
+}
+
+QString ScreenController::pictureDevice() const
+{
+    return picture::device(m_sharing ? QString() : m_remoteTrack, pictureAspect());
+}
+
+void ScreenController::samplePicture(const QVideoFrame &frame, bool own)
+{
+    // Only the picture on screen: the presenter's own, or the one received.
+    if (own != m_sharing || !frame.isValid() || frame.width() <= 0 || frame.height() <= 0)
+        return;
+    if (m_sinceSample.isValid() && m_sinceSample.elapsed() < 900)
+        return;
+    m_sinceSample.start();
+    const QSize size = frame.size();
+    const int width = 96;
+    const int height = std::clamp(int(qRound(qreal(width) * size.height() / size.width())), 8, 220);
+    const QImage sample = frame.toImage().scaled(width, height, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+    if (sample.isNull())
+        return;
+    const auto reading = picture::read(sample);
+    const QRectF before = m_crop.current();
+    m_crop.push(picture::barsCrop(reading, sample.size()));
+    bool moved = before != m_crop.current() || size != m_frameSize;
+    m_frameSize = size;
+    if (!reading.box.isEmpty()) {
+        QVariantList colors;
+        for (const QColor &color : reading.colors)
+            colors.append(picture::ambient(color));
+        moved = moved || colors != m_ambient;
+        m_ambient = colors;
+    }
+    if (moved)
+        emit pictureChanged();
+}
+
+void ScreenController::captureSample(const QString &kind)
+{
+    if (qEnvironmentVariableIsEmpty("KATSODI_CAPTURE"))
+        return;
+    // An upright phone screen inside a sideways frame (bars left and right),
+    // or a whole computer screen; coloured so the ambient light shows.
+    const bool phone = kind == QLatin1StringView("phone");
+    QImage image(phone ? QSize(2400, 1080) : QSize(1920, 1080), QImage::Format_RGB32);
+    image.fill(Qt::black);
+    QPainter painter(&image);
+    const QRect picture = phone ? QRect(936, 0, 528, 1080) : image.rect();
+    QLinearGradient gradient(picture.topLeft(), picture.topRight());
+    gradient.setColorAt(0, phone ? QColor(0xd0, 0x20, 0x20) : QColor(0x1f, 0x8a, 0x4c));
+    gradient.setColorAt(1, phone ? QColor(0x20, 0x40, 0xe0) : QColor(0xe0, 0xa0, 0x20));
+    painter.fillRect(picture, gradient);
+    painter.end();
+    m_remoteTrack = phone ? QStringLiteral("demo-phone") : QStringLiteral("demo");
+    m_remote = true;
+    m_remoteAspect = qreal(image.width()) / image.height();
+    resetPicture();
+    emit changed();
+    m_sampleFrames.setInterval(300);
+    disconnect(&m_sampleFrames, nullptr, this, nullptr);
+    connect(&m_sampleFrames, &QTimer::timeout, this, [this, image] {
+        m_remote = true;
+        if (m_remoteSink)
+            m_remoteSink->setVideoFrame(QVideoFrame(image));
+        emit changed();
+    });
+    m_sampleFrames.start();
+}
+
+void ScreenController::resetPicture()
+{
+    m_crop.reset();
+    m_sinceSample.invalidate();
+    m_frameSize = {};
+    emit pictureChanged();
+}
 
 bool ScreenController::presenter() const
 {
@@ -242,7 +336,13 @@ void ScreenController::setWanted(bool wanted)
     roomChanged();
 }
 
-void ScreenController::setVideoSink(QVideoSink *sink) { m_engine->setVideoSink(sink); }
+void ScreenController::setVideoSink(QVideoSink *sink)
+{
+    m_engine->setVideoSink(sink);
+    m_remoteSink = sink;
+    if (sink)
+        connect(sink, &QVideoSink::videoFrameChanged, this, &ScreenController::sampleRemote, Qt::UniqueConnection);
+}
 
 void ScreenController::roomChanged()
 {
@@ -456,6 +556,7 @@ void ScreenController::share(int index)
     }
     m_shareProcess = source.kind == ShareSource::Kind::Window ? windowProcess(source.window) : 0;
     m_sharing = true;
+    resetPicture();
     m_publishStarted = false;
     m_sinceFrame.invalidate();
     setState(m_state); // clears an earlier error
@@ -498,6 +599,8 @@ void ScreenController::stopCapture()
 {
     const bool was = m_sharing;
     m_sharing = false;
+    if (was)
+        resetPicture();
     m_screenCapture.stop();
     m_windowCapture.stop();
     m_capture.setScreenCapture(nullptr);
@@ -631,6 +734,7 @@ void ScreenController::beginBrowser()
     }
     m_browserSession = true;
     m_sharing = true;
+    resetPicture();
     m_publishStarted = false;
     m_controllers.clear();
     m_controlAll = false;

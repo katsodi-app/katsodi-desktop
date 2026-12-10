@@ -218,6 +218,63 @@ private slots:
         QVERIFY(!parseTimestamp(QStringLiteral("not a date")).has_value());
     }
 
+    void musicRoomsWhereEveryonePlaysTheirOwn()
+    {
+        // music_mode (migration 3400): absent or unknown means one shared player.
+        QJsonObject music = roomJson();
+        music.insert("format", "music");
+        QCOMPARE(parseRoom(music)->musicMode, QStringLiteral("synced"));
+        music.insert("music_mode", "own");
+        QCOMPARE(parseRoom(music)->musicMode, QStringLiteral("own"));
+        music.insert("music_mode", "party");
+        QCOMPARE(parseRoom(music)->musicMode, QStringLiteral("synced"));
+        music.insert("music_mode", "own");
+
+        // The next track: in order, nothing after the last when a track ends, the first again on Next.
+        const QString a = QStringLiteral("60000000-0000-4000-8000-000000000001"), b = QStringLiteral("60000000-0000-4000-8000-000000000002");
+        const QVariantList queue{QVariantMap{{"id", a}, {"url", "https://soundcloud.com/x/a"}},
+                                 QVariantMap{{"id", b}, {"url", "https://soundcloud.com/x/b"}}};
+        QCOMPARE(RoomController::nextOwnTrack(queue, QString(), false).value("id").toString(), a);
+        QCOMPARE(RoomController::nextOwnTrack(queue, a, false).value("id").toString(), b);
+        QVERIFY(RoomController::nextOwnTrack(queue, b, false).isEmpty());
+        QCOMPARE(RoomController::nextOwnTrack(queue, b, true).value("url").toString(), QStringLiteral("https://soundcloud.com/x/a"));
+        QVERIFY(RoomController::nextOwnTrack({}, a, true).isEmpty());
+
+        // In the room: the shared timeline is not followed, a member drives their own player.
+        ApiClient api(QUrl(QStringLiteral("http://127.0.0.1:9")));
+        Preferences preferences(QStringLiteral("Katsodi Test"));
+        Session session(&api, CredentialStore(QStringLiteral("Katsodi Test/session")));
+        RoomController room(&api, &session, &preferences);
+        QJsonObject body = QJsonDocument::fromJson(joinedSnapshot()).object();
+        music.insert("url", "https://soundcloud.com/x/shared");
+        body.insert("room", music);
+        body.insert("queue", QJsonArray{QJsonObject{{"id", a}, {"url", "https://soundcloud.com/x/a"}}});
+        body.insert("playback", QJsonObject{{"state", "playing"}, {"position", 12}, {"updated_at", "2026-11-13T12:00:00Z"},
+                                            {"source_url", "https://soundcloud.com/x/shared"}});
+        room.applySnapshot(body);
+        QVERIFY(room.ownMusic());
+        QVERIFY(!room.canControl());
+        QVERIFY(room.playerControl());
+        QVERIFY(room.playback().isEmpty());
+        QVERIFY(room.source().isEmpty()); // nothing chosen here yet
+        QVERIFY(!room.setPlayback(QStringLiteral("playing"), 1));
+        room.playOwn(a);
+        QCOMPARE(room.source(), QStringLiteral("https://soundcloud.com/x/a"));
+        QCOMPARE(room.ownItem(), a);
+        QCOMPARE(room.syncKind(), QStringLiteral("soundcloud"));
+        room.ownEnded(); // the last track ended: music stops
+        QVERIFY(room.source().isEmpty());
+
+        // Back to one shared player: the room's track and timeline again.
+        music.insert("music_mode", "synced");
+        body.insert("room", music);
+        room.applySnapshot(body);
+        QVERIFY(!room.ownMusic());
+        QVERIFY(!room.playerControl());
+        QCOMPARE(room.source(), QStringLiteral("https://soundcloud.com/x/shared"));
+        QCOMPARE(room.playback(), QStringLiteral("playing"));
+    }
+
     void chatAppliesDeltasPrecisely()
     {
         ChatModel model;

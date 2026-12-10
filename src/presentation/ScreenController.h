@@ -1,5 +1,6 @@
 #pragma once
 
+#include "domain/ScreenPicture.h"
 #include "media/ScreenEngine.h"
 #include "platform/ProcessAudio.h"
 #include "platform/ShareSources.h"
@@ -9,6 +10,7 @@
 #include <QMediaCaptureSession>
 #include <QObject>
 #include <QPointer>
+#include <QRectF>
 #include <QScreenCapture>
 #include <QTimer>
 #include <QHash>
@@ -50,6 +52,16 @@ class ScreenController : public QObject {
     /** A presenter's screen is being received. */
     Q_PROPERTY(bool remote READ remote NOTIFY changed)
     Q_PROPERTY(qreal remoteAspect READ remoteAspect NOTIFY changed)
+    /**
+     * The shown picture: the part of the frame that is picture (black bars
+     * cut off, fractions of the frame), its shape after the cut, the frame
+     * it gets ("phone" or "monitor") and three glow colours (left, middle,
+     * right) for the stage, from a small copy about once a second.
+     */
+    Q_PROPERTY(QRectF pictureCrop READ pictureCrop NOTIFY pictureChanged)
+    Q_PROPERTY(qreal pictureAspect READ pictureAspect NOTIFY pictureChanged)
+    Q_PROPERTY(QString pictureDevice READ pictureDevice NOTIFY pictureChanged)
+    Q_PROPERTY(QVariantList ambient READ ambient NOTIFY pictureChanged)
     /** This client is capturing and publishing its screen. */
     Q_PROPERTY(bool sharing READ sharing NOTIFY changed)
     /** The current running demo is this viewer's: it may share. */
@@ -138,6 +150,10 @@ public:
     /** The colour of a person's marks, the same as on the website. */
     Q_INVOKABLE QString drawColor(const QString &author) const;
     QVariantList marks() const { return m_marks.toVariantList(); }
+    QRectF pictureCrop() const { return m_crop.current(); }
+    qreal pictureAspect() const;
+    QString pictureDevice() const;
+    QVariantList ambient() const { return m_ambient; }
     bool canDraw() const;
     bool canModerateDrawing() const;
     bool drawingOpen() const;
@@ -147,6 +163,8 @@ public:
     /** The room screen is shown: watching is wanted (decoding costs CPU). */
     Q_INVOKABLE void setWanted(bool wanted);
     Q_INVOKABLE void setVideoSink(QVideoSink *sink);
+    /** Development capture only: a made-up received screen, "phone" or "monitor". */
+    Q_INVOKABLE void captureSample(const QString &kind);
     Q_INVOKABLE void refreshSources();
     /** Presenter: start capturing sources[index] and publishing it. */
     Q_INVOKABLE void share(int index);
@@ -186,6 +204,7 @@ signals:
     void qualityChanged();
     void controlChanged();
     void audioChanged();
+    void pictureChanged();
 
 private:
     void roomChanged();
@@ -193,6 +212,11 @@ private:
     void disconnectDemo();
     void beat();
     void onFrame(const QVideoFrame &frame);
+    /** Reads the shown picture (bars, colours) from one frame, about once a second. */
+    void samplePicture(const QVideoFrame &frame, bool own);
+    void resetPicture();
+    void sampleOwn(const QVideoFrame &frame) { samplePicture(frame, true); }
+    void sampleRemote(const QVideoFrame &frame) { samplePicture(frame, false); }
     void stopCapture();
     void post(const QString &suffix, const QJsonObject &body, bool remove = false);
     void setState(const QString &state, const QString &errorKey = {});
@@ -252,6 +276,14 @@ private:
     bool m_shareAudio = true, m_remoteAudio = false, m_remoteAudioMuted = false;
     QString m_audioState = QStringLiteral("off");
     quint32 m_shareProcess = 0; // the shared window's process (0: a screen)
+    // The shown picture.
+    picture::CropTracker m_crop;
+    QElapsedTimer m_sinceSample;
+    QSize m_frameSize;
+    QString m_remoteTrack;
+    QPointer<QVideoSink> m_remoteSink;
+    QTimer m_sampleFrames; // development capture only
+    QVariantList m_ambient;
 };
 
 } // namespace katsodi

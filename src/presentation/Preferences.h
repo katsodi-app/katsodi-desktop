@@ -73,6 +73,10 @@ public:
     /** A music room's loaded playlist on this device: { title, cover, owner } or empty. */
     QVariantMap roomPlaylist(const QString &roomId) const;
     void setRoomPlaylist(const QString &roomId, const QVariantMap &playlist);
+    /** "Everyone their own" music rooms: { item, url } this device plays in a room (never sent anywhere). */
+    QVariantMap ownTrack(const QString &roomId) const;
+    /** An empty map forgets it. */
+    void setOwnTrack(const QString &roomId, const QVariantMap &track);
 
     QRect windowGeometry() const;
     bool windowMaximized() const;

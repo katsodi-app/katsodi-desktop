@@ -203,13 +203,18 @@ ColumnLayout {
                     padding: 0
                     from: 0
                     to: Math.max(1, Player.duration)
-                    enabled: Room.canControl && Player.duration > 0 && Player.state === "ready"
+                    enabled: Room.playerControl && Player.duration > 0 && Player.state === "ready"
                     value: pressed ? value : Player.position
                     onPressedChanged: if (!pressed) Player.seek(value)
                     hoverEnabled: true
-                    ToolTip.visible: hovered && !Room.canControl
-                    ToolTip.delay: 450
-                    ToolTip.text: I18n.s.playerHostOnly
+                    // Below the line: the player above is a native window that hides tips.
+                    ToolTip {
+                        visible: seek.hovered && !Room.playerControl
+                        delay: 450
+                        text: I18n.s.playerHostOnly
+                        x: (seek.width - implicitWidth) / 2
+                        y: seek.height + 4
+                    }
                     Accessible.name: I18n.s.stageSource
                     background: Rectangle {
                         x: seek.leftPadding
@@ -245,14 +250,16 @@ ColumnLayout {
                         flat: true; diameter: 38
                         iconName: Player.playing ? "pause" : "play"
                         // Members follow the room's timeline; they play on their own only before there is one.
-                        enabled: Player.state === "ready" && (Room.canControl || Room.playback === "")
-                        tip: enabled || Room.canControl ? (Player.playing ? I18n.s.playerPause : I18n.s.playerPlay)
+                        enabled: Player.state === "ready" && (Room.playerControl || Room.playback === "")
+                        tipSide: "right"
+                        tip: enabled || Room.playerControl ? (Player.playing ? I18n.s.playerPause : I18n.s.playerPlay)
                                                         : I18n.s.playerHostOnly
                         onClicked: Player.togglePlay()
                     }
                     IconButton {
                         flat: true; diameter: 38
                         iconName: Player.volume === 0 ? "volumeOff" : "volume"
+                        tipSide: "right"
                         tip: I18n.s.playerVolume
                         onClicked: Player.volume = Player.volume === 0 ? 80 : 0
                     }
@@ -303,14 +310,14 @@ ColumnLayout {
                     }
                     Item { Layout.fillWidth: true; visible: !(box.embedOnly || (Room.playback === "" && Player.state === "ready")) }
                     IconButton {
-                        flat: true; diameter: 38
+                        flat: true; diameter: 38; tipSide: "left"
                         iconName: box.chatHidden ? "chat" : "theater"
                         tip: box.chatHidden ? I18n.s.chatShow : I18n.s.chatHide
                         onClicked: box.chatToggled()
                     }
                     IconButton {
-                        flat: true; diameter: 38
-                        iconName: box.full ? "restore" : "expand"
+                        flat: true; diameter: 38; tipSide: "left"
+                        iconName: box.full ? "collapse" : "expand"
                         tip: box.full ? I18n.s.stageExitFull : I18n.s.stageFull
                         onClicked: box.fullToggled()
                     }

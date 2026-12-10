@@ -62,6 +62,8 @@ signals:
     void ended(quint64 generation, katsodi::ScreenEngine::Ended reason);
     /** Whether a remote screen is being received. */
     void remoteScreenChanged(bool present, QSize size);
+    /** The received screen track's name (the Android app names its own "demo-phone"). */
+    void remoteScreenNamed(const QString &name);
     void publishingChanged(bool publishing);
     void publishFailed();
     /** A message from a participant on one of the two topics above. */

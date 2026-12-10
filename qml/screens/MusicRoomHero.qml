@@ -49,14 +49,18 @@ Item {
     // The playlist as one list: what played (oldest first), what plays, what comes.
     readonly property var rows: {
         const out = []
-        const played = Room.history
+        // "Everyone their own": the queue stays as it is; the track playing
+        // here is marked in it, and nothing of the room's history applies.
+        const own = Room.ownMusic
+        const played = own ? [] : Room.history
         for (let i = played.length - 1; i >= 0; --i)
             out.push({ key: "h" + i, id: "", url: played[i].url, info: played[i].media || {}, state: "played",
                        addedBy: "", addedById: "", mine: false })
-        if (hero.shared)
+        if (hero.shared && !own)
             out.push({ key: "now", id: "", url: Room.source, info: Room.media, state: "now", addedBy: "", addedById: "", mine: false })
         for (const item of Room.queue)
-            out.push({ key: item.id, id: item.id, url: item.url, info: hero.details[item.id] || {}, state: "next",
+            out.push({ key: item.id, id: item.id, url: item.url, info: hero.details[item.id] || {},
+                       state: own && item.id === Room.ownItem ? "now" : "next",
                        addedBy: item.addedBy || "", addedById: item.addedById || "", mine: item.mine })
         return out
     }
@@ -262,18 +266,20 @@ Item {
             Layout.leftMargin: hero.narrow ? 18 : 28
             Layout.rightMargin: hero.narrow ? 18 : 28
             spacing: 10
-            // Play all: the first track for everyone (or pause / resume what plays).
+            // Play all: the first track for everyone, or for oneself in an "own"
+            // room (or pause / resume what plays).
             AbstractButton {
                 id: playAll
                 implicitHeight: 44
                 implicitWidth: playRow.implicitWidth + 36
                 hoverEnabled: true
                 enabled: Room.joined && (hero.shared ? Player.state === "ready"
-                                                     : (Room.canControl && !Room.queueing && (Room.queue.length > 0 || Room.sourceIsPlaylist)))
+                                                     : (Room.playerControl && !Room.queueing
+                                                        && (Room.queue.length > 0 || (!Room.ownMusic && Room.sourceIsPlaylist))))
                 opacity: enabled ? 1 : 0.5
                 onClicked: {
                     if (hero.shared) Player.togglePlay()
-                    else if (Room.queue.length > 0) Room.playFromQueue(Room.queue[0].id)
+                    else if (Room.queue.length > 0) Room.playItem(Room.queue[0].id)
                     else Room.queueSourceTracks()
                 }
                 background: Rectangle { radius: 10; color: playAll.hovered ? Qt.darker(K.text, 1.08) : K.text }
@@ -356,6 +362,35 @@ Item {
             }
         }
 
+        // Owner and moderators: one shared player, or everyone their own (migration 3400).
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: hero.narrow ? 18 : 28
+            Layout.rightMargin: hero.narrow ? 18 : 28
+            Layout.topMargin: 10
+            visible: Room.canControl
+            spacing: 8
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 1
+                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: I18n.s.musicModeSetting; color: K.text
+                       font.family: Theme.fontFamily; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: I18n.s.musicModeSettingHint; color: K.muted
+                       font.family: Theme.fontFamily; font.pixelSize: 12; wrapMode: Text.WordWrap }
+            }
+            Repeater {
+                model: ["synced", "own"]
+                delegate: GlassButton {
+                    required property string modelData
+                    iconName: modelData === "own" ? "headphones" : "friends"
+                    text: modelData === "own" ? I18n.s.musicModeOwn : I18n.s.musicModeSynced
+                    on: Room.musicMode === modelData
+                    enabled: !Room.musicModeSaving && Room.musicMode !== modelData
+                    onClicked: Room.setMusicMode(modelData)
+                }
+            }
+        }
+
         // What just happened (a load, an error) or why nothing plays.
         Text {
             textFormat: Text.PlainText
@@ -366,6 +401,7 @@ Item {
             visible: text !== ""
             text: Room.actionErrorKey ? (I18n.s[Room.actionErrorKey] || I18n.s.errorServer)
                   : Player.state === "error" ? (I18n.s[Player.errorKey] || I18n.s.playerFailed)
+                  : Room.ownMusic && Room.joined ? (Room.source ? I18n.s.ownMusicHint : I18n.s.ownMusicEmpty)
                   : Room.sourceIsPlaylist && Room.queue.length === 0 && Room.joined ? I18n.s.musicRoomPlaylistHint
                   : Room.syncKind === "spotify" ? I18n.s.musicRoomSpotifyNote : ""
             color: Room.actionErrorKey || Player.state === "error" ? Theme.c.danger : K.muted
@@ -404,7 +440,7 @@ Item {
                 id: row
                 required property var modelData
                 readonly property bool current: modelData.state === "now"
-                readonly property bool canPlay: Room.canControl && !current && !Room.queueing
+                readonly property bool canPlay: Room.playerControl && !current && (Room.ownMusic || !Room.queueing)
                 width: list.width - 14
                 height: 62
                 radius: 12
@@ -415,7 +451,7 @@ Item {
                 TapHandler {
                     onTapped: {
                         if (!row.canPlay) return
-                        if (row.modelData.id) Room.playFromQueue(row.modelData.id)
+                        if (row.modelData.id) Room.playItem(row.modelData.id)
                         else Room.playNow(row.modelData.url)
                     }
                 }
@@ -431,7 +467,7 @@ Item {
                         Accessible.name: I18n.s.musicRoomOpenPlayer
                         onClicked: {
                             if (!row.current && row.canPlay) {
-                                if (row.modelData.id) Room.playFromQueue(row.modelData.id)
+                                if (row.modelData.id) Room.playItem(row.modelData.id)
                                 else Room.playNow(row.modelData.url)
                             }
                             hero.nowPlayingRequested(false)
@@ -505,7 +541,7 @@ Item {
                         font.features: { "tnum": 1 }
                     }
                     IconButton {
-                        visible: row.modelData.id !== "" && (Room.canControl || row.modelData.mine)
+                        visible: row.modelData.id !== "" && (Room.canControl || row.modelData.mine || Room.ownMusic)
                         opacity: over.hovered ? 1 : 0.45
                         flat: true
                         diameter: 34
@@ -514,9 +550,9 @@ Item {
                         onClicked: rowMenu.popup()
                         Menu {
                             id: rowMenu
-                            MenuItem { text: I18n.s.queuePlayNow; enabled: row.canPlay; onTriggered: Room.playFromQueue(row.modelData.id) }
+                            MenuItem { text: Room.ownMusic ? I18n.s.playForMe : I18n.s.queuePlayNow; enabled: row.canPlay; onTriggered: Room.playItem(row.modelData.id) }
                             MenuItem { text: I18n.s.stageOpenSource; onTriggered: Links.openExternal(row.modelData.url) }
-                            MenuItem { text: I18n.s.queueRemove; enabled: !Room.queueing; onTriggered: Room.removeFromQueue(row.modelData.id) }
+                            MenuItem { text: I18n.s.queueRemove; enabled: !Room.queueing && (Room.canControl || row.modelData.mine); onTriggered: Room.removeFromQueue(row.modelData.id) }
                         }
                     }
                 }
@@ -614,7 +650,10 @@ Item {
                                 textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 visible: text !== ""
-                                text: hero.shared ? (Room.media.author || "") : ""
+                                // "Everyone their own": what plays is this person's alone.
+                                text: !hero.shared ? (Room.ownMusic && Room.joined ? I18n.s.ownMusicEmpty : "")
+                                      : Room.ownMusic ? [I18n.s.playingForMe, Room.media.author || ""].filter((t) => t !== "").join(" · ")
+                                      : (Room.media.author || "")
                                 color: K.muted
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 12
@@ -633,22 +672,22 @@ Item {
                             flat: true; diameter: 38; iconScale: 0.55
                             iconName: "previous"
                             tip: I18n.s.musicRoomPrevious
-                            enabled: Room.canControl && (Room.history.length > 0 || (hero.shared && Player.position > 3))
+                            enabled: Room.playerControl && ((!Room.ownMusic && Room.history.length > 0) || (hero.shared && Player.position > 3))
                             onClicked: Player.position > 3 && hero.shared ? Player.seek(0) : Room.previous()
                         }
                         PlayButton {
                             diameter: 46
                             playing: hero.shared && Player.playing
-                            enabled: hero.shared ? Player.state === "ready" : (Room.canControl && Room.queue.length > 0 && !Room.queueing)
+                            enabled: hero.shared ? Player.state === "ready" : (Room.playerControl && Room.queue.length > 0 && !Room.queueing)
                             Accessible.name: Player.playing ? I18n.s.playerPause : I18n.s.playerPlay
-                            onClicked: hero.shared ? Player.togglePlay() : Room.playFromQueue(Room.queue[0].id)
+                            onClicked: hero.shared ? Player.togglePlay() : Room.playNext()
                         }
                         IconButton {
                             flat: true; diameter: 38; iconScale: 0.55
                             iconName: "next"
                             tip: I18n.s.musicRoomNext
-                            enabled: Room.canControl && Room.queue.length > 0 && !Room.queueing
-                            onClicked: Room.playFromQueue(Room.queue[0].id)
+                            enabled: Room.playerControl && Room.queue.length > 0 && !Room.queueing
+                            onClicked: Room.playNext()
                         }
                     }
                     RowLayout {
@@ -663,7 +702,7 @@ Item {
                             implicitHeight: 12
                             fill: K.text
                             // Hosts move the shared timeline; members follow it.
-                            enabled: Room.canControl && Player.duration > 0
+                            enabled: Room.playerControl && Player.duration > 0
                             value: Player.duration > 0 ? Player.position / Player.duration : 0
                             onMoved: (v) => Player.seek(v * Player.duration)
                         }

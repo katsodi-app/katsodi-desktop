@@ -83,7 +83,14 @@ ApplicationWindow {
         } else if (name === "sample") {
             // Development capture only: a made-up room (RoomController.captureSample).
             navigate("room", "")
-            Qt.callLater(() => Room.captureSample(id || "video"))
+            Qt.callLater(() => {
+                Room.captureSample(id || "video")
+                // "demo-phone" / "demo-monitor": a received screen on the demo stage.
+                if ((id || "").startsWith("demo-")) {
+                    Demo.captureSample(id.slice(5))
+                    Qt.callLater(() => { if (screen.item && screen.item.captureDemo) screen.item.captureDemo("stage", "demo") })
+                }
+            })
         } else if (name === "tips") {
             // Development capture only: the themed menu and tooltip.
             styleMenu.popup(rail.width + 380, 300)

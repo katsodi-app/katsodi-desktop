@@ -124,19 +124,30 @@ void RoomListModel::setQuery(const QString &query)
 void RoomListModel::createShared(const QVariantMap &input)
 {
     QJsonObject body;
+    // musicMode: music rooms only (migration 3400). Only "own" is sent: synced is
+    // what the server does without it, and a server from before the mode
+    // refuses the field, which would stop every music room being created.
     for (const char *key : {"name", "description", "format", "visibility", "url", "art", "fandomId"}) {
         const QString value = input.value(QLatin1StringView(key)).toString();
         if (!value.isEmpty() || QLatin1StringView(key) == QLatin1StringView("description")
             || QLatin1StringView(key) == QLatin1StringView("url"))
             body.insert(QLatin1StringView(key), value.trimmed());
     }
+    if (input.value(QStringLiteral("musicMode")).toString() == QLatin1StringView("own")
+        && body.value(QLatin1StringView("format")).toString() == QLatin1StringView("music"))
+        body.insert(QStringLiteral("musicMode"), QStringLiteral("own"));
     if (!body.contains(QLatin1StringView("art")))
         body.insert(QStringLiteral("art"), QStringLiteral("orbit"));
     // Not idempotent: no automatic resend after an ambiguous failure.
+    const bool own = body.value(QLatin1StringView("musicMode")).toString() == QLatin1StringView("own");
     m_api->post(QStringLiteral("/api/native/v1/rooms"), body, this,
-                [this](const QJsonObject &reply, const ApiError *error) {
+                [this, own](const QJsonObject &reply, const ApiError *error) {
         if (error) {
-            emit createFailed(error->messageKey);
+            // "Everyone their own" before migration 3400 (unavailable), or on a
+            // server from before the mode, which refuses the field (invalid_request).
+            const bool noMode = own && (error->code == QLatin1StringView("unavailable")
+                                        || error->code == QLatin1StringView("invalid_request"));
+            emit createFailed(noMode ? QStringLiteral("musicModeUnavailable") : error->messageKey);
             return;
         }
         const QString id = reply.value(QLatin1StringView("id")).toString();

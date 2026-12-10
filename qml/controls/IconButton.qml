@@ -23,9 +23,23 @@ AbstractButton {
     Accessible.name: tip
     Accessible.role: Accessible.Button
 
-    ToolTip.visible: hovered && tip.length > 0
+    /**
+     * Where the tip shows: "above" (the usual), or "left" / "right", level
+     * with the button, for buttons right under the player: the player is a native
+     * window that would hide a tip drawn over it.
+     */
+    property string tipSide: "above"
+
+    ToolTip.visible: hovered && tip.length > 0 && tipSide === "above"
     ToolTip.delay: 450
     ToolTip.text: tip
+    ToolTip {
+        visible: control.hovered && control.tip.length > 0 && control.tipSide !== "above"
+        delay: 450
+        text: control.tip
+        x: control.tipSide === "left" ? -implicitWidth - 6 : control.width + 6
+        y: (control.height - implicitHeight) / 2
+    }
 
     scale: down ? 0.92 : 1
     Behavior on scale { NumberAnimation { duration: K.fast; easing.type: K.easing } }

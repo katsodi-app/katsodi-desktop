@@ -131,6 +131,10 @@ void RoomController::captureSample(const QString &format)
                              {"closed_at", QJsonValue::Null}, {"created_at", "2026-11-20T10:00:00.000+00:00"}, {"fandom_id", QJsonValue::Null}}},
         {"joined", true}, {"members", members}, {"profiles", profiles}, {"messages", messages}, {"queue", queue}, {"bots", bots},
         {"site", QJsonValue()},
+        // "demo-phone" / "demo-monitor": someone is showing a screen (ScreenController.captureSample).
+        {"demo", format.startsWith(QLatin1StringView("demo"))
+                     ? QJsonValue(QJsonObject{{"status", "live"}, {"user_id", others[0]}, {"seen_at", now}, {"url", QJsonValue()}})
+                     : QJsonValue()},
         {"playback", QJsonObject{{"state", "paused"}, {"position", 42.0}, {"updated_at", now},
                                  {"source_url", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}}},
         {"serverTime", now}});
@@ -191,6 +195,10 @@ void RoomController::close()
     m_importedSources.clear();
     m_optimisticUrl.clear();
     m_optimisticItem.clear();
+    m_ownUrl.clear();
+    m_ownItem.clear();
+    m_ownLoadedFor.clear();
+    m_musicModeSaving = false;
     m_tracks.clear();
     m_tracksBusy = false;
     ++m_tracksVersion;
@@ -290,7 +298,20 @@ void RoomController::applySnapshot(const QJsonObject &body)
     const QString previousUrl = m_room.url;
     const QVariantMap previousMedia = m_media;
     m_room = *room;
-    if (!m_optimisticUrl.isEmpty()) {
+    if (ownMusic()) {
+        // Everyone their own: the shared track is not followed here; this
+        // device's track (remembered per room) plays instead.
+        m_optimisticUrl.clear();
+        m_optimisticItem.clear();
+        if (m_ownLoadedFor != m_roomId) {
+            m_ownLoadedFor = m_roomId;
+            const QVariantMap saved = m_preferences->ownTrack(m_roomId);
+            const QString url = saved.value(QStringLiteral("url")).toString();
+            const QString item = saved.value(QStringLiteral("item")).toString();
+            m_ownUrl = isAcceptableSource(url) && url.size() <= 2048 ? url : QString();
+            m_ownItem = !m_ownUrl.isEmpty() && isUuid(item) ? item.toLower() : QString();
+        }
+    } else if (!m_optimisticUrl.isEmpty()) {
         if (m_room.url == m_optimisticUrl || m_optimisticAge.elapsed() > 8000) {
             m_optimisticUrl.clear();
             m_optimisticItem.clear();
@@ -299,7 +320,7 @@ void RoomController::applySnapshot(const QJsonObject &body)
         }
     }
     // Someone else changed the track: what played goes into history.
-    if (m_optimisticUrl.isEmpty() && m_room.url != previousUrl)
+    if (!ownMusic() && m_optimisticUrl.isEmpty() && m_room.url != previousUrl)
         rememberSource(previousUrl, previousMedia);
     m_errorKey = room->closed ? QStringLiteral("roomClosed") : QString();
     m_joined = body.value(QLatin1StringView("joined")).toBool(false);
@@ -419,7 +440,7 @@ void RoomController::applySnapshot(const QJsonObject &body)
     if (m_playFirst && !m_queue.isEmpty()) {
         m_playFirst = false;
         const QString first = m_queue.first().toMap().value(QStringLiteral("id")).toString();
-        if (canControl() && syncKind().isEmpty())
+        if (canControl() && !ownMusic() && syncKind().isEmpty())
             QTimer::singleShot(0, this, [this, first] { playFromQueue(first); });
     }
     if (!m_playNow.isEmpty()) {
@@ -456,6 +477,13 @@ void RoomController::applySnapshot(const QJsonObject &body)
             m_playbackPosition = 0;
             m_playbackStamp = 0;
         }
+    }
+
+    if (ownMusic()) {
+        // Nothing of the room's timeline applies to a device playing for itself.
+        m_playback.clear();
+        m_playbackPosition = 0;
+        m_playbackStamp = 0;
     }
 
     // The link demo, when current (same rule as demoCurrent on the website).
@@ -566,7 +594,126 @@ bool RoomController::canControl() const
            && (m_role == QLatin1StringView("owner") || m_role == QLatin1StringView("moderator"));
 }
 
-QString RoomController::syncKind() const { return syncSource(m_room.url); }
+QString RoomController::syncKind() const { return syncSource(playing()); }
+
+bool RoomController::ownMusic() const
+{
+    return m_room.format == QLatin1StringView("music") && m_room.musicMode == QLatin1StringView("own");
+}
+
+QString RoomController::playing() const { return ownMusic() ? m_ownUrl : m_room.url; }
+
+bool RoomController::playerControl() const
+{
+    return canControl() || (ownMusic() && m_joined && !m_room.closed);
+}
+
+QString RoomController::ownItem() const
+{
+    if (!ownMusic() || m_ownItem.isEmpty())
+        return {};
+    for (const QVariant &value : m_queue)
+        if (value.toMap().value(QStringLiteral("id")).toString() == m_ownItem)
+            return m_ownItem;
+    return {};
+}
+
+QVariantMap RoomController::nextOwnTrack(const QVariantList &queue, const QString &item, bool wrap)
+{
+    if (queue.isEmpty())
+        return {};
+    qsizetype at = -1;
+    for (qsizetype i = 0; i < queue.size() && !item.isEmpty(); ++i)
+        if (queue[i].toMap().value(QStringLiteral("id")).toString() == item)
+            at = i;
+    if (at == queue.size() - 1 && !wrap)
+        return {};
+    const QVariantMap next = queue[(at + 1) % queue.size()].toMap();
+    return {{QStringLiteral("id"), next.value(QStringLiteral("id"))}, {QStringLiteral("url"), next.value(QStringLiteral("url"))}};
+}
+
+void RoomController::setOwnTrack(const QString &item, const QString &url)
+{
+    m_ownItem = item;
+    m_ownUrl = url;
+    m_ownLoadedFor = m_roomId;
+    m_preferences->setOwnTrack(m_roomId, url.isEmpty() ? QVariantMap{}
+                                                       : QVariantMap{{QStringLiteral("item"), item}, {QStringLiteral("url"), url}});
+    // Picked here: it starts by itself once its player is ready.
+    if (!url.isEmpty())
+        m_autoplayAge.start();
+    resolveEmbed();
+    // What is known about the track already (its row's details).
+    if (m_media.isEmpty() && !item.isEmpty())
+        m_media = m_tracks.value(item);
+    emit stateChanged();
+}
+
+void RoomController::playOwn(const QString &itemId)
+{
+    if (!ownMusic() || !m_joined || m_room.closed || !isUuid(itemId))
+        return;
+    for (const QVariant &value : m_queue) {
+        const QVariantMap item = value.toMap();
+        if (item.value(QStringLiteral("id")).toString() == itemId) {
+            setOwnTrack(itemId, item.value(QStringLiteral("url")).toString());
+            return;
+        }
+    }
+}
+
+void RoomController::ownEnded()
+{
+    if (!ownMusic() || m_queue.isEmpty())
+        return;
+    const QVariantMap next = nextOwnTrack(m_queue, m_ownItem, false);
+    setOwnTrack(next.value(QStringLiteral("id")).toString(), next.value(QStringLiteral("url")).toString());
+}
+
+void RoomController::playItem(const QString &itemId)
+{
+    if (ownMusic())
+        playOwn(itemId);
+    else
+        playFromQueue(itemId);
+}
+
+void RoomController::playNext()
+{
+    if (m_queue.isEmpty())
+        return;
+    if (ownMusic()) {
+        if (!m_joined || m_room.closed)
+            return;
+        const QVariantMap next = nextOwnTrack(m_queue, m_ownItem, true);
+        setOwnTrack(next.value(QStringLiteral("id")).toString(), next.value(QStringLiteral("url")).toString());
+    } else {
+        playFromQueue(m_queue.first().toMap().value(QStringLiteral("id")).toString());
+    }
+}
+
+void RoomController::setMusicMode(const QString &mode)
+{
+    if (!canControl() || m_room.format != QLatin1StringView("music") || m_musicModeSaving || mode == m_room.musicMode
+        || (mode != QLatin1StringView("synced") && mode != QLatin1StringView("own")))
+        return;
+    m_musicModeSaving = true;
+    m_actionErrorKey.clear();
+    emit sendChanged();
+    const quint64 generation = m_generation;
+    m_api->post(QStringLiteral("/api/native/v1/rooms/%1/music-mode").arg(m_roomId), QJsonObject{{QStringLiteral("mode"), mode}},
+                this, [this, generation](const QJsonObject &, const ApiError *error) {
+        if (generation != m_generation)
+            return;
+        m_musicModeSaving = false;
+        // Before migration 3400 the server answers "unavailable".
+        m_actionErrorKey = !error ? QString()
+                           : error->code == QLatin1StringView("unavailable") ? QStringLiteral("musicModeUnavailable")
+                                                                             : error->messageKey;
+        emit sendChanged();
+        load(true);
+    });
+}
 
 void RoomController::queueAction(const QString &path, bool remove)
 {
@@ -880,7 +1027,7 @@ void RoomController::rememberSource(const QString &previousUrl, const QVariantMa
 
 bool RoomController::previous()
 {
-    if (!canControl() || m_history.isEmpty() || m_queueing)
+    if (!canControl() || ownMusic() || m_history.isEmpty() || m_queueing)
         return false;
     const QString url = m_history.first().toMap().value(QStringLiteral("url")).toString();
     m_history.removeFirst();
@@ -969,7 +1116,8 @@ void RoomController::mixQueue()
 
 bool RoomController::setPlayback(const QString &state, double position)
 {
-    if (!canControl() || m_steering || syncKind().isEmpty()
+    // An "own" music room never publishes this device's playback.
+    if (!canControl() || ownMusic() || m_steering || syncKind().isEmpty()
         || (state != QLatin1StringView("playing") && state != QLatin1StringView("paused"))
         || !std::isfinite(position) || position < 0 || position > 172800)
         return false;
@@ -1428,7 +1576,7 @@ void RoomController::resolveEmbed()
     const bool wantsStream = kind == QLatin1StringView("stream");
     const bool wantsEmbed = kind.isEmpty() || kind == QLatin1StringView("vk") || kind == QLatin1StringView("twitch")
                             || kind == QLatin1StringView("frame");
-    const QString source = m_joined && !m_room.closed ? m_room.url : QString();
+    const QString source = m_joined && !m_room.closed ? playing() : QString();
     if (source == m_embedFor)
         return;
     m_embedFor = source;
@@ -1439,6 +1587,36 @@ void RoomController::resolveEmbed()
     if (source.isEmpty())
         return;
     const QString roomId = m_roomId;
+    if (ownMusic()) {
+        // A queued link played for oneself: the registry's answer for that
+        // link (the player route resolves only the room's own source).
+        m_api->post(QStringLiteral("/api/native/v1/rooms/%1/resolve").arg(roomId), QJsonObject{{QStringLiteral("url"), source}}, this,
+                    [this, roomId, source, wantsEmbed, wantsStream, found = kind.isEmpty()](const QJsonObject &body, const ApiError *error) {
+            if (error || roomId != m_roomId || source != m_embedFor)
+                return;
+            const QJsonObject media = body.value(QLatin1StringView("media")).toObject();
+            const QVariantMap details = mediaFrom(media.value(QLatin1StringView("details")).toObject());
+            if (!details.value(QStringLiteral("title")).toString().isEmpty())
+                m_media = details;
+            QString provider, embedKind = QStringLiteral("embed"), url;
+            if (wantsStream) {
+                url = media.value(QLatin1StringView("status")).toString() == QLatin1StringView("stream") ? source : QString();
+                provider = QUrl(url).host();
+            } else if (wantsEmbed) {
+                QJsonObject embed = media.value(QLatin1StringView("embed")).toObject();
+                // A player the server found on a page: named so by its limitations.
+                const QJsonArray limits = media.value(QLatin1StringView("limitations")).toArray();
+                if (limits.contains(QStringLiteral("discoveredPlayer")) || limits.contains(QStringLiteral("originalPage")))
+                    embed.insert(QStringLiteral("presentation"), QStringLiteral("discovered"));
+                url = allowedEmbed(embed, &provider, found ? &embedKind : nullptr);
+            }
+            m_embedUrl = url;
+            m_embedProvider = provider;
+            m_embedKind = embedKind;
+            emit stateChanged();
+        });
+        return;
+    }
     m_api->get(QStringLiteral("/api/native/v1/rooms/%1/player").arg(roomId), this,
                [this, roomId, source, wantsEmbed, wantsStream, found = kind.isEmpty()](const QJsonObject &body, const ApiError *error) {
         if (error || roomId != m_roomId || source != m_embedFor)

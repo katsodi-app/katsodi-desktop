@@ -117,6 +117,15 @@ class RoomController : public QObject {
     /** The server has the room website feature (its migration is applied). */
     Q_PROPERTY(bool siteAvailable READ siteAvailable NOTIFY stateChanged)
     Q_PROPERTY(bool siteSaving READ siteSaving NOTIFY sendChanged)
+    // Music rooms (migration 3400): "synced" (one shared player) or "own"
+    // (the queue is shared, everyone plays tracks for themselves).
+    Q_PROPERTY(QString musicMode READ musicMode NOTIFY stateChanged)
+    Q_PROPERTY(bool ownMusic READ ownMusic NOTIFY stateChanged)
+    // "Own": the queue item playing on this device (empty: none, or a link no longer queued).
+    Q_PROPERTY(QString ownItem READ ownItem NOTIFY stateChanged)
+    // Who drives this device's player: a host, or anyone in an "own" music room.
+    Q_PROPERTY(bool playerControl READ playerControl NOTIFY stateChanged)
+    Q_PROPERTY(bool musicModeSaving READ musicModeSaving NOTIFY sendChanged)
 public:
     RoomController(ApiClient *api, Session *session, Preferences *preferences, QObject *parent = nullptr);
     /** Interface text, for guest bots' names in the chosen language (src/lib/bot-names.ts). */
@@ -129,7 +138,8 @@ public:
     QString description() const { return m_room.description; }
     QString format() const { return m_room.format; }
     QString visibility() const { return m_room.visibility; }
-    QString source() const { return m_room.url; }
+    /** What plays on this device: the room's source, or in an "own" music room this device's own track. */
+    QString source() const { return playing(); }
     QString fandomId() const { return m_room.fandomId; }
     bool joined() const { return m_joined; }
     bool closed() const { return m_room.closed; }
@@ -144,7 +154,27 @@ public:
     double playbackPosition() const { return m_playbackPosition; }
     bool queueing() const { return m_queueing; }
     bool canControl() const;
+    bool playerControl() const;
     QString syncKind() const;
+    QString musicMode() const { return m_room.musicMode; }
+    bool ownMusic() const;
+    QString ownItem() const;
+    bool musicModeSaving() const { return m_musicModeSaving; }
+    /** Owner and moderators of a music room: "synced" or "own" for everyone. */
+    Q_INVOKABLE void setMusicMode(const QString &mode);
+    /** "Own": plays a queued link on this device only. */
+    Q_INVOKABLE void playOwn(const QString &itemId);
+    /** A queued track: for everyone (hosts) or, in an "own" music room, for this device. */
+    Q_INVOKABLE void playItem(const QString &itemId);
+    /** "Next": the queue's first (hosts) or, in an "own" music room, the next one here (wrapping). */
+    Q_INVOKABLE void playNext();
+    /** "Own": the track ended; the next one from the queue, none after the last. */
+    void ownEnded();
+    /**
+     * The queue's track after [item] ({ id, url }): after the last one the
+     * first ([wrap]) or an empty map (stop). Public for tests.
+     */
+    static QVariantMap nextOwnTrack(const QVariantList &queue, const QString &item, bool wrap);
     QString embedUrl() const { return m_embedUrl; }
     QString embedProvider() const { return m_embedProvider; }
     // "page" for a player found on a public page (sandboxed, per person),
@@ -284,6 +314,10 @@ signals:
 private:
     void resolveEmbed();
     void loadTracks();
+    QString playing() const;
+    void setOwnTrack(const QString &item, const QString &url);
+    QString m_ownUrl, m_ownItem, m_ownLoadedFor;
+    bool m_musicModeSaving = false;
     QHash<QString, QVariantMap> m_tracks; // queue item id -> details (empty map: none found)
     int m_tracksVersion = 0;
     bool m_tracksBusy = false;

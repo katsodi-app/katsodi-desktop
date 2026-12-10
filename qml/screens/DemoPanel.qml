@@ -1,5 +1,7 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
+import QtQuick.Shapes
 import QtQuick.Layouts
 import QtMultimedia
 import Katsodi.App
@@ -621,13 +623,13 @@ ColumnLayout {
         }
         IconButton {
             visible: panel.full && panel.bars
-            iconName: "collapse"
+            iconName: "minimize"
             diameter: 34
             tip: I18n.s.stageHideBars
             onClicked: panel.bare = true
         }
         IconButton {
-            iconName: panel.full ? "restore" : "expand"
+            iconName: panel.full ? "collapse" : "expand"
             diameter: panel.bars ? 34 : 30
             flat: !panel.bars
             tip: panel.full ? I18n.s.stageExitFull : I18n.s.stageFull
@@ -733,25 +735,137 @@ ColumnLayout {
         onHeightChanged: fitBrowser()
         onVisibleChanged: fitBrowser()
         Connections { target: Demo; function onChanged() { pictureArea.fitBrowser() } }
-        // No black bars: the area itself is see-through and only the picture
-        // gets a frame, hugging it at its own shape (never stretched), so a
-        // stream of another shape than this screen sits on the page, not in
-        // a black box.
+        // The stage, as on the website: dark, lit by the picture's own
+        // colours; the picture sits in a thin device frame (a phone or a
+        // monitor) at its own shape, black bars inside the frame cut off
+        // (Demo.pictureCrop), so there is never a black box around it.
+        readonly property bool framed: (Demo.sharing || Demo.remote) && !Demo.browserSession
+        readonly property bool phone: Demo.pictureDevice === "phone"
+        readonly property rect crop: Demo.pictureCrop
+        readonly property real bezel: phone ? 7 : 8
+        readonly property real stand: framed && !phone ? 18 : 0
+        readonly property real pad: framed ? (panel.full ? 28 : 22) : 1
+        // The drawing tools stand at the left edge; the device moves right of them.
+        readonly property real toolSpace: framed && drawing.visible ? Math.max(0, drawing.toolsWidth - pad) : 0
+        // No box of its own: only the device frame and its glow show on the
+        // page, the glow fading out before the area's edges.
         color: "transparent"
         clip: true
 
+        // Ambient light: three soft radial glows in the picture's colours
+        // (left, middle, right), cheap enough for low resource mode too.
+        Item {
+            id: ambientLight
+            anchors.fill: parent
+            visible: pictureArea.framed
+            readonly property var colors: Demo.ambient
+            opacity: Prefs.resourceMode === "low" ? 0.45 : 0.8
+            Repeater {
+                model: 3
+                Shape {
+                    id: glow
+                    required property int index
+                    property color tint: ambientLight.colors.length === 3 ? ambientLight.colors[index] : "#4a4e68"
+                    Behavior on tint { ColorAnimation { duration: 1400 } }
+                    anchors.fill: parent
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        strokeWidth: -1
+                        fillGradient: RadialGradient {
+                            // Around the device (left, middle, right of it),
+                            // reaching nothing past the nearest edge.
+                            centerX: view.x + view.width * [0.18, 0.5, 0.82][glow.index]
+                            centerY: view.y + view.height / 2
+                            centerRadius: Math.max(1, Math.min(centerX, ambientLight.width - centerX, centerY, ambientLight.height - centerY))
+                            focalX: centerX
+                            focalY: centerY
+                            GradientStop { position: 0; color: Qt.alpha(glow.tint, glow.index === 1 ? 0.45 : 0.7) }
+                            GradientStop { position: 1; color: Qt.alpha(glow.tint, 0) }
+                        }
+                        PathRectangle { width: ambientLight.width; height: ambientLight.height }
+                    }
+                }
+            }
+        }
+
+        // The device's edge, drawn outside the picture so it covers nothing.
         Rectangle {
-            id: pictureFrame
-            readonly property var video: Demo.sharing ? selfVideo : remoteVideo
-            readonly property rect shown: video.contentRect
-            x: video.x + shown.x - 1
-            y: video.y + shown.y - 1
-            width: shown.width + 2
-            height: shown.height + 2
-            visible: video.visible && shown.width > 1 && shown.height > 1
-            color: "#000000"
+            id: monitorStand
+            visible: pictureArea.framed && !pictureArea.phone
+            width: Math.max(48, Math.min(140, view.width * 0.14))
+            height: 26
+            x: view.x + (view.width - width) / 2
+            y: view.y + view.height + pictureArea.bezel - 10
+            radius: 10
+            gradient: Gradient { GradientStop { position: 0; color: "#1a1b20" } GradientStop { position: 1; color: "#0e0f12" } }
+        }
+        Rectangle {
+            visible: pictureArea.framed
+            x: view.x - pictureArea.bezel
+            y: view.y - pictureArea.bezel
+            width: view.width + 2 * pictureArea.bezel
+            height: view.height + 2 * pictureArea.bezel
+            radius: view.radius + pictureArea.bezel
+            color: "#0b0c0f"
             border.width: 1
-            border.color: K.stroke
+            border.color: Qt.rgba(1, 1, 1, 0.13)
+        }
+
+        // The part of the picture shown, at its own shape; the whole frame
+        // (both VideoOutputs) moved inside it so only the picture shows.
+        Item {
+            id: view
+            readonly property real aspect: Math.max(0.1, Demo.pictureAspect)
+            readonly property real roomWidth: Math.max(1, pictureArea.width - 2 * pictureArea.pad - pictureArea.toolSpace - (pictureArea.framed ? 2 * pictureArea.bezel : 0))
+            readonly property real roomHeight: Math.max(1, pictureArea.height - 2 * pictureArea.pad - pictureArea.stand
+                                                        - (pictureArea.framed ? 2 * pictureArea.bezel : 0))
+            readonly property real radius: !pictureArea.framed ? 0 : pictureArea.phone ? Math.min(width, height) * 0.09 : 6
+            // The whole frame in this item's coordinates.
+            readonly property real frameWidth: width / Math.max(0.05, pictureArea.crop.width)
+            readonly property real frameHeight: height / Math.max(0.05, pictureArea.crop.height)
+            readonly property real frameX: -pictureArea.crop.x * frameWidth
+            readonly property real frameY: -pictureArea.crop.y * frameHeight
+            width: Demo.browserSession ? pictureArea.width - 2 : Math.min(roomWidth, roomHeight * aspect)
+            height: Demo.browserSession ? pictureArea.height - 2 : width / aspect
+            x: pictureArea.toolSpace + (pictureArea.width - pictureArea.toolSpace - width) / 2
+            y: (pictureArea.height - pictureArea.stand - height) / 2
+            clip: true
+            layer.enabled: radius > 0 && (remoteVideo.visible || selfVideo.visible)
+            layer.effect: MultiEffect {
+                maskEnabled: true
+                maskSource: viewMask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1.0
+            }
+            // What everyone else receives.
+            VideoOutput {
+                id: remoteVideo
+                x: view.frameX
+                y: view.frameY
+                width: view.frameWidth
+                height: view.frameHeight
+                fillMode: VideoOutput.Stretch
+                visible: Demo.remote && !Demo.sharing
+            }
+            // The presenter's own picture, straight from the capture; for a
+            // shared browser, the same frames everyone else receives.
+            VideoOutput {
+                id: selfVideo
+                x: view.frameX
+                y: view.frameY
+                width: view.frameWidth
+                height: view.frameHeight
+                fillMode: VideoOutput.Stretch
+                visible: Demo.sharing
+            }
+        }
+        Item {
+            id: viewMask
+            width: view.width
+            height: view.height
+            visible: false
+            layer.enabled: true
+            Rectangle { anchors.fill: parent; radius: view.radius; color: "black" }
         }
 
         // The presenter's shared browser is drawn here by the helper process.
@@ -790,39 +904,21 @@ ColumnLayout {
             }
         }
 
-        // What everyone else receives.
-        VideoOutput {
-            id: remoteVideo
-            anchors.fill: parent
-            anchors.margins: 1
-            fillMode: VideoOutput.PreserveAspectFit
-            visible: Demo.remote && !Demo.sharing
-        }
-        // The presenter's own picture, straight from the capture; for a
-        // shared browser, the same frames everyone else receives.
-        VideoOutput {
-            id: selfVideo
-            anchors.fill: parent
-            anchors.margins: 1
-            fillMode: VideoOutput.PreserveAspectFit
-            visible: Demo.sharing
-        }
         // A viewer with control: clicks, wheel and keys go to the presenter's browser.
         MouseArea {
             id: remoteInput
             // The picture being driven: the host's own browser, or the presenter's.
-            readonly property var picture: Demo.browserSession ? selfVideo : remoteVideo
-            anchors.fill: picture
+            anchors.fill: view
             visible: Demo.browserSession || (Demo.canControl && Demo.remote && !Demo.sharing)
             enabled: visible
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             cursorShape: Qt.PointingHandCursor
             property real lastMove: 0
+            // A point of the whole frame (the view shows its cropped part).
             function point(mouse) {
-                const r = picture.contentRect
-                return { x: Math.max(0, Math.min(1, (mouse.x - r.x) / Math.max(1, r.width))),
-                         y: Math.max(0, Math.min(1, (mouse.y - r.y) / Math.max(1, r.height))) }
+                return { x: Math.max(0, Math.min(1, (mouse.x - view.frameX) / Math.max(1, view.frameWidth))),
+                         y: Math.max(0, Math.min(1, (mouse.y - view.frameY) / Math.max(1, view.frameHeight))) }
             }
             function button(b) { return b === Qt.RightButton ? "right" : b === Qt.MiddleButton ? "middle" : "left" }
             onPositionChanged: (mouse) => {
@@ -849,9 +945,10 @@ ColumnLayout {
         }
         // Drawing over the share: everyone sees it; tools for those allowed.
         DrawOverlay {
+            id: drawing
             anchors.fill: parent
-            anchors.margins: 1
-            picture: Demo.sharing ? selfVideo : remoteVideo
+            // Marks lie on the whole frame, wherever it is (part of it may be cut off).
+            frame: Qt.rect(view.x + view.frameX, view.y + view.frameY, view.frameWidth, view.frameHeight)
             visible: panel.running && (Demo.sharing || Demo.remote)
         }
         Item {

@@ -25,6 +25,8 @@ Popup {
 
     property string kind: Account.signedIn ? "shared" : "draft"
     property string format: "video"
+    // Music rooms: "synced" or "own", chosen by the owner; nothing at first (migration 3400).
+    property string musicMode: ""
     property string visibility: "public"
     property string errorKey: ""
     property bool working: false
@@ -38,6 +40,7 @@ Popup {
     onOpened: {
         errorKey = ""
         working = false
+        musicMode = ""
         fandomSearch.text = ""
         form.contentY = 0
         if (draftFields) {
@@ -80,7 +83,8 @@ Popup {
     function submit() {
         errorKey = ""
         const input = { name: nameField.text, description: descriptionField.text, url: url.text,
-                        format: format, visibility: visibility, fandomId: fandomId, art: art }
+                        format: format, visibility: visibility, fandomId: fandomId, art: art,
+                        musicMode: format === "music" ? musicMode : "" }
         if (kind === "draft") {
             const error = Library.createDraft(input)
             if (error) { errorKey = error; return }
@@ -92,6 +96,7 @@ Popup {
         // Same checks as the server, for an immediate answer.
         const local = nameField.text.trim().length
         if (local < 3 || local > 80) { errorKey = "createNameInvalid"; return }
+        if (format === "music" && musicMode === "") { errorKey = "musicModeRequired"; return }
         working = true
         Rooms.createShared(input)
     }
@@ -261,6 +266,29 @@ Popup {
                         ChoiceCard { iconName: "music"; title: I18n.s.roomMusic; hint: I18n.s.createMusicHint
                                      selected: dialog.format === "music"; onClicked: dialog.format = "music" }
                     }
+                    // How music plays: required for a shared music room (a draft keeps none).
+                    FieldLabel { Layout.topMargin: 6; visible: dialog.format === "music" && dialog.kind === "shared"; text: I18n.s.musicMode.toUpperCase() }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        visible: dialog.format === "music" && dialog.kind === "shared"
+                        columns: dialog.wide ? 2 : 1
+                        columnSpacing: 10
+                        rowSpacing: 10
+                        ChoiceCard { iconName: "friends"; title: I18n.s.musicModeSynced; hint: I18n.s.musicModeSyncedHint
+                                     selected: dialog.musicMode === "synced"; onClicked: dialog.musicMode = "synced" }
+                        ChoiceCard { iconName: "headphones"; title: I18n.s.musicModeOwn; hint: I18n.s.musicModeOwnHint
+                                     selected: dialog.musicMode === "own"; onClicked: dialog.musicMode = "own" }
+                    }
+                    Text {
+                        textFormat: Text.PlainText
+                        Layout.fillWidth: true
+                        visible: dialog.format === "music" && dialog.kind === "shared" && dialog.musicMode === ""
+                        text: I18n.s.musicModeRequired
+                        color: K.muted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        wrapMode: Text.WordWrap
+                    }
                     KTextField {
                         id: url
                         Layout.fillWidth: true
@@ -421,6 +449,7 @@ Popup {
                 kind: "accent"
                 text: dialog.working ? I18n.s.createWorking : I18n.s.createSubmit
                 enabled: !dialog.working && nameField.text.trim().length > 0 && (dialog.kind === "draft" || Account.signedIn)
+                         && (dialog.kind === "draft" || dialog.format !== "music" || dialog.musicMode !== "")
                 onClicked: dialog.submit()
             }
         }

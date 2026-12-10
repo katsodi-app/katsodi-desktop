@@ -186,7 +186,8 @@ Popup {
                 textFormat: Text.PlainText
                 y: 694 * view.s
                 width: 530 * view.s
-                text: Room.media.author || ""
+                text: Room.ownMusic ? [I18n.s.playingForMe, Room.media.author || ""].filter((t) => t !== "").join(" · ")
+                                    : (Room.media.author || "")
                 color: Qt.rgba(1, 1, 1, 0.7)
                 font.family: Theme.fontFamily
                 font.pixelSize: 22 * view.s
@@ -223,7 +224,7 @@ Popup {
                 y: 768 * view.s
                 width: 615 * view.s
                 value: Player.duration > 0 ? Player.position / Player.duration : 0
-                interactive: view.shared && Room.canControl && Player.duration > 0
+                interactive: view.shared && Room.playerControl && Player.duration > 0
                 onMoved: (v) => Player.seek(v * Player.duration)
             }
             Text {
@@ -258,7 +259,7 @@ Popup {
                 x: 206 * view.s; y: 871 * view.s; w: 30; h: 32
                 file: "previous"
                 tip: I18n.s.musicRoomPrevious
-                enabled: Room.canControl && (Room.history.length > 0 || (view.shared && Player.position > 3))
+                enabled: Room.playerControl && ((!Room.ownMusic && Room.history.length > 0) || (view.shared && Player.position > 3))
                 onClicked: Player.position > 3 && view.shared ? Player.seek(0) : Room.previous()
             }
             // Play / pause: two bars 15 x 38 (radius 4) or a triangle.
@@ -268,12 +269,12 @@ Popup {
                 width: 56 * view.s
                 height: 50 * view.s
                 hoverEnabled: true
-                enabled: view.shared ? Player.state === "ready" : (Room.canControl && Room.queue.length > 0)
+                enabled: view.shared ? Player.state === "ready" : (Room.playerControl && Room.queue.length > 0)
                 opacity: enabled ? 1 : 0.4
                 scale: pressed ? 0.92 : 1
                 Behavior on scale { NumberAnimation { duration: K.fast } }
                 Accessible.name: Player.playing ? I18n.s.playerPause : I18n.s.playerPlay
-                onClicked: view.shared ? Player.togglePlay() : Room.playFromQueue(Room.queue[0].id)
+                onClicked: view.shared ? Player.togglePlay() : Room.playNext()
                 background: null
                 contentItem: Item {
                     Rectangle { visible: view.shared && Player.playing; x: 9 * view.s; y: 6 * view.s; width: 15 * view.s; height: 38 * view.s
@@ -287,14 +288,14 @@ Popup {
                 x: 380 * view.s; y: 871 * view.s; w: 30; h: 32
                 file: "next"
                 tip: I18n.s.musicRoomNext
-                enabled: Room.canControl && Room.queue.length > 0 && !Room.queueing
-                onClicked: Room.playFromQueue(Room.queue[0].id)
+                enabled: Room.playerControl && Room.queue.length > 0 && !Room.queueing
+                onClicked: Room.playNext()
             }
             Glyph {
                 x: 459 * view.s; y: 871 * view.s; w: 34; h: 32
                 file: "repeat"
                 tip: Player.repeat ? I18n.s.tuneRepeatOne : I18n.s.tuneRepeatOff
-                enabled: Room.canControl
+                enabled: Room.playerControl
                 opacity: !enabled ? 0.35 : Player.repeat ? 1 : 0.55
                 onClicked: Player.repeat = !Player.repeat
             }
@@ -391,8 +392,8 @@ Popup {
                     lineHeight: 67 * view.s
                     Behavior on opacity { NumberAnimation { duration: K.base } }
                     // A line jumps there (hosts move the shared timeline).
-                    TapHandler { enabled: Room.canControl; onTapped: Player.seek(modelData.time) }
-                    HoverHandler { cursorShape: Room.canControl ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                    TapHandler { enabled: Room.playerControl; onTapped: Player.seek(modelData.time) }
+                    HoverHandler { cursorShape: Room.playerControl ? Qt.PointingHandCursor : Qt.ArrowCursor }
                 }
             }
             // The fade at the bottom (the design's last line goes from 20 % to 3 %).

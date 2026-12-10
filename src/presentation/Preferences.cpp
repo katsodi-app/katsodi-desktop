@@ -209,6 +209,22 @@ void Preferences::setRoomPlaylist(const QString &roomId, const QVariantMap &play
     m_settings.setValue(QStringLiteral("roomPlaylists/%1").arg(roomId), playlist);
 }
 
+QVariantMap Preferences::ownTrack(const QString &roomId) const
+{
+    if (roomId.size() != 36)
+        return {};
+    return m_settings.value(QStringLiteral("ownTracks/%1").arg(roomId)).toMap();
+}
+
+void Preferences::setOwnTrack(const QString &roomId, const QVariantMap &track)
+{
+    if (roomId.size() != 36)
+        return;
+    if (track.isEmpty())
+        m_settings.remove(QStringLiteral("ownTracks/%1").arg(roomId));
+    else
+        m_settings.setValue(QStringLiteral("ownTracks/%1").arg(roomId), track);
+}
 
 bool Preferences::hideBotMessages() const
 {

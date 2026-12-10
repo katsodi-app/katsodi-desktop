@@ -23,6 +23,9 @@ struct RoomRecord {
     QString fandomId;   // empty: no fandom ("Other")
     bool closed = false;
     QDateTime createdAt;
+    // Music rooms (migration 3400): "synced", one shared player, or "own",
+    // everyone plays for themselves; absent (older server) means synced.
+    QString musicMode = QStringLiteral("synced");
 };
 
 struct MessageRecord {

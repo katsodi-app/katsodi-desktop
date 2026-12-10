@@ -11,14 +11,14 @@ import Katsodi.Ui
 // the picture (a shared browser keeps its clicks otherwise).
 Item {
     id: overlay
-    /** The VideoOutput whose picture the marks lie on. */
-    property Item picture
+    /** The whole shared frame the marks lie on, in this item's coordinates. */
+    property rect frame: Qt.rect(0, 0, 0, 0)
     /** "" (not drawing), pen, highlighter, arrow, box, text, hint, pointer, or stamp:<kind>. */
     property string tool: ""
     /** The tool bar folded away (a small pen button in the corner brings it back). */
     property bool toolsHidden: false
     onToolsHiddenChanged: if (toolsHidden) tool = ""
-    readonly property rect area: picture ? picture.contentRect : Qt.rect(0, 0, 0, 0)
+    readonly property rect area: frame
     readonly property bool drawing: tool !== "" && Demo.canDraw
     property var stroke: null      // the stroke being drawn: {id, tool, points}
     property real lastSent: 0
@@ -255,23 +255,28 @@ Item {
         }
     }
 
+    /** Room the tool column takes at the left edge; 0 when it is folded. */
+    readonly property real toolsWidth: tools.visible ? 12 + tools.width * tools.scale + 12 : 0
+
     // --- Tools -------------------------------------------------------------
     Rectangle {
         id: tools
         visible: Demo.canDraw && !overlay.toolsHidden
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 12
-        width: toolRow.implicitWidth + 16
-        height: 48
+        // A column at the left edge, beside the picture rather than over it
+        // (the stage keeps this room free: toolsWidth).
+        anchors.left: parent.left
+        anchors.leftMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        width: 48
+        height: toolRow.implicitHeight + 16
         radius: 16
-        // Never wider than the picture: a narrow stage gets a smaller bar.
-        scale: Math.min(1, (overlay.width - 24) / width)
-        transformOrigin: Item.Bottom
+        // Never taller than the stage: a low stage gets a smaller bar.
+        scale: Math.min(1, (overlay.height - 24) / height)
+        transformOrigin: Item.Left
         color: Qt.alpha(Theme.c.background, 0.88)
         border.width: 1
         border.color: K.stroke
-        RowLayout {
+        ColumnLayout {
             id: toolRow
             anchors.centerIn: parent
             spacing: 2
@@ -294,37 +299,38 @@ Item {
                     flat: true
                     diameter: 36
                     iconName: modelData.icon
+                    tipSide: "right"
                     active: overlay.tool === modelData.tool
                     tip: modelData.tip
                     // A second click puts the tool down: the picture gets the mouse back.
                     onClicked: overlay.tool = overlay.tool === modelData.tool ? "" : modelData.tool
                 }
             }
-            Rectangle { implicitWidth: 1; implicitHeight: 24; color: K.stroke }
-            IconButton { flat: true; diameter: 36; iconName: "undo"; tip: I18n.s.drawUndo; onClicked: overlay.undo() }
+            Rectangle { implicitWidth: 24; implicitHeight: 1; Layout.alignment: Qt.AlignHCenter; color: K.stroke }
+            IconButton { flat: true; diameter: 36; tipSide: "right"; iconName: "undo"; tip: I18n.s.drawUndo; onClicked: overlay.undo() }
             IconButton {
-                flat: true; diameter: 36; iconName: "trash"; tip: I18n.s.drawClearMine
+                flat: true; diameter: 36; tipSide: "right"; iconName: "trash"; tip: I18n.s.drawClearMine
                 onClicked: Demo.draw({ t: "clear", scope: "mine" })
             }
             IconButton {
                 visible: Demo.canModerateDrawing
-                flat: true; diameter: 36; iconName: "close"; tip: I18n.s.drawClearAll
+                flat: true; diameter: 36; tipSide: "right"; iconName: "close"; tip: I18n.s.drawClearAll
                 onClicked: Demo.draw({ t: "clear", scope: "all" })
             }
-            KButton {
+            IconButton {
                 visible: Demo.canModerateDrawing && Room.canControl
-                small: true
-                kind: Demo.drawingOpen ? "primary" : "ghost"
+                diameter: 36
+                flat: !Demo.drawingOpen
+                active: Demo.drawingOpen
+                tipSide: "right"
                 iconName: "friends"
-                text: overlay.width < 900 ? "" : (Demo.drawingOpen ? I18n.s.drawOpenOn : I18n.s.drawOpenOff)
-                ToolTip.visible: hovered && text === ""
-                ToolTip.text: Demo.drawingOpen ? I18n.s.drawOpenOn : I18n.s.drawOpenOff
+                tip: Demo.drawingOpen ? I18n.s.drawOpenOn : I18n.s.drawOpenOff
                 onClicked: Demo.setDrawingOpen(!Demo.drawingOpen)
             }
-            Rectangle { implicitWidth: 1; implicitHeight: 24; color: K.stroke }
+            Rectangle { implicitWidth: 24; implicitHeight: 1; Layout.alignment: Qt.AlignHCenter; color: K.stroke }
             // Folds the bar away, so it covers nothing of the picture.
             IconButton {
-                flat: true; diameter: 36; iconName: "down"; tip: I18n.s.drawHideTools
+                flat: true; diameter: 36; tipSide: "right"; iconName: "back"; tip: I18n.s.drawHideTools
                 onClicked: overlay.toolsHidden = true
             }
         }
@@ -332,10 +338,11 @@ Item {
     // The folded bar: one small button in the corner.
     IconButton {
         visible: Demo.canDraw && overlay.toolsHidden
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: 12
+        anchors.left: parent.left
+        anchors.leftMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
         diameter: 36
+        tipSide: "right"
         iconScale: 0.5
         iconName: "pen"
         tip: I18n.s.drawShowTools

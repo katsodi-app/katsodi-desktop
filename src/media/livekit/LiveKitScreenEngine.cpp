@@ -200,6 +200,7 @@ struct LiveKitScreenEngine::Session : livekit::RoomDelegate {
             if (closing)
                 return;
         }
+        emit engine->remoteScreenNamed(QString::fromStdString(event.publication->name()));
         watch(event.track, event.publication->sid());
     }
     void onTrackUnsubscribed(livekit::Room &, const livekit::TrackUnsubscribedEvent &event) override

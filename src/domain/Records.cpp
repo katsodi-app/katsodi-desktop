@@ -71,6 +71,8 @@ std::optional<RoomRecord> parseRoom(const QJsonObject &json)
     }
     const QJsonValue closed = json.value(QLatin1StringView("closed_at"));
     room.closed = closed.isString();
+    if (json.value(QLatin1StringView("music_mode")).toString() == QLatin1StringView("own"))
+        room.musicMode = QStringLiteral("own");
     room.id = id->toLower();
     room.ownerId = owner->toLower();
     room.name = *name;

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.27)
-project(KatsodiNative VERSION 0.2.3 LANGUAGES CXX)
+project(KatsodiNative VERSION 0.2.5 LANGUAGES CXX)
 
 # Katsodi's own desktop client: C++20, Qt Quick/QML. Nothing here renders
 # website pages; data comes from the versioned native API of the server.
@@ -62,6 +62,7 @@ qt_add_library(katsodi_core STATIC
   src/domain/Text.h src/domain/Text.cpp
   src/domain/Records.h src/domain/Records.cpp
   src/domain/Annotations.h src/domain/Annotations.cpp
+  src/domain/ScreenPicture.h src/domain/ScreenPicture.cpp
   src/domain/DeepLink.h src/domain/DeepLink.cpp
   src/infrastructure/api/ApiClient.h src/infrastructure/api/ApiClient.cpp
   src/infrastructure/credentials/CredentialStore.h src/infrastructure/credentials/CredentialStore.cpp
@@ -187,6 +188,11 @@ target_link_libraries(tst_core PRIVATE katsodi_core Qt6::Quick Qt6::Test)
 katsodi_warnings(tst_core)
 set_target_properties(tst_core PROPERTIES WIN32_EXECUTABLE FALSE)
 add_test(NAME core COMMAND tst_core)
+qt_add_executable(tst_picture tests/unit/tst_picture.cpp)
+target_link_libraries(tst_picture PRIVATE katsodi_core Qt6::Test)
+katsodi_warnings(tst_picture)
+set_target_properties(tst_picture PROPERTIES WIN32_EXECUTABLE FALSE)
+add_test(NAME picture COMMAND tst_picture)
 if(LiveKit_FOUND)
   # Live checks against a real LiveKit server: tools/voice-live-check.mjs and
   # tools/screen-live-check.mjs (LiveKit DLLs are copied next to tst_core).

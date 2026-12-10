@@ -283,7 +283,7 @@ void PlayerController::roomChanged()
               {QStringLiteral("generation"), double(m_generation)},
               {QStringLiteral("kind"), synced ? m_room->syncKind() : m_room->embedKind()},
               {QStringLiteral("source"), source},
-              {QStringLiteral("controls"), m_room->canControl()}});
+              {QStringLiteral("controls"), m_room->playerControl()}});
     }
     // Every snapshot re-extrapolates the position to its server time, so the
     // local clock restarts with each new value, not only with a new change.
@@ -518,7 +518,7 @@ void PlayerController::handle(const QJsonObject &event)
     QStringList events;
     for (const QJsonValue &value : event.value(QLatin1StringView("events")).toArray())
         events.append(value.toString());
-    if (events.contains(QLatin1StringView("ended")) && m_room->canControl() && m_repeat) {
+    if (events.contains(QLatin1StringView("ended")) && m_room->playerControl() && m_repeat) {
         // Repeat: the same track from the start, for everyone.
         m_suppress.start();
         command(true);
@@ -527,7 +527,12 @@ void PlayerController::handle(const QJsonObject &event)
         publish(QStringLiteral("playing"), 0);
         return;
     }
-    if (events.contains(QLatin1StringView("ended")) && m_room->canControl()) {
+    if (events.contains(QLatin1StringView("ended")) && m_room->playerControl() && m_room->ownMusic()) {
+        // Playing for oneself: the next queued track here, none after the last.
+        m_room->ownEnded();
+        return;
+    }
+    if (events.contains(QLatin1StringView("ended")) && m_room->playerControl()) {
         const QVariantList queue = m_room->queue();
         if (!queue.isEmpty())
             m_room->playFromQueue(queue.first().toMap().value(QStringLiteral("id")).toString());
@@ -540,7 +545,7 @@ void PlayerController::handle(const QJsonObject &event)
     double expected = expectedPosition(room, m_room->playbackPosition(), m_receivedAt.isValid() ? m_receivedAt.elapsed() : 0);
     if (m_duration > 0)
         expected = std::min(expected, m_duration);
-    if (m_room->canControl()) {
+    if (m_room->playerControl()) {
         // A host's own actions in the provider's controls become the room's:
         // a seek away from where the room is, or a play or pause the room
         // does not have yet. A player that just starts (or stops) along with
@@ -562,7 +567,7 @@ void PlayerController::handle(const QJsonObject &event)
 
 void PlayerController::follow(bool roomPlaying, double expected, bool changedPlaying, bool jumped)
 {
-    const bool member = !m_room->canControl();
+    const bool member = !m_room->playerControl();
     // A member's own play or pause: the room's state comes back at once.
     if (roomPlaying != m_playing) {
         if (!member || (!changedPlaying && m_sinceRevert.isValid() && m_sinceRevert.elapsed() < revertGapMs))
@@ -664,7 +669,7 @@ void PlayerController::publishStarted()
 
 void PlayerController::publish(const QString &state, double position)
 {
-    if (!m_room->canControl())
+    if (!m_room->playerControl())
         return;
     if (m_room->steering()) {
         m_pendingState = state;
@@ -679,7 +684,7 @@ void PlayerController::togglePlay()
     if (!m_ready)
         return;
     const bool play = !m_playing;
-    if (m_room->canControl()) {
+    if (m_room->playerControl()) {
         // Apply locally at once; the published state comes back as an echo.
         m_suppress.start();
         command(play);
@@ -692,7 +697,7 @@ void PlayerController::togglePlay()
 
 void PlayerController::seek(double seconds)
 {
-    if (!m_ready || !m_room->canControl() || !std::isfinite(seconds))
+    if (!m_ready || !m_room->playerControl() || !std::isfinite(seconds))
         return;
     seconds = std::clamp(seconds, 0.0, m_duration > 0 ? m_duration : 172800.0);
     m_suppress.start();
