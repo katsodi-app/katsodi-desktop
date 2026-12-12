@@ -709,7 +709,7 @@ Item {
                                 }
                                 KButton {
                                     text: Room.queueing ? I18n.s.loading : I18n.s.queueAdd
-                                    enabled: !Room.queueing && queueField.text.trim().length > 0 && linkPreview.allowsAdd
+                                    enabled: Room.canAddQueue && !Room.queueing && queueField.text.trim().length > 0 && linkPreview.allowsAdd
                                     onClicked: if (Room.addToQueue(queueField.text)) queueField.clear()
                                 }
                             }

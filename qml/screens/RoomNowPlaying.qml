@@ -39,13 +39,39 @@ Popup {
     readonly property bool lyricsShown: Room.lyrics.state === "ready" || Room.lyrics.state === "loading"
     // The line being sung: the last one whose time has come.
     readonly property int line: {
-        const t = Player.position + 0.25
+        const t = Player.position - view.lyricsShift + 0.25
         let found = -1
         for (let i = 0; i < synced.length; ++i) {
             if (synced[i].time <= t) found = i
             else break
         }
         return found
+    }
+
+    // The lyrics tools (as in Liner): the word-by-word light, kept for the
+    // run, and each track's offset in seconds (+ shows the words later).
+    property bool words: true
+    property var shifts: ({})
+    readonly property string lyricsKey: (Room.media.title || "") + "|" + (Room.media.author || "")
+    readonly property real lyricsShift: shifts[lyricsKey] || 0
+    function nudge(delta) {
+        const next = Object.assign({}, shifts)
+        next[lyricsKey] = Math.max(-30, Math.min(30, Math.round((lyricsShift + delta) * 10) / 10))
+        shifts = next
+    }
+    // The sung line with its words lit up to [fraction] of the way through
+    // it (by letters, so long words take longer); the text is escaped.
+    function litWords(text, fraction) {
+        const words = text.split(" ")
+        const total = Math.max(1, text.length)
+        let seen = 0
+        const out = []
+        for (const word of words) {
+            const safe = word.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            out.push(seen / total < fraction ? safe : "<font color='#52ffffff'>" + safe + "</font>")
+            seen += word.length + 1
+        }
+        return out.join(" ")
     }
 
     function clock(seconds) {
@@ -127,6 +153,34 @@ Popup {
         }
     }
 
+    // A lyrics tool: a white icon on the cover's colours, a glow on hover.
+    component Tool: AbstractButton {
+        id: tool
+        property string iconName
+        property string tip
+        implicitWidth: 34
+        implicitHeight: 34
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+        Accessible.name: tip
+        Accessible.role: Accessible.Button
+        ToolTip.visible: hovered && tip !== ""
+        ToolTip.delay: 450
+        ToolTip.text: tip
+        scale: pressed ? 0.9 : 1
+        Behavior on scale { NumberAnimation { duration: K.fast } }
+        background: Rectangle {
+            radius: width / 2
+            color: tool.hovered ? Qt.rgba(1, 1, 1, 0.16) : "transparent"
+            border.width: tool.visualFocus ? 2 : 0
+            border.color: Theme.c.focusRing
+            Behavior on color { ColorAnimation { duration: K.fast } }
+        }
+        contentItem: Item {
+            Icon { anchors.centerIn: parent; name: tool.iconName; size: 17; color: "white" }
+        }
+    }
+
     contentItem: Item {
         Keys.onSpacePressed: Player.togglePlay()
 
@@ -138,6 +192,103 @@ Popup {
             iconName: "down"
             tip: I18n.s.tuneClose
             onClicked: view.close()
+        }
+
+        // The lyrics tools (Liner's bar): lines or word by word, find again,
+        // the offset (− 0.0 s +) and "wrong lyrics" to LRCLIB.
+        Rectangle {
+            visible: (Room.media.title || "") !== "" && !!Room.lyrics.state
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.rightMargin: 14
+            anchors.topMargin: 12
+            width: tools.implicitWidth + 12
+            height: 44
+            radius: height / 2
+            color: Qt.rgba(0, 0, 0, 0.3)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.1)
+            Row {
+                id: tools
+                anchors.centerIn: parent
+                spacing: 2
+                AbstractButton {
+                    id: mode
+                    visible: view.synced.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    checkable: true
+                    checked: view.words
+                    onToggled: view.words = checked
+                    hoverEnabled: true
+                    focusPolicy: Qt.StrongFocus
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.name: I18n.s.lyricsModeWords
+                    implicitWidth: modeLabel.implicitWidth + 24
+                    implicitHeight: 32
+                    background: Rectangle {
+                        radius: height / 2
+                        color: mode.checked ? Qt.rgba(1, 1, 1, 0.92) : mode.hovered ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+                        border.width: mode.visualFocus ? 2 : 0
+                        border.color: Theme.c.focusRing
+                        Behavior on color { ColorAnimation { duration: K.fast } }
+                    }
+                    contentItem: Text {
+                        id: modeLabel
+                        textFormat: Text.PlainText
+                        text: view.words ? I18n.s.lyricsModeWords : I18n.s.lyricsModeLines
+                        color: mode.checked ? "#111111" : "white"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+                Tool {
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "undo"
+                    tip: I18n.s.lyricsReload
+                    enabled: Room.lyrics.state !== "loading"
+                    opacity: enabled ? 1 : 0.4
+                    onClicked: Room.reloadLyrics()
+                }
+                Tool {
+                    visible: view.synced.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "minimize"
+                    tip: I18n.s.lyricsEarlier
+                    onClicked: view.nudge(-0.5)
+                }
+                Text {
+                    visible: view.synced.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 52
+                    horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
+                    text: (view.lyricsShift > 0 ? "+" : "") + view.lyricsShift.toFixed(1) + " s"
+                    color: view.lyricsShift === 0 ? Qt.rgba(1, 1, 1, 0.55) : "white"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    font.features: { "tnum": 1 }
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: I18n.s.lyricsOffset + " " + text
+                }
+                Tool {
+                    visible: view.synced.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "plus"
+                    tip: I18n.s.lyricsLater
+                    onClicked: view.nudge(0.5)
+                }
+                Tool {
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "info"
+                    tip: I18n.s.lyricsReport
+                    onClicked: Qt.openUrlExternally("https://lrclib.net/search/"
+                        + encodeURIComponent(((Room.media.author || "") + " " + (Room.media.title || "")).trim()))
+                }
+            }
         }
 
         // Now playing (design: x 165, y 82, 615 wide).
@@ -376,11 +527,19 @@ Popup {
                     maskSpreadAtMin: 1
                 }
                 delegate: Text {
-                    textFormat: Text.PlainText
                     required property var modelData
                     required property int index
+                    // Word by word: the sung line lights up as it goes.
+                    readonly property bool lit: view.words && index === view.line
+                    readonly property real fraction: {
+                        if (!lit) return 0
+                        const next = index + 1 < view.synced.length ? view.synced[index + 1].time : modelData.time + 5
+                        const t = Player.position - view.lyricsShift + 0.25
+                        return Math.max(0, Math.min(1, (t - modelData.time) / Math.max(0.1, next - modelData.time)))
+                    }
+                    textFormat: lit ? Text.StyledText : Text.PlainText
                     width: lines.width
-                    text: modelData.text || "♪"
+                    text: lit ? view.litWords(modelData.text || "♪", fraction) : (modelData.text || "♪")
                     wrapMode: Text.WordWrap
                     color: "white"
                     opacity: index === view.line ? 1 : 0.3
@@ -392,7 +551,7 @@ Popup {
                     lineHeight: 67 * view.s
                     Behavior on opacity { NumberAnimation { duration: K.base } }
                     // A line jumps there (hosts move the shared timeline).
-                    TapHandler { enabled: Room.playerControl; onTapped: Player.seek(modelData.time) }
+                    TapHandler { enabled: Room.playerControl; onTapped: Player.seek(Math.max(0, modelData.time + view.lyricsShift)) }
                     HoverHandler { cursorShape: Room.playerControl ? Qt.PointingHandCursor : Qt.ArrowCursor }
                 }
             }

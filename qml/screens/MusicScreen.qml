@@ -56,7 +56,10 @@ Item {
         Tune.playList(page.playable, page.playable.findIndex(t => t.url === track.url), false)
     }
 
-    Component.onCompleted: Music.reload()
+    /** Open music rooms, the most recent first (as on Home). */
+    readonly property var musicRooms: Rooms.total >= 0 ? Rooms.roomsOfFormat("music", 20) : []
+
+    Component.onCompleted: { Music.reload(); if (Rooms.total === 0) Rooms.reload() }
     Connections {
         target: Music
         function onOpenRoom(roomId) { page.navigate("room", roomId) }
@@ -118,6 +121,12 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
         bottomMargin: 120
+        // A vertical wheel turn over the rooms row scrolls the page (HRow).
+        function wheel(event) {
+            const delta = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y * 1.15
+            const max = originY + Math.max(0, contentHeight - height)
+            contentY = Math.max(originY, Math.min(max, contentY - delta))
+        }
 
         header: ColumnLayout {
             width: list.width
@@ -125,6 +134,52 @@ Item {
             // The shelves load after the first layout: keep the page at its top
             // while the header is in view (otherwise the cards start cut off).
             onImplicitHeightChanged: if (list.contentY < 0 && !list.moving) Qt.callLater(list.positionViewAtBeginning)
+
+            // Open music rooms first: listening together is what this page is
+            // for; the collections follow.
+            Text {
+                textFormat: Text.PlainText
+                Layout.topMargin: 16
+                text: I18n.s.musicRoomsOpen
+                color: K.text
+                font.family: Theme.fontFamily
+                font.pixelSize: 22
+                font.weight: Font.ExtraBold
+                Accessible.role: Accessible.Heading
+            }
+            Text {
+                textFormat: Text.PlainText
+                Layout.topMargin: 8
+                visible: page.musicRooms.length === 0
+                text: Rooms.loading ? I18n.s.loading : I18n.s.musicRoomsNone
+                color: K.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: 14
+            }
+            HRow {
+                visible: page.musicRooms.length > 0
+                page: list
+                Layout.fillWidth: true
+                Layout.topMargin: 16
+                Layout.preferredHeight: 150 + 58 + 10
+                model: page.musicRooms
+                delegate: RoomCard {
+                    required property var modelData
+                    required property int index
+                    tile: 150
+                    order: index
+                    roomId: modelData.roomId
+                    name: modelData.name
+                    description: modelData.description
+                    format: modelData.format
+                    visibility: modelData.visibility
+                    art: modelData.art
+                    fandomId: modelData.fandomId || ""
+                    url: modelData.url || ""
+                    created: modelData.createdAt ?? null
+                    onClicked: page.navigate("room", roomId)
+                }
+            }
 
             // The shelves: which playlist to show, as square cover cards.
             Text {

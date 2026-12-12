@@ -107,7 +107,7 @@ Rectangle {
                         Layout.alignment: Qt.AlignTop
                         implicitHeight: thumb.height + caption.implicitHeight + 14
                         hoverEnabled: true
-                        enabled: !inQueue && !Room.queueing && Room.joined
+                        enabled: !inQueue && !Room.queueing && Room.canAddQueue
                         Accessible.name: (inQueue ? I18n.s.searchTabAdded : I18n.s.searchTabAdd) + ": " + modelData.title
                         onClicked: if (Room.addToQueue(modelData.url)) box.added = box.added.concat([modelData.url])
                         background: Rectangle {

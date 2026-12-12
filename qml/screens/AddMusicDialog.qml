@@ -81,7 +81,7 @@ Popup {
             KButton {
                 kind: "accent"
                 text: Room.queueing ? I18n.s.loading : I18n.s.queueAdd
-                enabled: !Room.queueing && link.text.trim().length > 0
+                enabled: Room.canAddQueue && !Room.queueing && link.text.trim().length > 0
                 onClicked: dialog.add()
             }
         }

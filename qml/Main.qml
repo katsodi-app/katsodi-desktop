@@ -95,6 +95,10 @@ ApplicationWindow {
             // Development capture only: the themed menu and tooltip.
             styleMenu.popup(rail.width + 380, 300)
             styleTip.open()
+        } else if (name === "feed") {
+            // Development capture only: the home screen scrolled to its feed.
+            navigate("home", "")
+            Qt.callLater(() => { if (screen.item && screen.item.showFeed) screen.item.showFeed() })
         } else if (name === "services") {
             // Development capture only: the Services panel on its own.
             servicesPreview.open()

@@ -715,6 +715,35 @@ void RoomController::setMusicMode(const QString &mode)
     });
 }
 
+bool RoomController::canAddQueue() const
+{
+    return m_joined && !m_room.closed
+           && (canControl() || m_room.format != QLatin1StringView("music") || m_room.membersQueue);
+}
+
+void RoomController::setMembersQueue(bool open)
+{
+    if (!canControl() || m_room.format != QLatin1StringView("music") || m_musicModeSaving || open == m_room.membersQueue)
+        return;
+    // One music setting saves at a time (musicModeSaving covers both).
+    m_musicModeSaving = true;
+    m_actionErrorKey.clear();
+    emit sendChanged();
+    const quint64 generation = m_generation;
+    m_api->post(QStringLiteral("/api/native/v1/rooms/%1/members-queue").arg(m_roomId), QJsonObject{{QStringLiteral("open"), open}},
+                this, [this, generation](const QJsonObject &, const ApiError *error) {
+        if (generation != m_generation)
+            return;
+        m_musicModeSaving = false;
+        // Before migration 3500 the server answers "unavailable".
+        m_actionErrorKey = !error ? QString()
+                           : error->code == QLatin1StringView("unavailable") ? QStringLiteral("membersQueueUnavailable")
+                                                                             : error->messageKey;
+        emit sendChanged();
+        load(true);
+    });
+}
+
 void RoomController::queueAction(const QString &path, bool remove)
 {
     if (m_roomId.isEmpty() || m_queueing || !m_joined)
@@ -1356,7 +1385,7 @@ void RoomController::sendLinkCheck()
 
 bool RoomController::addToQueue(const QString &url)
 {
-    if (m_roomId.isEmpty() || m_queueing || !m_joined || !isAcceptableSource(url))
+    if (m_roomId.isEmpty() || m_queueing || !m_joined || !isAcceptableSource(url) || !canAddQueue())
         return false;
     m_queueing = true;
     m_actionErrorKey.clear();

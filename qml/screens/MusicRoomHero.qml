@@ -329,7 +329,7 @@ Item {
             GlassButton {
                 iconName: "plus"
                 text: hero.narrow ? "" : I18n.s.musicRoomAddShort
-                enabled: Room.joined && !Room.closed
+                enabled: Room.canAddQueue
                 onClicked: addDialog.open()
             }
             GlassButton {
@@ -340,7 +340,7 @@ Item {
                     id: moreMenu
                     MenuItem {
                         text: I18n.s.musicRoomLoadTracks
-                        enabled: Room.sourceIsPlaylist && !Room.queueing && Room.joined
+                        enabled: Room.sourceIsPlaylist && !Room.queueing && Room.canAddQueue
                         onTriggered: Room.queueSourceTracks()
                     }
                     MenuItem {
@@ -389,6 +389,45 @@ Item {
                     onClicked: Room.setMusicMode(modelData)
                 }
             }
+        }
+
+        // Owner and moderators: members add and play tracks, or only the
+        // hosts do (migration 3500). The queue stays either way.
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: hero.narrow ? 18 : 28
+            Layout.rightMargin: hero.narrow ? 18 : 28
+            Layout.topMargin: 8
+            visible: Room.canControl
+            spacing: 8
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 1
+                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: I18n.s.membersQueue; color: K.text
+                       font.family: Theme.fontFamily; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: I18n.s.membersQueueHint; color: K.muted
+                       font.family: Theme.fontFamily; font.pixelSize: 12; wrapMode: Text.WordWrap }
+            }
+            KSwitch {
+                checked: Room.membersQueue
+                enabled: !Room.musicModeSaving
+                Accessible.name: I18n.s.membersQueue
+                onToggled: Room.setMembersQueue(checked)
+            }
+        }
+        // Members of a room whose hosts keep the queue: why there is no "Add".
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            Layout.leftMargin: hero.narrow ? 18 : 28
+            Layout.rightMargin: hero.narrow ? 18 : 28
+            Layout.topMargin: 8
+            visible: Room.joined && !Room.closed && !Room.canAddQueue
+            text: Room.ownMusic ? I18n.s.membersQueueClosedOwn : I18n.s.membersQueueClosed
+            color: K.muted
+            font.family: Theme.fontFamily
+            font.pixelSize: 12
+            wrapMode: Text.WordWrap
         }
 
         // What just happened (a load, an error) or why nothing plays.

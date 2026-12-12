@@ -229,6 +229,13 @@ private slots:
         music.insert("music_mode", "party");
         QCOMPARE(parseRoom(music)->musicMode, QStringLiteral("synced"));
         music.insert("music_mode", "own");
+        // members_queue (migration 3500): absent or not a flag means members add.
+        QVERIFY(parseRoom(music)->membersQueue);
+        music.insert("members_queue", false);
+        QVERIFY(!parseRoom(music)->membersQueue);
+        music.insert("members_queue", "no");
+        QVERIFY(parseRoom(music)->membersQueue);
+        music.remove("members_queue");
 
         // The next track: in order, nothing after the last when a track ends, the first again on Next.
         const QString a = QStringLiteral("60000000-0000-4000-8000-000000000001"), b = QStringLiteral("60000000-0000-4000-8000-000000000002");
@@ -1143,27 +1150,59 @@ private slots:
             "{\"rank\": 1, \"title\": \"Song\", \"artists\": [\"A\", \"B\"], \"url\": \"https://www.youtube.com/watch?v=BPZkZpGMxyz\","
             "\"cover\": \"http://insecure.example.org/c.jpg\", \"plays\": 10},"
             "{\"rank\": 2, \"title\": \"Local\", \"artists\": [], \"url\": \"https://127.0.0.1/x\"}]},"
+            "{\"provider\": \"spotify\", \"tracks\": [{\"rank\": 1, \"title\": \"Week\", \"artists\": [\"A\"],"
+            "\"url\": \"https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b\"}]},"
             "{\"provider\": \"tiktok\", \"tracks\": []}],"
             "\"collections\": {\"popular\": {\"checked\": \"c\", \"tracks\": []}, \"trending\": {\"checked\": \"c\", \"tracks\": []}}"
             "}"
         )).object());
-        // Empty shelves are left out.
+        // Empty shelves and Spotify's week are left out; its all-time top 150 comes last.
         QCOMPARE(music.shelves().size(), 2);
-        QCOMPARE(music.tracks().size(), 1); // the bad Spotify id is dropped
-        QCOMPARE(music.tracks().first().toMap().value("url").toString(),
-                 QStringLiteral("https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b"));
-        music.setShelf(QStringLiteral("chart-youtube"));
+        QCOMPARE(music.shelves().at(0).toMap().value("id").toString(), QStringLiteral("chart-youtube"));
+        QCOMPARE(music.shelves().at(1).toMap().value("id").toString(), QStringLiteral("all-time"));
         QCOMPARE(music.tracks().size(), 1); // a loopback link is not a source
         const QVariantMap song = music.tracks().first().toMap();
         QCOMPARE(song.value("artists").toString(), QStringLiteral("A, B"));
         QCOMPARE(song.value("cover").toString(), QString()); // http artwork is not loaded
-        QVERIFY(music.shelves().at(1).toMap().value("stale").toBool());
+        QVERIFY(music.shelves().at(0).toMap().value("stale").toBool());
         music.setShelf(QStringLiteral("all-time"));
+        QCOMPARE(music.tracks().size(), 1); // the bad Spotify id is dropped
+        QCOMPARE(music.tracks().first().toMap().value("url").toString(),
+                 QStringLiteral("https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b"));
         music.setQuery(QStringLiteral("weeknd"));
         QCOMPARE(music.tracks().size(), 1);
         music.setQuery(QStringLiteral("nothing like this"));
         QCOMPARE(music.tracks().size(), 0);
         QVERIFY(!music.roomTakesTracks());
+        // The home feed takes the shelves in turns, whatever the screen's filter.
+        const QVariantList feed = music.feedTracks(10);
+        QCOMPARE(feed.size(), 2);
+        QCOMPARE(feed.at(0).toMap().value("shelf").toString(), QStringLiteral("chart-youtube"));
+        QCOMPARE(feed.at(1).toMap().value("shelf").toString(), QStringLiteral("all-time"));
+        QCOMPARE(music.feedTracks(1).size(), 1);
+    }
+
+    void musicFeedTakesShelvesInTurns()
+    {
+        ApiClient api(QUrl(QStringLiteral("http://127.0.0.1:9")));
+        Preferences preferences(QStringLiteral("Katsodi Test"));
+        Session session(&api, CredentialStore(QStringLiteral("Katsodi Test/session")));
+        RoomController room(&api, &session, &preferences);
+        MusicController music(&api, &room);
+        music.applyLibrary(QJsonDocument::fromJson(QByteArray(
+            "{\"charts\": [{\"provider\": \"youtube\", \"tracks\": ["
+            "{\"rank\": 1, \"title\": \"Y1\", \"artists\": [], \"url\": \"https://www.youtube.com/watch?v=aaaaaaaaaaa\"},"
+            "{\"rank\": 2, \"title\": \"Y2\", \"artists\": [], \"url\": \"https://www.youtube.com/watch?v=bbbbbbbbbbb\"}]}],"
+            "\"collections\": {\"trending\": {\"tracks\": ["
+            "{\"title\": \"T1\", \"artists\": [], \"url\": \"https://soundcloud.com/a/t1\"},"
+            "{\"title\": \"Same\", \"artists\": [], \"url\": \"https://www.youtube.com/watch?v=bbbbbbbbbbb\"}]},"
+            "\"popular\": {\"tracks\": [{\"title\": \"P1\", \"artists\": [], \"url\": \"https://soundcloud.com/a/p1\"}]}}}"
+        )).object());
+        QStringList titles;
+        for (const QVariant &t : music.feedTracks(10))
+            titles << t.toMap().value("title").toString();
+        // Trending, popular, then the charts; a link twice comes once.
+        QCOMPARE(titles, (QStringList{"T1", "P1", "Y1", "Same"}));
     }
 
     void musicPlayerQueueRules()

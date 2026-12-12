@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.27)
-project(KatsodiNative VERSION 0.2.5 LANGUAGES CXX)
+project(KatsodiNative VERSION 0.2.6 LANGUAGES CXX)
 
 # Katsodi's own desktop client: C++20, Qt Quick/QML. Nothing here renders
 # website pages; data comes from the versioned native API of the server.
@@ -285,6 +285,7 @@ qt_add_qml_module(katsodi
     qml/screens/RoomsScreen.qml
     qml/screens/RoomCard.qml
     qml/screens/FandomCard.qml
+    qml/screens/FeedCard.qml
     qml/screens/RoomScreen.qml
     qml/screens/ConfirmDialog.qml
     qml/screens/InvitePanel.qml

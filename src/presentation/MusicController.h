@@ -11,8 +11,8 @@ class ApiClient;
 class RoomController;
 
 /**
- * The music library, as on the website: the all-time chart, the providers'
- * weekly charts and the popular / trending collections, with a text filter;
+ * The music library, as on the website: the providers' charts, the popular /
+ * trending collections and Spotify's all-time top 150 last, with a text filter;
  * "Listen in a room" puts a track into the open music room you are a member
  * of, or creates a private music room for it (the website's operation).
  */
@@ -47,6 +47,12 @@ public:
     Q_INVOKABLE void reload();
     /** Listen to a track in a room; openRoom(id) follows. */
     Q_INVOKABLE void listen(const QString &url, const QString &title);
+    /**
+     * Tracks for the home feed: trending, popular, then each chart and the
+     * all-time top, taken in turns so no one shelf fills it; each url once,
+     * with `shelf` set to the shelf it came from.
+     */
+    Q_INVOKABLE QVariantList feedTracks(int limit = 48) const;
 
     /** Applies a library answer (public for tests). */
     void applyLibrary(const QJsonObject &body);
@@ -62,7 +68,7 @@ private:
     RoomController *m_room;
     QVariantList m_shelfList, m_visible;
     QHash<QString, QVariantList> m_shelfTracks;
-    QString m_shelf = QStringLiteral("all-time"), m_query, m_errorKey;
+    QString m_shelf = QStringLiteral("chart-youtube"), m_query, m_errorKey;
     bool m_loading = false, m_busy = false, m_loaded = false;
 };
 

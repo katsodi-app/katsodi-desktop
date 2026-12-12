@@ -92,6 +92,66 @@ Scroller {
         return out
     }
 
+    // The feed, last on the page: rooms past the "For you" shelf and those
+    // open now, tracks from every collection in turns, fandoms near the ones
+    // followed (or any, for someone who follows none). Mixed room, track,
+    // fandom, track; a kind that runs out leaves the rest. Each item once.
+    readonly property var feed: {
+        Library.version
+        Music.shelves // re-evaluates when the library loads
+        const rooms = []
+        const seenRoom = {}
+        if (showRooms) {
+            for (const item of Rooms.forYou.slice(10)) {
+                seenRoom[item.roomId] = true
+                rooms.push({ kind: "room", item: item, reason: reasonText(item) })
+            }
+            for (const item of Rooms.forYou.slice(0, 10)) seenRoom[item.roomId] = true
+            for (const room of (Rooms.total >= 0 ? Rooms.roomsOfFormat("", 60) : []).slice(20))
+                if (!seenRoom[room.roomId]) rooms.push({ kind: "room", item: room, reason: I18n.s.recoPopular })
+        }
+        const tracks = showMusic ? Music.feedTracks(60).map(t => ({ kind: "track", item: t,
+            reason: shelfLabel({ id: t.shelf, provider: String(t.shelf).replace(/^chart-/, "") }) })) : []
+        const fandoms = []
+        if (showFandoms) {
+            const followed = Library.followedIds()
+            const cats = []
+            for (const f of Fandoms.ofCategory("", 150, followed))
+                if (cats.indexOf(f.category) < 0) cats.push(f.category)
+            // Past the twenty each category shelf above already shows.
+            const lists = (cats.length > 0 ? cats : categories).map(c => Fandoms.ofCategory(c, 60).slice(20)
+                .filter(f => followed.indexOf(f.fandomId) < 0))
+            for (let i = 0; i < 60; ++i)
+                for (const list of lists)
+                    if (i < list.length) fandoms.push({ kind: "fandom", item: list[i],
+                        reason: (cats.length > 0 ? I18n.s.homeFeedFandom : I18n.s.homeFeedFandomNew)
+                                .replace("{category}", catLabels[list[i].category] || list[i].category) })
+        }
+        const out = []
+        const lanes = [rooms, tracks, fandoms, tracks]
+        const at = new Map([[rooms, 0], [tracks, 0], [fandoms, 0]])
+        while (out.length < 180) {
+            let added = false
+            for (const lane of lanes) {
+                const i = at.get(lane)
+                if (i < lane.length) { out.push(lane[i]); at.set(lane, i + 1); added = true }
+            }
+            if (!added) break
+        }
+        return out
+    }
+    /** Scrolls to the feed (development capture "feed"). */
+    function showFeed() { contentY = Math.max(0, Math.min(feedTitle.y - 12, contentHeight - height)) }
+    /** How much of the feed shows; grows by a page near the bottom. */
+    property int feedShown: 12
+    onFilterChanged: feedShown = 12
+    onContentYChanged: moreFeed()
+    onContentHeightChanged: moreFeed()
+    function moreFeed() {
+        if (feedShown < feed.length && contentY + height > contentHeight - 900)
+            feedShown = Math.min(feed.length, feedShown + 12)
+    }
+
     // Inline components get the screen through `host` (they do not see its id).
     component Shelf: SectionTitle {
         property Flickable host: null
@@ -310,7 +370,7 @@ Scroller {
             host: home
             visible: home.showRooms && Rooms.forYou.length > 0
             reasons: true
-            model: Rooms.forYou
+            model: Rooms.forYou.slice(0, 10)
         }
 
         Shelf {
@@ -593,6 +653,94 @@ Scroller {
             Layout.leftMargin: home.side
             Layout.topMargin: 16
             visible: home.filter === ""
+        }
+
+        // The feed: a grid of room, track and fandom cards that loads on as you scroll.
+        Shelf {
+            id: feedTitle
+            host: home
+            visible: home.feed.length > 0
+            iconName: "flame"
+            title: I18n.s.homeFeed
+        }
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            Layout.leftMargin: home.side
+            Layout.rightMargin: home.side
+            visible: home.feed.length > 0
+            text: I18n.s.homeFeedHint
+            color: K.muted
+            wrapMode: Text.Wrap
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+        }
+        Flow {
+            id: feedGrid
+            readonly property int gap: 12
+            readonly property int columns: Math.max(1, Math.floor((width + gap) / (340 + gap)))
+            readonly property int cell: Math.floor((width - gap * (columns - 1)) / columns)
+            Layout.fillWidth: true
+            Layout.leftMargin: home.side
+            Layout.rightMargin: home.side
+            Layout.topMargin: 4
+            visible: home.feed.length > 0
+            spacing: gap
+            Repeater {
+                model: home.feed.slice(0, home.feedShown)
+                delegate: FeedCard {
+                    required property var modelData
+                    required property int index
+                    readonly property var thing: modelData.item
+                    width: feedGrid.cell
+                    order: index
+                    kind: modelData.kind
+                    title: kind === "track" ? (thing.title || "") : (thing.name || "")
+                    subtitle: kind === "track" ? (thing.artists || "")
+                              : kind === "fandom" ? (home.catLabels[thing.category] || "")
+                              : (thing.fandomId ? Fandoms.nameOf(thing.fandomId)
+                                 : (thing.format === "music" ? I18n.s.roomMusic : I18n.s.roomVideo))
+                    reason: modelData.reason
+                    image: kind === "track" ? (thing.cover || "")
+                           : kind === "fandom" ? (thing.art || "")
+                           : (thing.fandomId ? Fandoms.artOf(thing.fandomId) : "")
+                    initials: thing.initials || home.initialsOf(title)
+                    fandomId: kind === "fandom" ? (thing.fandomId || "") : ""
+                    onClicked: {
+                        if (kind === "room") {
+                            home.navigate("room", thing.roomId)
+                        } else if (kind === "fandom") {
+                            home.navigate("fandom", thing.fandomId)
+                        } else {
+                            Music.shelf = thing.shelf
+                            home.navigate("music", "")
+                        }
+                    }
+                    onPlayRequested: Music.listen(thing.url, thing.title)
+                }
+            }
+        }
+        KButton {
+            kind: "ghost"
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 8
+            visible: home.feedShown < home.feed.length
+            text: I18n.s.homeFeedMore
+            onClicked: home.feedShown = Math.min(home.feed.length, home.feedShown + 12)
+        }
+        Text {
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            Layout.leftMargin: home.side
+            Layout.rightMargin: home.side
+            Layout.topMargin: 8
+            horizontalAlignment: Text.AlignHCenter
+            visible: home.feed.length > 0 && home.feedShown >= home.feed.length
+            text: I18n.s.homeFeedEnd
+            color: K.muted
+            wrapMode: Text.Wrap
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
         }
     }
 }

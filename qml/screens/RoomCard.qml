@@ -359,7 +359,8 @@ AbstractButton {
                             border.color: Qt.rgba(1, 1, 1, 0.06 + index * 0.015)
                         }
                     }
-                    // The label: the fandom's poster (or the Katsodi mark).
+                    // The label: the fandom's poster, else the music mark on a
+                    // music room's record and the Katsodi mark on a video room's.
                     Poster {
                         id: label
                         anchors.centerIn: parent
@@ -377,7 +378,15 @@ AbstractButton {
                         height: width
                         radius: width / 2
                         color: Theme.c.primary
-                        Logo { anchors.centerIn: parent; size: parent.width * 0.6; glyph: true }
+                        Logo { anchors.centerIn: parent; size: parent.width * 0.6; glyph: true; visible: card.format !== "music" }
+                        Icon {
+                            anchors.centerIn: parent
+                            visible: card.format === "music"
+                            name: "music"
+                            filled: true
+                            size: Math.round(parent.width * 0.5)
+                            color: "#ffffff"
+                        }
                     }
                     // A light sheen and the spindle hole.
                     Rectangle {

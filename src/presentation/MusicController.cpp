@@ -6,6 +6,7 @@
 
 #include <QJsonArray>
 #include <QRegularExpression>
+#include <QSet>
 #include <QUrl>
 #include <QVariantMap>
 
@@ -99,24 +100,13 @@ void MusicController::applyLibrary(const QJsonObject &body)
         m_shelfTracks.insert(id, tracks);
     };
 
-    // The all-time chart: Spotify tracks by id.
-    const QJsonObject chart = body.value(QLatin1StringView("chart")).toObject();
-    QVariantList allTime;
-    for (const QJsonValue &item : chart.value(QLatin1StringView("tracks")).toArray()) {
-        const QJsonObject json = item.toObject();
-        const QString id = json.value(QLatin1StringView("spotifyId")).toString();
-        static const QRegularExpression spotifyId(QStringLiteral("^[A-Za-z0-9]{22}$"));
-        if (!spotifyId.match(id).hasMatch())
-            continue;
-        allTime.append(track(json, QStringLiteral("https://open.spotify.com/track/") + id, QStringLiteral("spotify")));
-    }
-    add(QStringLiteral("all-time"), QStringLiteral("all-time"), chart.value(QLatin1StringView("checked")).toString(),
-        false, allTime);
-
     // The providers' current charts.
     for (const QJsonValue &item : body.value(QLatin1StringView("charts")).toArray()) {
         const QJsonObject json = item.toObject();
         const QString provider = json.value(QLatin1StringView("provider")).toString().left(30);
+        // Spotify's week is left out: the all-time top 150 stands for Spotify.
+        if (provider == QLatin1StringView("spotify"))
+            continue;
         QVariantList tracks;
         for (const QJsonValue &t : json.value(QLatin1StringView("tracks")).toArray()) {
             const QJsonObject entry = t.toObject();
@@ -142,10 +132,58 @@ void MusicController::applyLibrary(const QJsonObject &body)
         add(QString::fromLatin1(name), QString::fromLatin1(name), collection.value(QLatin1StringView("checked")).toString(),
             false, tracks);
     }
+
+    // Spotify's all-time top 150, last: its tracks play as previews.
+    const QJsonObject chart = body.value(QLatin1StringView("chart")).toObject();
+    QVariantList allTime;
+    for (const QJsonValue &item : chart.value(QLatin1StringView("tracks")).toArray()) {
+        const QJsonObject json = item.toObject();
+        const QString id = json.value(QLatin1StringView("spotifyId")).toString();
+        static const QRegularExpression spotifyId(QStringLiteral("^[A-Za-z0-9]{22}$"));
+        if (!spotifyId.match(id).hasMatch())
+            continue;
+        allTime.append(track(json, QStringLiteral("https://open.spotify.com/track/") + id, QStringLiteral("spotify")));
+    }
+    add(QStringLiteral("all-time"), QStringLiteral("all-time"), chart.value(QLatin1StringView("checked")).toString(),
+        false, allTime);
     m_loaded = true;
     if (!m_shelfTracks.contains(m_shelf) && !m_shelfList.isEmpty())
         m_shelf = m_shelfList.first().toMap().value(QStringLiteral("id")).toString();
     refilter();
+}
+
+QVariantList MusicController::feedTracks(int limit) const
+{
+    QStringList order{QStringLiteral("trending"), QStringLiteral("popular")};
+    for (const QVariant &shelf : m_shelfList) {
+        const QString id = shelf.toMap().value(QStringLiteral("id")).toString();
+        if (!order.contains(id))
+            order.append(id);
+    }
+    QVariantList out;
+    QSet<QString> seen;
+    const int cap = qBound(1, limit, 120);
+    for (qsizetype i = 0; out.size() < cap; ++i) {
+        bool any = false;
+        for (const QString &id : order) {
+            const QVariantList &tracks = m_shelfTracks.value(id);
+            if (i >= tracks.size())
+                continue;
+            any = true;
+            QVariantMap t = tracks.at(i).toMap();
+            const QString url = t.value(QStringLiteral("url")).toString();
+            if (seen.contains(url))
+                continue;
+            seen.insert(url);
+            t.insert(QStringLiteral("shelf"), id);
+            out.append(t);
+            if (out.size() >= cap)
+                break;
+        }
+        if (!any)
+            break;
+    }
+    return out;
 }
 
 void MusicController::setShelf(const QString &id)

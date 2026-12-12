@@ -126,6 +126,10 @@ class RoomController : public QObject {
     // Who drives this device's player: a host, or anyone in an "own" music room.
     Q_PROPERTY(bool playerControl READ playerControl NOTIFY stateChanged)
     Q_PROPERTY(bool musicModeSaving READ musicModeSaving NOTIFY sendChanged)
+    // Music rooms (migration 3500): members add and play tracks (true), or only
+    // the hosts do. canAddQueue: whether this person adds to the queue now.
+    Q_PROPERTY(bool membersQueue READ membersQueue NOTIFY stateChanged)
+    Q_PROPERTY(bool canAddQueue READ canAddQueue NOTIFY stateChanged)
 public:
     RoomController(ApiClient *api, Session *session, Preferences *preferences, QObject *parent = nullptr);
     /** Interface text, for guest bots' names in the chosen language (src/lib/bot-names.ts). */
@@ -160,8 +164,12 @@ public:
     bool ownMusic() const;
     QString ownItem() const;
     bool musicModeSaving() const { return m_musicModeSaving; }
+    bool membersQueue() const { return m_room.membersQueue; }
+    bool canAddQueue() const;
     /** Owner and moderators of a music room: "synced" or "own" for everyone. */
     Q_INVOKABLE void setMusicMode(const QString &mode);
+    /** Owner/moderator: whether members add and play tracks (migration 3500). */
+    Q_INVOKABLE void setMembersQueue(bool open);
     /** "Own": plays a queued link on this device only. */
     Q_INVOKABLE void playOwn(const QString &itemId);
     /** A queued track: for everyone (hosts) or, in an "own" music room, for this device. */
@@ -259,6 +267,12 @@ public:
     Q_INVOKABLE QStringList stickers() const;
     QVariantList bots() const { return m_bots; }
     Q_INVOKABLE void retry() { load(true); }
+    /** Looks the current track's lyrics up again (the "find the lyrics again" tool). */
+    Q_INVOKABLE void reloadLyrics()
+    {
+        m_lyricsFor.clear();
+        requestLyrics();
+    }
     int tracksVersion() const { return m_tracksVersion; }
     bool sourceIsPlaylist() const;
     /** A queue item's details: { title, author, cover, provider, duration } or empty. */

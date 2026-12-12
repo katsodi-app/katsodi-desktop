@@ -26,6 +26,9 @@ struct RoomRecord {
     // Music rooms (migration 3400): "synced", one shared player, or "own",
     // everyone plays for themselves; absent (older server) means synced.
     QString musicMode = QStringLiteral("synced");
+    // Music rooms (migration 3500): members add and play tracks unless the
+    // hosts keep that to themselves; absent (older server) means they do.
+    bool membersQueue = true;
 };
 
 struct MessageRecord {
